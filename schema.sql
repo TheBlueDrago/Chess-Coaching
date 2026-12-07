@@ -12,7 +12,13 @@ CREATE TABLE IF NOT EXISTS users (
   stripe_sub TEXT,
   makeup30 INTEGER NOT NULL DEFAULT 0,       -- make-up class credits
   makeup60 INTEGER NOT NULL DEFAULT 0,
-  google_sub TEXT
+  google_sub TEXT,
+  puzzle_rating INTEGER NOT NULL DEFAULT 800,  -- members' puzzle rating
+  puzzles_solved INTEGER NOT NULL DEFAULT 0,
+  puzzles_failed INTEGER NOT NULL DEFAULT 0,
+  puzzle_streak INTEGER NOT NULL DEFAULT 0,
+  puzzle_best INTEGER NOT NULL DEFAULT 0,
+  last_puzzle INTEGER
 );
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY,

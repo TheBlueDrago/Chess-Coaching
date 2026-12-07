@@ -255,3 +255,11 @@
 .course-meta span { font: 600 .8rem var(--sans); padding: 4px 10px; border-radius: 999px; background: var(--ink-3); color: var(--muted-light); }
 .quiz-box { margin: 16px 0 4px; padding-top: 14px; border-top: 1px solid var(--line-dark); }
 .quiz-box .pz-msg:empty { display: none; }
+.course-list .panel { margin-top: 0; }
+
+.pz-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 18px; }
+.pz-stats div { background: rgba(0, 0, 0, .25); border-radius: 12px; padding: 10px 8px; text-align: center; }
+.pz-stats b { display: block; font: 700 1.2rem var(--serif); color: var(--paper); }
+.pz-stats b i { font: 700 .72rem var(--sans); font-style: normal; margin-left: 4px; vertical-align: middle; }
+.pz-stats b i.up { color: #8fd09f; } .pz-stats b i.down { color: #ef8a78; }
+.pz-stats span { font-size: .72rem; color: var(--muted-light); }

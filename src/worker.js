@@ -177,6 +177,8 @@ async function sweep(env) {
   return n;
 }
 
+const puzzleStats = (u) => ({ rating: u.puzzle_rating || 800, solved: u.puzzles_solved || 0, streak: u.puzzle_streak || 0, best: u.puzzle_best || 0 });
+
 /* ---------------- Google sign-in ---------------- */
 // Needs the secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET from a Google Cloud OAuth client (Web application)
 // whose redirect URI is <site>/api/auth/google/callback. Accounts live only in this site's database.
@@ -410,9 +412,27 @@ export default {
         const log = await env.DB.prepare("SELECT count FROM puzzle_log WHERE user_id = ? AND day = ?").bind(u.id, day).first(), used = log ? log.count : 0;
         if (used >= P.puzzlesPerDay) return err(`You have used all ${P.puzzlesPerDay} puzzles for today. Come back tomorrow, or upgrade to Master for unlimited puzzles.`, 429, { limit: true });
         await env.DB.prepare("INSERT INTO puzzle_log (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1").bind(u.id, day).run();
-        const want = { easy: [1], medium: [2], hard: [2, 3] }[url.searchParams.get("level")] || [1, 2, 3];
-        const pool = PUZZLES.filter((x) => want.includes(x.mate)), list = pool.length ? pool : PUZZLES;
-        return json({ puzzle: list[Math.floor(Math.random() * list.length)], used: used + 1, limit: P.puzzlesPerDay === Infinity ? null : P.puzzlesPerDay });
+        // pick a puzzle near the member's puzzle rating, of the kind they asked for
+        const kind = url.searchParams.get("kind"), R = u.puzzle_rating || 800;
+        const ofKind = PUZZLES.map((x, i) => [x, i]).filter(([x]) => kind === "mate" ? x.mate : kind === "win" ? x.win : true);
+        const all = ofKind.length ? ofKind : PUZZLES.map((x, i) => [x, i]);
+        let pool = [];
+        for (const w of [150, 300, 500, 5000]) { pool = all.filter(([x, i]) => Math.abs((x.r || 1200) - R) <= w && i !== u.last_puzzle); if (pool.length >= 8 || w === 5000) break; }
+        const [pz, id] = pool[Math.floor(Math.random() * pool.length)] || all[0];
+        await env.DB.prepare("UPDATE users SET last_puzzle = ? WHERE id = ?").bind(id, u.id).run();
+        return json({ id, puzzle: pz, used: used + 1, limit: P.puzzlesPerDay === Infinity ? null : P.puzzlesPerDay, stats: puzzleStats(u) });
+      }
+      if (route === "POST /api/puzzle/result") {
+        const u = need(), id = +body.id;
+        // one result per puzzle served, so the rating can't be pumped
+        if (!Number.isInteger(id) || id !== u.last_puzzle || !PUZZLES[id]) return json({ ok: false, stats: puzzleStats(u) });
+        const R = u.puzzle_rating || 800, pr = PUZZLES[id].r || 1200, ok = body.ok === true;
+        const expect = 1 / (1 + 10 ** ((pr - R) / 400)), k = (u.puzzles_solved || 0) + (u.puzzles_failed || 0) < 20 ? 48 : 24;
+        const nr = Math.max(100, Math.min(3000, Math.round(R + k * ((ok ? 1 : 0) - expect))));
+        const streak = ok ? (u.puzzle_streak || 0) + 1 : 0;
+        await env.DB.prepare("UPDATE users SET puzzle_rating = ?, puzzles_solved = puzzles_solved + ?, puzzles_failed = puzzles_failed + ?, puzzle_streak = ?, puzzle_best = MAX(puzzle_best, ?), last_puzzle = NULL WHERE id = ?")
+          .bind(nr, ok ? 1 : 0, ok ? 0 : 1, streak, streak, u.id).run();
+        return json({ ok: true, change: nr - R, stats: { rating: nr, solved: (u.puzzles_solved || 0) + (ok ? 1 : 0), streak, best: Math.max(u.puzzle_best || 0, streak) } });
       }
       if (route === "GET /api/bots") {
         const u = need();

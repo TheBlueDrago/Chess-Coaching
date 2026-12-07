@@ -5,7 +5,8 @@
   if (!me.user) return lockScreen("Puzzles are for members", "Log in to your account to train with puzzles every day.", `<a class="btn btn-gold" href="login.html?next=puzzles.html">Log in</a><a class="btn btn-ghost" href="signup.html?next=puzzles.html">Sign up</a>`);
   if (me.user.plan === "none") return lockScreen("Puzzles are for members", "Starter gives you 25 puzzles a day, and Master gives you unlimited puzzles, plus weekly classes and the bots.", `<a class="btn btn-gold" href="account.html?join=starter">See memberships</a>`);
   byId("trainer").hidden = false;
-  let player = null, level = "mixed", streak = 0, solvedCount = 0;
+  let player = null, level = "all", streak = 0, solvedCount = 0, curId = null;
+  const drawStats = (s, change) => { if (!s) return; byId("pzStats").innerHTML = `<div><b>${s.rating}${change ? `<i class="${change > 0 ? "up" : "down"}">${change > 0 ? "+" : ""}${change}</i>` : ""}</b><span>Puzzle rating</span></div><div><b>${s.solved}</b><span>Solved</span></div><div><b>${s.streak}</b><span>Streak</span></div><div><b>${s.best}</b><span>Best streak</span></div>`; };
   const WORDS = ["one", "two", "three"];
   const msg = (t, k) => { const m = byId("pzMsg"); m.innerHTML = t; m.className = "pz-msg " + (k || ""); };
   async function next() {
@@ -13,18 +14,19 @@
     byId("pzNext").hidden = true; byId("pzSkip").hidden = false; msg("", "");
     const host = byId("pzBoard"); host.innerHTML = ""; host.className = "";
     let r;
-    try { r = await api("/api/puzzle?level=" + level); }
+    try { r = await api("/api/puzzle?kind=" + level); }
     catch (e) {
       byId("pzTask").textContent = e.data && e.data.limit ? "That's all for today" : "Puzzles";
       msg(esc(e.message) + (e.data && e.data.limit ? ` <a href="account.html" style="color:var(--gold-2)">Upgrade to Master</a>` : ""), "bad");
       byId("pzSkip").hidden = true; return;
     }
-    const P = r.puzzle, side = P.fen.split(" ")[1] === "w" ? "White" : "Black";
+    const P = r.puzzle, side = P.fen.split(" ")[1] === "w" ? "White" : "Black"; curId = r.id; drawStats(r.stats);
     byId("pzCount").textContent = r.limit ? `Puzzle ${r.used} of ${r.limit} today` : `Puzzle ${r.used} today`;
-    byId("pzTask").textContent = `${side} to move. Checkmate in ${WORDS[P.mate - 1]}.`;
+    byId("pzTask").textContent = P.mate ? `${side} to move. Checkmate in ${WORDS[P.mate - 1]}.` : `${side} to move and win material.`;
     player = PuzzlePlayer(host, P, {
       progress: (t) => msg(t, "info"),
       done: (ok, info) => {
+        if (curId !== null) { const id = curId; curId = null; api("/api/puzzle/result", { id, ok }).then((x) => x.ok && drawStats(x.stats, x.change)).catch(() => {}); }
         if (ok) { streak++; solvedCount++; msg(["Solved!", "Correct!", "Nicely done!", "That's it!"][solvedCount % 4], "good"); }
         else { streak = 0; msg(`${info.wrong ? "Not quite." : "Here is the answer."} The best move was <b>${esc(info.best)}</b>.`, "bad"); }
         byId("pzStreak").textContent = streak >= 2 ? `${streak} in a row!` : "";

@@ -38,8 +38,10 @@
           <button class="btn btn-ghost btn-sm" id="pzSkip">Show the answer</button>
           <button class="btn btn-gold btn-sm" id="pzNext" hidden>Next puzzle</button>
         </div>
-        <div class="seg" id="lvlSeg" style="margin-top:22px" role="group" aria-label="Difficulty"><button data-l="mixed" class="on">Mixed</button><button data-l="easy">Easy</button><button data-l="medium">Medium</button><button data-l="hard">Hard</button></div>
-        <p class="muted" id="pzStreak" style="margin-top:16px"></p>
+        <div class="pz-stats" id="pzStats"></div>
+        <div class="seg" id="lvlSeg" style="margin-top:18px" role="group" aria-label="Puzzle type"><button data-l="all" class="on">Both</button><button data-l="mate">Checkmates</button><button data-l="win">Win material</button></div>
+        <p class="muted small-note" style="margin-top:12px">Puzzles are picked near your puzzle rating. Solve one and your rating goes up; miss one and it goes down.</p>
+        <p class="muted" id="pzStreak" style="margin-top:10px"></p>
       </aside>
     </div>
     <div class="app-wrap" id="gate"></div>

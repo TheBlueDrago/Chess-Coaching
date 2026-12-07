@@ -73,7 +73,10 @@ function client() {
   ok((await A("/api/masterclasses/rsvp", { id: mcs[0].id, going: true })).ok, "Master member says they're coming");
   mcs = (await A("/api/masterclasses")).classes.filter((m) => m.id === mcNew.id); ok(mcs[0].going === 1 && mcs[0].me, "RSVP counted");
   ov = await admin("/api/admin/overview"); const om = ov.masters.find((m) => m.id === mcNew.id); ok(om.going === 1 && om.who === "Test Kid", "coach sees who is coming");
-  const pz = await A("/api/puzzle"); ok(pz.puzzle && pz.puzzle.fen && pz.limit === null, "Master gets puzzles");
+  const pz = await A("/api/puzzle"); ok(pz.puzzle && pz.puzzle.fen && pz.limit === null && pz.stats.rating === 800, "Master gets puzzles, starting at a puzzle rating of 800");
+  const res = await A("/api/puzzle/result", { id: pz.id, ok: true }); ok(res.ok && res.change > 0 && res.stats.solved === 1, "solving raises the rating by " + res.change);
+  ok((await A("/api/puzzle/result", { id: pz.id, ok: true })).ok === false, "the same puzzle can't be counted twice");
+  const pw = await A("/api/puzzle?kind=win"); ok(pw.puzzle && pw.puzzle.win && !pw.puzzle.mate, "win-material puzzles can be chosen");
   ok((await A("/api/course/tactics")).course, "Master opens the tactics course");
   const cl = await A("/api/courses"); ok(cl.courses.every((c) => c.owned && c.included), "courses included for Master");
   ok(cl.courses[0].puzzles >= 25, "the tactics course has " + cl.courses[0].puzzles + " puzzles");
@@ -86,7 +89,7 @@ function client() {
   const pv2 = await client()("/api/course/tactics"); ok(pv2.preview && pv2.course.lessons[0].fen && !pv2.course.lessons[1].fen, "logged-out visitors can try lesson 1 only");
   ok((await A("/api/courses")).courses[0].price === 1000, "Starter pays half price ($10)");
   let n = 0, last; for (let i = 0; i < 30; i++) { last = await A("/api/puzzle"); if (last.puzzle) n++; else break; }
-  ok(n === 24 && last.status === 429, `Starter stops at 25 puzzles a day (got ${n + 1} with the earlier one)`);
+  ok(n === 23 && last.status === 429, `Starter stops at 25 puzzles a day (got ${n + 2} with the 2 earlier ones)`);
 
   // coach cancels a day -> the member class becomes a make-up credit
   const blk = await admin("/api/admin/block", { date: M[0].date, reason: "Tournament", on: true });
