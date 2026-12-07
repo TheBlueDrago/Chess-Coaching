@@ -209,8 +209,8 @@ details p { color: var(--muted); padding-bottom: 12px; }
 .footer nav a:hover { color: var(--gold-2); }
 
 /* Pieces (shared) */
-.pc.w { color: #fff; text-shadow: 0 0 1px #000, 0 0 1px #000, 0 2px 3px rgba(0, 0, 0, .45); }
-.pc.b { color: #1b1714; text-shadow: 0 1px 0 rgba(255, 255, 255, .25); }
+.pc.w { color: #fff; -webkit-text-stroke: 1.6px #1b1714; paint-order: stroke fill; text-shadow: 0 2px 4px rgba(0, 0, 0, .5); }
+.pc.b { color: #15110e; -webkit-text-stroke: 1.2px rgba(255, 245, 225, .85); paint-order: stroke fill; text-shadow: 0 2px 4px rgba(0, 0, 0, .45); }
 .light { background: var(--light-sq); }
 .dark { background: var(--dark-sq); }
 

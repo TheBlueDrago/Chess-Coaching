@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   price_cents INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL,                      -- unpaid | requested | confirmed | paid | canceled | done
   notes TEXT,
+  level TEXT,                                -- the level the student booked at, like Intermediate 2
   reason TEXT,
   pay_ref TEXT,                              -- Stripe payment intent, for refunds
   created_at TEXT NOT NULL
@@ -85,3 +86,9 @@ CREATE TABLE IF NOT EXISTS master_rsvps (
 
 -- Google sign-in (added 2026-12-07). Older databases: ALTER TABLE users ADD COLUMN google_sub TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_sub);
+
+-- assessment: one a calendar month, saved as you go (state is JSON)
+CREATE TABLE IF NOT EXISTS assessments (user_id INTEGER NOT NULL, month TEXT NOT NULL, state TEXT, done INTEGER NOT NULL DEFAULT 0, level TEXT, updated_at TEXT, PRIMARY KEY (user_id, month));
+-- course progress kept with the account (JSON: lesson index -> solved puzzle numbers, plus the current lesson)
+CREATE TABLE IF NOT EXISTS course_progress (user_id INTEGER NOT NULL, course TEXT NOT NULL, data TEXT, updated_at TEXT, PRIMARY KEY (user_id, course));
+-- bookings.level: the level the student booked at (added 2026-12-07)

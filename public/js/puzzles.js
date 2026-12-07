@@ -28,7 +28,11 @@
       done: (ok, info) => {
         if (curId !== null) { const id = curId; curId = null; api("/api/puzzle/result", { id, ok }).then((x) => x.ok && drawStats(x.stats, x.change)).catch(() => {}); }
         if (ok) { streak++; solvedCount++; msg(["Solved!", "Correct!", "Nicely done!", "That's it!"][solvedCount % 4], "good"); }
-        else { streak = 0; msg(`${info.wrong ? "Not quite." : "Here is the answer."} The best move was <b>${esc(info.best)}</b>.`, "bad"); }
+        else {
+          streak = 0;
+          msg(`${info.wrong ? "Not quite." : "Here is the answer."} The best move ${info.later ? "there " : ""}was <b>${esc(info.best)}</b>.${info.solution ? `<span class="sol-line">Full solution: <b>${esc(info.solution)}</b></span><button class="btn btn-ghost btn-sm sol-play" type="button">Play the solution</button>` : ""}`, "bad");
+          const pb = document.querySelector(".sol-play"), pl = player; if (pb) pb.onclick = () => { pb.disabled = true; pl.playSolution(() => (pb.disabled = false)); };
+        }
         byId("pzStreak").textContent = streak >= 2 ? `${streak} in a row!` : "";
         byId("pzSkip").hidden = true; byId("pzNext").hidden = false; byId("pzNext").focus({ preventScroll: true });
       },

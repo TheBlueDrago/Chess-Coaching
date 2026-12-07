@@ -265,3 +265,6 @@
 .pz-stats span { font-size: .72rem; color: var(--muted-light); }
 .tz-note { grid-column: 1 / -1; margin: 8px 0 0; font-size: .86rem; }
 .csv-btn { float: right; margin-top: -4px; }
+.sol-line { display: block; margin-top: 6px; } .sol-play { margin-top: 8px; }
+.need-note { color: var(--gold-2, #e0b25c) !important; }
+.lvl-pick { display: grid; gap: 6px; font-weight: 600; margin: 10px 0 4px; } .lvl-pick select { padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--line-dark); background: rgba(255,255,255,.04); color: var(--paper); font: 500 .95rem var(--sans); } .lvl-pick select option { color: #111; } .lvl-help { display: block; margin-bottom: 10px; } .lvl-help a { color: var(--gold); }

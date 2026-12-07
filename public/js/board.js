@@ -107,11 +107,41 @@ function PuzzlePlayer(boardEl, P, hooks = {}) {
     z.done = true; board.lock(true);
     let best = null;
     if (!solved) {
-      const m = Chess.legal(s0).find((x) => uci(x) === (P.line || P.answers)[0]);
-      best = m ? Chess.san(s0, m) : null;
-      setTimeout(() => { if (!z.dead && m) board.set(s0, { last: [], hint: [m.from, m.to] }); }, wrong ? 700 : 0);
+      // the right move in the position where the mistake happened (not always the first move)
+      const here = z.s, line = P.line || [];
+      let m = null;
+      if (z.onLine && line[z.step]) m = Chess.legal(here).find((x) => uci(x) === line[z.step]);
+      if (!m && z.step === 0 && P.answers) m = Chess.legal(here).find((x) => uci(x) === P.answers[0]);
+      if (!m && P.mate && z.left > 0) m = Chess.legal(here).find((x) => Chess.mates(Chess.make(here, x), z.left));
+      if (!m) { const sc = Chess.scoreMoves(here, 2); m = sc.length ? sc[0].m : null; }
+      best = m ? Chess.san(here, m) : null;
+      setTimeout(() => { if (!z.dead && m) board.set(here, { last: [], hint: [m.from, m.to] }); }, wrong ? 700 : 0);
     }
-    hooks.done && hooks.done(solved, { best, wrong: !!wrong });
+    hooks.done && hooks.done(solved, { best, wrong: !!wrong, solution: solutionText(), later: z.step > 0 });
   }
-  return { skip() { if (!z.done) finish(false); }, kill() { z.dead = true; z.done = true; }, side };
+  // the whole solution: "1. Qa1+ Kb4 2. Qb2#" (Black to move starts "1... ")
+  function solutionMoves() {
+    const out = []; let s = s0;
+    for (const u of P.line || []) { const m = Chess.legal(s).find((x) => uci(x) === u); if (!m) break; out.push({ s, m, san: Chess.san(s, m) }); s = Chess.make(s, m); }
+    return out;
+  }
+  function solutionText() {
+    const mv = solutionMoves(); if (!mv.length) return "";
+    let n = 1, txt = side === "b" ? "1... " : "";
+    mv.forEach((x, i) => { if (x.s.turn === "w") txt += (i ? " " : "") + n + ". "; else if (i) txt += " "; txt += x.san; if (x.s.turn === "b") n++; });
+    return txt;
+  }
+  function playSolution(onEnd) {
+    const mv = solutionMoves(); let i = 0;
+    z.playing = (z.playing || 0) + 1; const me = z.playing;
+    board.set(s0, { last: [] });
+    const tick = () => {
+      if (z.dead || z.playing !== me) return;
+      if (i >= mv.length) return onEnd && onEnd();
+      const x = mv[i++]; board.set(Chess.make(x.s, x.m), { last: [x.m.from, x.m.to] });
+      setTimeout(tick, 900);
+    };
+    setTimeout(tick, 500);
+  }
+  return { skip() { if (!z.done) finish(false); }, kill() { z.dead = true; z.done = true; }, playSolution, side };
 }

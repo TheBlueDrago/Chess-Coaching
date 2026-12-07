@@ -16,14 +16,15 @@ function page({ file, title, desc, on, body, scripts = [], board = false }) {
   <meta name="description" content="${desc}">${["admin.html", "account.html"].includes(file) ? `
   <meta name="robots" content="noindex">` : ""}
   <meta name="theme-color" content="#14110f">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">${["book.html", "puzzles.html", "play.html", "courses.html"].includes(file) ? `
+  <style>.gate-wait body{visibility:hidden}</style><script src="js/gate.js"></script>` : ""}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   ${board ? '<link rel="stylesheet" href="assess.css">\n  ' : ""}<link rel="stylesheet" href="pages.css">
 </head>
-<body class="app-page">
+<body class="app-page"${["book.html", "puzzles.html", "play.html", "courses.html"].includes(file) ? " data-need-login" : ""}>
   <header class="nav">
     <a class="brand" href="index.html" aria-label="Royal Fork Chess Coaching home">${KNIGHT}<span>Royal Fork Chess Coaching</span></a>
     <button class="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
@@ -126,6 +127,7 @@ page({ file: "book.html", title: "Book a lesson", desc: "Book a chess lesson on 
           <dl><dt>Length</dt><dd id="sLen">30 minutes</dd><dt>Type</dt><dd id="sMode">Online</dd><dt>When</dt><dd id="sWhen">Pick a time</dd></dl>
           <div class="total" id="sPrice">$15</div>
           <p class="muted" id="sNote"></p>
+          <label class="lvl-pick" for="level">Your level<select id="level" required><option value="">Choose your level</option><option>Beginner 1</option><option>Beginner 2</option><option>Beginner 3</option><option>Intermediate 1</option><option>Intermediate 2</option><option>Intermediate 3</option><option>Intermediate 4</option><option>Advanced 1</option><option>Advanced 2</option><option>Advanced 3</option><option>Advanced 4</option><option>Advanced 5</option></select></label><small class="muted lvl-help" id="levelHelp">Not sure? <a href="assessment.html">Take the assessment</a> to find your level.</small>
           <textarea id="notes" placeholder="Anything I should know? Your goals, rating, or a game to look at." maxlength="600"></textarea>
           <button class="btn btn-gold" id="bookBtn" disabled>Pick a time</button>
           <p class="form-err" id="bookErr" role="alert"></p>

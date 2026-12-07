@@ -13,7 +13,7 @@
   byId("csvBtn").onclick = () => {
     if (!D) return;
     const q = (v) => { v = v == null ? "" : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }; // also blocks spreadsheet formulas
-    const rows = [["Date", "Time (CT)", "Student", "Email", "Length (min)", "Mode", "Type", "Status", "Price", "Notes"]].concat(D.bookings.map((b) => [b.date, b.time, b.name, b.email, b.len, b.mode === "offline" ? "in person" : "online", b.kind, b.status, b.price_cents ? (b.price_cents / 100).toFixed(2) : "0", b.notes || ""]));
+    const rows = [["Date", "Time (CT)", "Student", "Email", "Level", "Length (min)", "Mode", "Type", "Status", "Price", "Notes"]].concat(D.bookings.map((b) => [b.date, b.time, b.name, b.email, b.level || "", b.len, b.mode === "offline" ? "in person" : "online", b.kind, b.status, b.price_cents ? (b.price_cents / 100).toFixed(2) : "0", b.notes || ""]));
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(q).join(",")).join("\r\n")], { type: "text/csv" }));
     a.download = "royal-fork-lessons-" + new Date().toISOString().slice(0, 10) + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -45,7 +45,7 @@
     byId("nextCard").innerHTML = nx ? `<p class="eyebrow">Next class</p><h2>${longDay(nx.date)}</h2><p class="next-time">${fmtT(nx.time)} CT, ${nx.len === 60 ? "1 hour" : "30 minutes"} ${nx.mode === "offline" ? "in person" : "online"}</p>
       <p><b>${esc(nx.name)}</b> <small class="muted">${esc(nx.email)}</small></p><p class="muted">${kindTxt(nx)}. ${stTxt(nx)}.${nx.notes ? " Notes: " + esc(nx.notes) : ""}</p><div class="inline-form">${actions(nx)}</div>`
       : `<p class="eyebrow">Next class</p><h2>Nothing booked yet</h2><p class="muted">Accepted classes show up here. Share your booking page so students can pick a weekend day.</p>`;
-    byId("reqList").innerHTML = req.length ? req.map((b) => `<div class="req"><div><b>${esc(b.name)}</b><small>${longDay(b.date)}, ${fmtT(b.time)} CT. ${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}. ${kindTxt(b)}.${b.notes ? " " + esc(b.notes) : ""}</small></div><div class="inline-form">${actions(b)}</div></div>`).join("")
+    byId("reqList").innerHTML = req.length ? req.map((b) => `<div class="req"><div><b>${esc(b.name)}</b><small>${longDay(b.date)}, ${fmtT(b.time)} CT. ${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}. ${kindTxt(b)}.${b.level ? " Level: " + esc(b.level) + "." : ""}${b.notes ? " " + esc(b.notes) : ""}</small></div><div class="inline-form">${actions(b)}</div></div>`).join("")
       : `<p class="muted">No new requests. You are all caught up.</p>`;
     wire(byId("nextCard")); wire(byId("reqList"));
     drawCal();
@@ -70,7 +70,7 @@
     const b = D.bookings.find((x) => x.id === id), el = byId("classDetail");
     el.hidden = false;
     el.innerHTML = `<div class="cd-head"><div><p class="eyebrow">${stTxt(b)}</p><h3>${longDay(b.date)}, ${fmtT(b.time)} CT</h3></div><button class="link-btn" id="cdClose">Close</button></div>
-      <dl class="cd"><dt>Student</dt><dd>${esc(b.name)}<br><small>${esc(b.email)}</small></dd><dt>Lesson</dt><dd>${b.len === 60 ? "1 hour" : "30 minutes"}, ${b.mode === "offline" ? "in person" : "online"}</dd><dt>Type</dt><dd>${kindTxt(b)}</dd>
+      <dl class="cd"><dt>Student</dt><dd>${esc(b.name)}<br><small>${esc(b.email)}</small></dd><dt>Lesson</dt><dd>${b.len === 60 ? "1 hour" : "30 minutes"}, ${b.mode === "offline" ? "in person" : "online"}</dd><dt>Type</dt><dd>${kindTxt(b)}</dd>${b.level ? `<dt>Level</dt><dd>${esc(b.level)}</dd>` : ""}
       ${b.payBy && ["requested", "confirmed"].includes(b.status) ? `<dt>Pay by</dt><dd>${longDay(b.payBy.date)}, ${fmtT(b.payBy.time)} CT</dd>` : ""}${b.notes ? `<dt>Notes</dt><dd>${esc(b.notes)}</dd>` : ""}</dl>
       <div class="inline-form">${actions(b)}</div>`;
     wire(el); byId("cdClose").onclick = () => (el.hidden = true);

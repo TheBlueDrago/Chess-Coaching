@@ -5,6 +5,7 @@
   const go = () => (location.href = next && /^[a-z0-9-]+\.html([?#].*)?$/i.test(next) ? next : "account.html");
   const qs = new URLSearchParams(location.search), gErr = { off: "Google sign-in is not switched on yet. Please use your email for now.", expired: "That Google sign-in took too long. Please try again.", canceled: "Google sign-in was canceled.", error: "Google sign-in did not work. Please try again.", unverified: "Your Google email is not verified, so we could not use it." }[qs.get("google")];
   if (gErr) byId("formErr").textContent = gErr;
+  else if (qs.get("need")) { byId("formErr").textContent = "Please log in or create a free account to use that page."; byId("formErr").classList.add("need-note"); }
   const target = next && /^[a-z0-9-]+.html([?#].*)?$/i.test(next) ? "/" + next : "/account";
   byId("googleBtn").href = "/api/auth/google?next=" + encodeURIComponent(target);
   meReady.then((me) => { if (me.user) return go(); byId("googleBox").hidden = !me.google; });
@@ -19,5 +20,5 @@
     catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = isSignup ? "Create account" : "Log in"; }
   });
   // keep the "next" page when switching between log in and sign up
-  if (next) form.querySelectorAll(".alt a").forEach((a) => (a.href += "?next=" + encodeURIComponent(next)));
+  if (next) form.querySelectorAll(".alt a").forEach((a) => (a.href += "?next=" + encodeURIComponent(next) + (qs.get("need") ? "&need=1" : "")));
 })();

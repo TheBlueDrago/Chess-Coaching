@@ -26,6 +26,15 @@ const taskOf = (P) => P.task || `White to move. Checkmate in ${WORDS[P.mate - 1]
 
 const R = { results: [], times: [], game: null };   // what the player did
 let pz = null;
+// Saved on the server as you go, so a refresh never resets the assessment, and it can be taken once a month.
+const AS = { done: false, retakeOn: null, month: null };
+function asSave(phase, extra = {}) {
+  if (TEST || AS.done) return;
+  const state = { phase, results: R.results, times: R.times, cur: pz ? pz.i : 0,
+    game: G ? { you: G.you, moves: G.moves || [], losses: G.losses, res: G.res, over: !!G.over, resigned: !!G.resigned } : null };
+  fetch("/api/assessment", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ state, ...extra }) })
+    .then((r) => r.json()).then((j) => { if (j && j.error && phase !== "done") { AS.done = true; location.reload(); } }).catch(() => {});
+}
 const pzBoard = Board($("#pzBoard"), { side: () => "w", onMove: (m) => puzzleMove(m) });
 
 function show(id) {
@@ -91,11 +100,19 @@ function puzzleEnd(solved, wrong) {
   R.results[pz.i] = solved; R.times[pz.i] = (Date.now() - pz.t0) / 1000;
   if (solved) setMsg(["Solved!", "Correct!", "Nicely done!", "That's it!"][pz.i % 4], "good");
   else {
-    // show the right move from the start position
-    const s0 = Chess.fromFEN(P.fen), m = Chess.legal(s0).find((x) => uci(x) === P.line[0]);
-    setMsg(wrong ? `Not quite. The best move was <b>${Chess.san(s0, m)}</b>.` : `Skipped. The best move was <b>${Chess.san(s0, m)}</b>.`, "bad");
-    const at = pz.i; setTimeout(() => { if (pz.i === at) pzBoard.set(s0, { last: [], hint: [m.from, m.to] }); }, wrong ? 700 : 0);
+    // the right move in the position where the mistake happened (not always the first move)
+    const here = pz.s;
+    let m = pz.onLine ? Chess.legal(here).find((x) => uci(x) === P.line[pz.step]) : null;
+    if (!m && P.mate && pz.left > 0) m = Chess.legal(here).find((x) => Chess.mates(Chess.make(here, x), pz.left));
+    if (!m) m = Chess.legal(here).find((x) => uci(x) === P.line[0]) || Chess.legal(here)[0];
+    // the whole solution from the start
+    let s1 = Chess.fromFEN(P.fen), sol = "", n = 1;
+    P.line.forEach((u, i) => { const x = Chess.legal(s1).find((y) => uci(y) === u); if (!x) return; if (s1.turn === "w") sol += (i ? " " : "") + n + ". "; else sol += " "; sol += Chess.san(s1, x); if (s1.turn === "b") n++; s1 = Chess.make(s1, x); });
+    const there = pz.step > 0 ? "there " : "";
+    setMsg((wrong ? "Not quite. " : "Skipped. ") + "The best move " + there + "was <b>" + Chess.san(here, m) + "</b>.<span class=\"sol-line\">Full solution: <b>" + sol + "</b></span>", "bad");
+    const at = pz.i; setTimeout(() => { if (pz.i === at) pzBoard.set(here, { last: [], hint: [m.from, m.to] }); }, wrong ? 700 : 0);
   }
+  asSave("puzzles");
   $("#pzSkip").hidden = true;
   $("#pzNext").hidden = false;
   $("#pzNext").textContent = pz.i === PUZZLES.length - 1 ? "On to the game" : "Next puzzle";
@@ -103,13 +120,13 @@ function puzzleEnd(solved, wrong) {
   drawDots();
 }
 
-$("#startBtn").onclick = () => { R.results = []; R.times = []; show("puzzles"); loadPuzzle(0); };
+$("#startBtn").onclick = () => { if (AS.done) return; R.results = []; R.times = []; show("puzzles"); loadPuzzle(0); asSave("puzzles"); };
 $("#pzSkip").onclick = () => { if (pz && !pz.done) puzzleEnd(false); };
 $("#pzNext").onclick = () => {
   if (pz.i < PUZZLES.length - 1) return loadPuzzle(pz.i + 1);
   const n = R.results.filter(Boolean).length;
   $("#pzSummary").textContent = `Puzzles done: you solved ${n} of ${PUZZLES.length}.`;
-  show("choose");
+  show("choose"); asSave("choose");
 };
 
 /* =========================================================
@@ -124,13 +141,15 @@ $$(".color-btn").forEach((b) => (b.onclick = () => {
   startGame(c);
 }));
 
-function startGame(you) {
-  G = { you, s: Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"), hist: [], sans: [], losses: [], over: null, last: [] };
+function startGame(you, resume) {
+  G = { you, s: Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"), hist: [], sans: [], moves: [], losses: [], over: null, last: [] };
   G.hist.push(Chess.posKey(G.s));
   show("game");
   $("#toResult").hidden = true; $("#resignBtn").hidden = false;
   gameBoard.set(G.s, { flip: you === "b", last: [] });
   drawGame();
+  if (resume) return;
+  asSave("game");
   if (you === "w") { gameBoard.lock(false); setStatus("Your move. You are White."); }
   else { gameBoard.lock(true); setTimeout(botTurn, 500); }
 }
@@ -153,6 +172,7 @@ function drawGame() {
 }
 
 function apply(m) {
+  G.moves.push(uci(m));
   G.sans.push(Chess.san(G.s, m));
   G.s = Chess.make(G.s, m);
   G.hist.push(Chess.posKey(G.s));
@@ -162,6 +182,7 @@ function apply(m) {
   const st = Chess.status(G.s, G.hist.slice(0, -1));
   if (st) return endGame(st);
   if (G.sans.length >= MAX_PLIES) return endGame({ over: true, kind: "limit" });
+  asSave("game");
   return null;
 }
 
@@ -200,7 +221,8 @@ function endGame(st, resigned) {
   if (resigned) { res = 0; text = "You resigned."; }
   else if (st.kind === "checkmate") { res = st.winner === G.you ? 1 : 0; text = res ? "Checkmate! You beat the bot." : "Checkmate. The bot wins this one."; }
   else { res = 0.5; text = { stalemate: "Stalemate. It's a draw.", fifty: "Draw by the 50-move rule.", material: "Draw. Not enough pieces left to checkmate.", repetition: "Draw by repetition.", limit: "The game went very long, so it ends as a draw." }[st.kind] || "Draw."; }
-  G.res = res;
+  G.res = res; G.resigned = !!resigned;
+  asSave("game");
   setStatus(text);
   $("#resignBtn").hidden = true;
   $("#toResult").hidden = false; $("#toResult").focus({ preventScroll: true });
@@ -268,9 +290,51 @@ function showResult() {
   $("#resLadder").innerHTML = LEVELS.map((l, i) => `<span class="${l.split(" ")[0].toLowerCase()}${i === idx ? " you" : ""}${i < idx ? " below" : ""}" title="${l}">${l.split(" ")[1]}</span>`).join("");
   try { localStorage.setItem("cc-assessment", JSON.stringify({ level, solved, total: PUZZLES.length, game: gameTxt, date: new Date().toISOString().slice(0, 10) })); } catch (e) {}
   if (TEST) window.__result = { level, ps, gs: gs.score, acpl: gs.acpl, score };
+  asSave("done", { done: true, level });
+  AS.done = true;
+  const when = AS.retakeOn ? new Date(AS.retakeOn + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : "next month";
+  $("#retakeBtn").hidden = true;
+  let note = $("#retakeNote"); if (!note) { note = document.createElement("p"); note.id = "retakeNote"; note.className = "retake-note"; $("#retakeBtn").after(note); }
+  note.textContent = TEST ? "" : "You can take the assessment once a month. Your next one opens on " + when + ".";
   show("result");
 }
 $("#retakeBtn").onclick = () => show("intro");
 
 // for automated checks
 if (TEST) window.__as = { R, get G() { return G; }, PUZZLES, puzzleScore, gameScore, levelIndex, showResult, loadPuzzle, startGame, endGame };
+
+/* =========================================================
+   Pick up where you left off (saved on the server)
+   ========================================================= */
+function resumeGame(g) {
+  startGame(g.you, true);
+  for (const u of g.moves || []) {
+    const m = Chess.legal(G.s).find((x) => uci(x) === u); if (!m) break;
+    G.sans.push(Chess.san(G.s, m)); G.s = Chess.make(G.s, m); G.hist.push(Chess.posKey(G.s)); G.moves.push(u); G.last = [m.from, m.to];
+  }
+  G.losses = g.losses || [];
+  gameBoard.set(G.s, { flip: G.you === "b", last: G.last }); drawGame();
+  const st = Chess.status(G.s, G.hist.slice(0, -1));
+  if (g.resigned) return endGame({ over: true, kind: "resign" }, true);
+  if (st) return endGame(st);
+  if (G.s.turn === G.you) { gameBoard.lock(false); setStatus("Welcome back. Your move."); }
+  else { gameBoard.lock(true); setStatus("The bot is thinking..."); setTimeout(botTurn, 400); }
+}
+if (!TEST) fetch("/api/assessment", { credentials: "same-origin" }).then((r) => r.json()).then((j) => {
+  if (!j || j.error) return;
+  AS.retakeOn = j.retakeOn; AS.month = j.month;
+  const st = j.state; if (!st) return;
+  R.results = st.results || []; R.times = st.times || [];
+  if (j.done || st.phase === "done") {
+    G = { you: st.game ? st.game.you : "w", res: st.game ? st.game.res : 0, losses: st.game ? st.game.losses || [] : [] };
+    AS.done = false; showResult(); return; // showResult marks it done again and shows the next date (the server refuses changes)
+  }
+  if (st.phase === "puzzles") {
+    let i = st.cur || 0; if (R.results[i] !== undefined) i++;
+    show("puzzles");
+    if (i < PUZZLES.length) return loadPuzzle(i);
+    pz = { i: PUZZLES.length - 1, done: true };
+  }
+  if (st.phase === "puzzles" || st.phase === "choose") { $("#pzSummary").textContent = "Puzzles done: you solved " + R.results.filter(Boolean).length + " of " + PUZZLES.length + "."; show("choose"); return; }
+  if (st.phase === "game" && st.game) resumeGame(st.game);
+}).catch(() => {});

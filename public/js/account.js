@@ -58,7 +58,7 @@
     L.innerHTML = bookings.map((b) => {
       const t = new Date(`${b.date}T${b.time}:00`), [h, m] = b.time.split(":").map(Number);
       const time = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
-      const what = `${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}${b.kind === "member" ? ", membership class" : b.kind === "makeup" ? ", make-up class" : ""}`;
+      const what = `${b.level ? esc(b.level) + ", " : ""}${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}${b.kind === "member" ? ", membership class" : b.kind === "makeup" ? ", make-up class" : ""}`;
       const canCancel = !["canceled", "done"].includes(b.status);
       let extra = "";
       if (b.kind === "single" && b.status === "requested") extra = `<small class="pay-due">After the coach accepts, pay by ${fmt(b.payBy.date)}, ${fmtT(b.payBy.time)} CT.</small>`;

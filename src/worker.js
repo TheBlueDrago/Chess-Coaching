@@ -82,9 +82,11 @@ async function startSession(env, userId) {
   await env.DB.prepare("INSERT INTO sessions (token, user_id, expires) VALUES (?, ?, ?)").bind(token, userId, Date.now() + SESSION_DAYS * 864e5).run();
   return `rf_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`;
 }
+const LEVEL_NAMES = ["Beginner 1", "Beginner 2", "Beginner 3", "Intermediate 1", "Intermediate 2", "Intermediate 3", "Intermediate 4", "Advanced 1", "Advanced 2", "Advanced 3", "Advanced 4", "Advanced 5"];
 const publicUser = (u) => u && ({
   name: u.name, email: u.email, plan: planActive(u) ? u.plan : "none", planName: planActive(u) ? PLANS[u.plan].name : null,
   planUntil: planActive(u) ? u.plan_until : null, renews: !!u.stripe_sub, makeup30: u.makeup30, makeup60: u.makeup60,
+  puzzles: { rating: u.puzzle_rating || 800, solved: u.puzzles_solved || 0, failed: u.puzzles_failed || 0, streak: u.puzzle_streak || 0, best: u.puzzle_best || 0 },
 });
 
 /* ---------------- Stripe ---------------- */
@@ -239,6 +241,8 @@ export default {
       const user = await currentUser(req, env);
       const need = () => { if (!user) throw Object.assign(new Error("Please log in first."), { status: 401 }); return user; };
       const route = `${req.method} ${p}`;
+      // everything except the home page needs an account: lesson times and courses too
+      if (route === "GET /api/slots" || route === "GET /api/courses" || route.startsWith("GET /api/course/")) need();
 
       /* ----- Google sign-in (Royal Fork's own Google app and accounts) ----- */
       if (route === "GET /api/auth/google") return googleStart(req, env, url);
@@ -305,8 +309,9 @@ export default {
           const r = await env.DB.prepare(`UPDATE users SET makeup${len} = makeup${len} - 1 WHERE id = ? AND makeup${len} > 0`).bind(u.id).run();
           if (r.meta.changes) { kind = "makeup"; price = 0; }
         }
-        const notes = String(body.notes || "").slice(0, 600);
-        const r = await env.DB.prepare("INSERT INTO bookings (user_id, date, time, len, mode, kind, price_cents, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?)").bind(u.id, date, time, len, mode, kind, price, notes, nowISO()).run();
+        const notes = String(body.notes || "").slice(0, 600), level = String(body.level || "");
+        if (!LEVEL_NAMES.includes(level)) return err("Please choose your level, like Intermediate 2. Not sure? Take the assessment first.");
+        const r = await env.DB.prepare("INSERT INTO bookings (user_id, date, time, len, mode, kind, price_cents, status, notes, level, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?)").bind(u.id, date, time, len, mode, kind, price, notes, level, nowISO()).run();
         const b = { id: r.meta.last_row_id, date, time, len, mode, kind };
         const kindTxt = kind === "member" ? "membership class" : kind === "makeup" ? "make-up class" : `single lesson, ${"$" + price / 100}`;
         await mail(env, env.COACH_EMAIL, `New booking: ${u.name}, ${niceDay(date)} ${niceTime(time)}`, `<p><b>${escHTML(u.name)}</b> (${escHTML(u.email)}) booked a ${lessonText(b)}.</p><p>Type: ${kindTxt}.</p>${notes ? `<p>Notes: ${escHTML(notes)}</p>` : ""}<p>Accept or decline it on your coach page: <a href="${url.origin}/admin">${url.origin}/admin</a></p>`);
@@ -314,7 +319,7 @@ export default {
       }
       if (route === "GET /api/bookings") {
         const u = need();
-        const rows = (await env.DB.prepare("SELECT id, date, time, len, mode, kind, price_cents, status, reason FROM bookings WHERE user_id = ? AND date >= ? ORDER BY date, time").bind(u.id, addDays(nowCT().date, -60)).all()).results;
+        const rows = (await env.DB.prepare("SELECT id, date, time, len, mode, kind, price_cents, status, reason, level FROM bookings WHERE user_id = ? AND date >= ? ORDER BY date, time").bind(u.id, addDays(nowCT().date, -60)).all()).results;
         return json({ bookings: rows.map((b) => ({ ...b, payBy: b.kind === "single" ? payBy(b.date, b.time) : null, canPay: b.kind === "single" && b.status === "confirmed" && minutesUntil(b.date, b.time) > PAY_BY_HOURS * 60 })) });
       }
       if (route === "POST /api/bookings/cancel") {
@@ -410,6 +415,7 @@ export default {
         if (!planActive(u)) return err("Puzzles are for members. Join Starter or Master to unlock them.", 403, { members: true });
         const P = PLANS[u.plan], day = nowCT().date;
         const log = await env.DB.prepare("SELECT count FROM puzzle_log WHERE user_id = ? AND day = ?").bind(u.id, day).first(), used = log ? log.count : 0;
+        if (Number.isInteger(u.last_puzzle) && PUZZLES[u.last_puzzle]) return json({ id: u.last_puzzle, puzzle: PUZZLES[u.last_puzzle], used, limit: P.puzzlesPerDay === Infinity ? null : P.puzzlesPerDay, stats: puzzleStats(u), resumed: true });
         if (used >= P.puzzlesPerDay) return err(`You have used all ${P.puzzlesPerDay} puzzles for today. Come back tomorrow, or upgrade to Master for unlimited puzzles.`, 429, { limit: true });
         await env.DB.prepare("INSERT INTO puzzle_log (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1").bind(u.id, day).run();
         // pick a puzzle near the member's puzzle rating, of the kind they asked for
@@ -437,6 +443,40 @@ export default {
       if (route === "GET /api/bots") {
         const u = need();
         if (!planActive(u)) return err("Bots are for members. Join Starter or Master to unlock them.", 403, { members: true });
+        return json({ ok: true });
+      }
+
+      /* ----- assessment: saved on the server, once per calendar month ----- */
+      if (route === "GET /api/assessment") {
+        const u = need(), month = nowCT().date.slice(0, 7);
+        const row = await env.DB.prepare("SELECT state, done, level FROM assessments WHERE user_id = ? AND month = ?").bind(u.id, month).first();
+        const last = await env.DB.prepare("SELECT level, month FROM assessments WHERE user_id = ? AND done = 1 ORDER BY month DESC LIMIT 1").bind(u.id).first();
+        const [y, m] = month.split("-").map(Number), next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+        let state = null; try { state = row && row.state ? JSON.parse(row.state) : null; } catch (e) {}
+        return json({ month, state, done: !!(row && row.done), level: row ? row.level : null, last: last ? last.level : null, retakeOn: next });
+      }
+      if (route === "POST /api/assessment") {
+        const u = need(), month = nowCT().date.slice(0, 7), state = JSON.stringify(body.state || {});
+        if (state.length > 30000) return err("Too much data.");
+        const row = await env.DB.prepare("SELECT done FROM assessments WHERE user_id = ? AND month = ?").bind(u.id, month).first();
+        if (row && row.done) return err("You already took the assessment this month. You can take it again next month.", 409);
+        const done = body.done === true, level = done && LEVEL_NAMES.includes(body.level) ? body.level : null;
+        await env.DB.prepare("INSERT INTO assessments (user_id, month, state, done, level, updated_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, month) DO UPDATE SET state = excluded.state, done = excluded.done, level = excluded.level, updated_at = excluded.updated_at")
+          .bind(u.id, month, state, done ? 1 : 0, level, nowISO()).run();
+        return json({ ok: true });
+      }
+      /* ----- course progress, kept with the account ----- */
+      if (route === "GET /api/progress") {
+        const u = need(), c = String(url.searchParams.get("course") || "");
+        const row = await env.DB.prepare("SELECT data FROM course_progress WHERE user_id = ? AND course = ?").bind(u.id, c).first();
+        let data = {}; try { data = row ? JSON.parse(row.data) : {}; } catch (e) {}
+        return json({ data });
+      }
+      if (route === "POST /api/progress") {
+        const u = need(), c = String(body.course || ""), data = JSON.stringify(body.data || {});
+        if (!COURSES.some((x) => x.id === c)) return err("Unknown course.");
+        if (data.length > 20000) return err("Too much data.");
+        await env.DB.prepare("INSERT INTO course_progress (user_id, course, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, course) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at").bind(u.id, c, data, nowISO()).run();
         return json({ ok: true });
       }
 

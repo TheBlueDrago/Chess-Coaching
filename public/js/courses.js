@@ -30,7 +30,19 @@
     const toc = byId("toc"), PK = "rf-solved-" + id;
     const prog = () => { try { return JSON.parse(localStorage.getItem(PK) || "{}"); } catch (e) { return {}; } };
     const solved = (i, k) => (prog()[i] || []).includes(k);
-    const markSolved = (i, k) => { const p = prog(); p[i] = [...new Set([...(p[i] || []), k])]; localStorage.setItem(PK, JSON.stringify(p)); };
+    // progress is kept with the account (and in this browser), so a refresh or another device keeps it
+    let pushT = null;
+    const pushProgress = () => { if (preview) return; clearTimeout(pushT); pushT = setTimeout(() => api("/api/progress", { course: id, data: { solved: prog(), cur } }).catch(() => {}), 600); };
+    const markSolved = (i, k) => { const p = prog(); p[i] = [...new Set([...(p[i] || []), k])]; localStorage.setItem(PK, JSON.stringify(p)); pushProgress(); };
+    if (!preview) {
+      try {
+        const sv = (await api("/api/progress?course=" + encodeURIComponent(id))).data || {}, p = prog(), merged = { ...p };
+        for (const [i, list] of Object.entries(sv.solved || {})) merged[i] = [...new Set([...(merged[i] || []), ...list])];
+        localStorage.setItem(PK, JSON.stringify(merged));
+        if (Number.isInteger(sv.cur) && !localStorage.getItem("rf-course-" + id)) cur = sv.cur;
+        if (JSON.stringify(merged) !== JSON.stringify(sv.solved || {})) pushProgress();
+      } catch (e) {}
+    }
     const total = (l) => (l.type === "puzzle" ? 1 + (l.drills || []).length : 0);
     function drawToc() {
       const p = prog(), all = c.lessons.reduce((a, l) => a + total(l), 0), done = c.lessons.reduce((a, l, i) => a + Math.min(total(l), (p[i] || []).length), 0);
@@ -42,7 +54,7 @@
       toc.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => show(+b.dataset.i)));
     }
     function show(i) {
-      cur = Math.max(0, Math.min(c.lessons.length - 1, i)); if (c.lessons[cur].locked) cur = 0; if (!preview) localStorage.setItem("rf-course-" + id, cur);
+      cur = Math.max(0, Math.min(c.lessons.length - 1, i)); if (c.lessons[cur].locked) cur = 0; if (!preview) { localStorage.setItem("rf-course-" + id, cur); pushProgress(); }
       drawToc();
       if (player) player.kill(); player = null;
       const L = c.lessons[cur], host = byId("lessonBoard"); host.innerHTML = ""; host.className = "";
@@ -66,7 +78,8 @@
           player = PuzzlePlayer(host, { fen: P.fen, line: P.line, answers: P.answers, mate: mm ? ["one", "two", "three", "four"].indexOf(mm[1]) + 1 : 0 }, {
             progress: (t) => { const m = byId("lMsg"); m.textContent = t; m.className = "pz-msg info"; },
             done: (ok, info) => {
-              const m = byId("lMsg"); m.innerHTML = ok ? "Correct! Well done." : `${info.wrong ? "Not quite." : "Here it is."} The answer was <b>${esc(info.best)}</b>.`; m.className = "pz-msg " + (ok ? "good" : "bad");
+              const m = byId("lMsg"); m.innerHTML = ok ? "Correct! Well done." : `${info.wrong ? "Not quite." : "Here it is."} The best move ${info.later ? "there " : ""}was <b>${esc(info.best)}</b>.${info.solution ? `<span class="sol-line">Full solution: <b>${esc(info.solution)}</b></span><button class="btn btn-ghost btn-sm sol-play" type="button">Play the solution</button>` : ""}`; m.className = "pz-msg " + (ok ? "good" : "bad");
+              const pb = m.querySelector(".sol-play"), pl = player; if (pb) pb.onclick = () => { pb.disabled = true; pl.playSolution(() => (pb.disabled = false)); };
               if (ok) markSolved(cur, at);
               drawChips(); drawToc();
               if (at < items.length - 1) { byId("lNextP").hidden = false; byId("lNextP").onclick = () => start(at + 1); }
