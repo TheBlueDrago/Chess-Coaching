@@ -263,3 +263,4 @@
 .pz-stats b i { font: 700 .72rem var(--sans); font-style: normal; margin-left: 4px; vertical-align: middle; }
 .pz-stats b i.up { color: #8fd09f; } .pz-stats b i.down { color: #ef8a78; }
 .pz-stats span { font-size: .72rem; color: var(--muted-light); }
+.tz-note { grid-column: 1 / -1; margin: 8px 0 0; font-size: .86rem; }

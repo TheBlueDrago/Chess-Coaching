@@ -14,7 +14,7 @@
     });
   }
   async function load() {
-    byId("times").innerHTML = `<p class="muted">Loading free times...</p>`;
+    byId("times").innerHTML = `<p class="muted">Loading times...</p>`;
     try { st.data = await api("/api/slots?len=" + st.len); } catch (e) { byId("times").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
     if (!st.day || !st.data.days.some((d) => d.date === st.day && d.times.length)) st.day = (st.data.days.find((d) => d.times.length) || { date: null }).date;
     drawDays(); drawTimes(); summary();
@@ -43,12 +43,21 @@
     byId("calNext").onclick = () => { st.month = months[mi + 1]; drawDays(); };
     byId("days").querySelectorAll("[data-d]").forEach((el) => (el.onclick = () => { st.day = el.dataset.d; st.time = null; drawDays(); drawTimes(); summary(); }));
   }
+  // Show the student's own clock when they are not on Central Time
+  const myZone = Intl.DateTimeFormat().resolvedOptions().timeZone, chicago = ["America/Chicago", "America/Winnipeg", "America/Menominee", "America/Indiana/Knox", "America/Indiana/Tell_City", "America/North_Dakota/Center", "America/North_Dakota/New_Salem", "America/North_Dakota/Beulah", "CST6CDT"].includes(myZone);
+  function localOf(date, t) {
+    const [y, mo, d] = date.split("-").map(Number), [h, mi] = t.split(":").map(Number), guess = Date.UTC(y, mo - 1, d, h, mi);
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+    const at = new Date(guess + (guess - Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute)));
+    return at.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
+  }
   function drawTimes() {
     const d = st.data.days.find((x) => x.date === st.day), T = byId("times");
     if (!d) return (T.innerHTML = `<p class="muted">Every day on the calendar is booked right now. Please check back soon.</p>`);
     if (d.closed) return (T.innerHTML = `<p class="note bad">No lessons this day${d.reason ? ": " + esc(d.reason) : ""}. Sorry! Please pick another day.</p>`);
     if (!d.times.length) return (T.innerHTML = `<p class="muted">This day is booked. Please pick another day.</p>`);
     T.innerHTML = d.times.map((t) => `<button class="time${t === st.time ? " on" : ""}" data-t="${t}">${fmtTime(t)}</button>`).join("");
+    if (!chicago && myZone) T.insertAdjacentHTML("beforeend", `<p class="muted tz-note">Times are Central Time (CT).${st.time ? ` ${fmtTime(st.time)} CT is <b>${localOf(st.day, st.time)}</b> where you are.` : " Pick a time to see it in your own time zone."}</p>`);
     T.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { st.time = b.dataset.t; drawTimes(); summary(); }));
   }
   function summary() {
