@@ -3,91 +3,130 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chess Coaching | Private chess lessons online</title>
-  <meta name="description" content="One-on-one chess coaching for beginners, club players and tournament players. Game reviews, opening plans, tactics training and a free first lesson.">
+  <title>Chess Coaching | Online chess lessons with an Arena Candidate Master</title>
+  <meta name="description" content="Private online chess lessons with an Arena Candidate Master (ACM). Take the free skill assessment, find your level, and book a 30 minute lesson for $15 or a 1 hour lesson for $25.">
   <meta name="theme-color" content="#14110f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="nav" id="top">
     <a class="brand" href="#top" aria-label="Chess Coaching home">
       <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><use href="#knight"/></svg>
-      <span>Chess Coaching</span>
+      <span class="site-name">Chess Coaching</span>
     </a>
     <button class="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
     <nav class="nav-links">
-      <a href="#programs">Programs</a>
-      <a href="#puzzles">Puzzles</a>
-      <a href="#level">Find your level</a>
+      <a href="#about">Coach</a>
+      <a href="#assessment">Assessment</a>
+      <a href="#levels">Levels</a>
       <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
-      <a class="btn btn-gold btn-sm" href="#book">Book a free lesson</a>
+      <a class="btn btn-gold btn-sm" href="#book">Book a lesson</a>
     </nav>
   </header>
 
   <main>
     <!-- Hero -->
     <section class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow">Private lessons, online or in person</p>
-          <h1>Play with a plan.<br><em>Win with confidence.</em></h1>
-          <p class="lead">One-on-one chess coaching built around your own games. We find the habits that cost you points, fix them, and give you a clear training plan for every week.</p>
+          <a class="title-pill" href="#about"><b>ACM</b><span>Arena Candidate Master</span></a>
+          <h1>Find your level.<br><em>Then climb it.</em></h1>
+          <p class="lead">Private online chess lessons built around your own games. Take the free assessment to see exactly where you stand, then get a plan that moves you up, one level at a time.</p>
           <div class="hero-cta">
-            <a class="btn btn-gold" href="#book">Book a free first lesson</a>
-            <a class="btn btn-ghost" href="#puzzles">Try a puzzle</a>
+            <a class="btn btn-gold btn-lg" href="assessment.html">Take the free assessment</a>
+            <a class="btn btn-ghost btn-lg" href="#book">Book a lesson</a>
           </div>
-          <ul class="hero-points">
-            <li>All levels, ages 6 and up</li>
-            <li>Lessons on any device</li>
-            <li>A written plan after every lesson</li>
-          </ul>
+          <div class="hero-prices">
+            <div><b>$15</b><span>30 minutes</span></div>
+            <div><b>$25</b><span>1 hour</span></div>
+            <div><b>12</b><span>levels to climb</span></div>
+          </div>
         </div>
-        <div class="hero-board" aria-hidden="true">
+        <div class="hero-board-wrap" aria-hidden="true">
           <div class="mini-board" id="heroBoard"></div>
-          <div class="hero-card">
-            <b>Today's idea</b>
-            <span>Before every move, ask: what does my opponent want?</span>
+          <div class="hero-card hero-card-a">
+            <span class="hc-label">Your result</span>
+            <b>Intermediate 2</b>
+            <div class="hc-bar"><i style="width:42%"></i></div>
+          </div>
+          <div class="hero-card hero-card-b">
+            <span class="hc-label">Next lesson</span>
+            <b>Knight forks and pins</b>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Stats strip -->
+    <!-- Strip -->
     <section class="strip">
       <div class="wrap strip-grid">
-        <div><b>60 min</b><span>focused lessons</span></div>
-        <div><b>4 levels</b><span>from first moves to tournaments</span></div>
-        <div><b>Every week</b><span>new homework and puzzles</span></div>
-        <div><b>Free</b><span>first lesson, no card needed</span></div>
+        <div><b>ACM</b><span>Arena Candidate Master title</span></div>
+        <div><b>Free</b><span>skill assessment, about 20 minutes</span></div>
+        <div><b>12 levels</b><span>from Beginner 1 to Advanced 5</span></div>
+        <div><b>Online</b><span>lessons on any device</span></div>
       </div>
     </section>
 
-    <!-- How it works -->
-    <section class="section" id="how">
-      <div class="wrap">
-        <p class="eyebrow">How it works</p>
-        <h2>Three steps to better chess</h2>
-        <div class="steps">
-          <article class="step">
-            <span class="step-n">1</span>
-            <h3>Free first lesson</h3>
-            <p>We play, talk through a few of your recent games, and find out where you are strong and where points slip away.</p>
-          </article>
-          <article class="step">
-            <span class="step-n">2</span>
-            <h3>Your training plan</h3>
-            <p>You get a plan for your level: openings that suit your style, tactics themes to drill, and endgames every player must know.</p>
-          </article>
-          <article class="step">
-            <span class="step-n">3</span>
-            <h3>Weekly lessons and review</h3>
-            <p>Each lesson starts with your latest games. Mistakes turn into lessons, and you leave with homework that fits your week.</p>
-          </article>
+    <!-- About coach -->
+    <section class="section" id="about">
+      <div class="wrap about-grid">
+        <div class="about-card">
+          <div class="about-badge">
+            <svg viewBox="0 0 32 32" aria-hidden="true"><use href="#king"/></svg>
+            <b>ACM</b>
+          </div>
+          <h3>Arena Candidate Master</h3>
+          <p>A title earned by winning in competitive Arena events.</p>
+          <div class="profile-links" id="profileLinks" hidden></div>
+        </div>
+        <div>
+          <p class="eyebrow">Your coach</p>
+          <h2>Lessons from a titled player who loves to teach</h2>
+          <p>I hold the Arena Candidate Master (ACM) title, and I coach players of every level, from first moves to tournament play.</p>
+          <p>Every lesson starts with your own games. We find the habits that cost you points, fix them with clear ideas and targeted puzzles, and you leave each lesson knowing exactly what to practice next.</p>
+          <ul class="ticks">
+            <li>Game reviews of your own online and over-the-board games</li>
+            <li>Openings that fit your style, with the ideas behind them</li>
+            <li>Tactics, endgames and a thinking routine that stops blunders</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Assessment promo -->
+    <section class="section section-dark" id="assessment">
+      <div class="wrap assess-grid">
+        <div>
+          <p class="eyebrow">Free skill assessment</p>
+          <h2>Where are you right now?</h2>
+          <p class="muted-light">Solve a set of puzzles that get harder as you go, then play a full game against a bot. You get your level right away, from Beginner 1 to Advanced 5, and a suggestion for what to work on first.</p>
+          <div class="assess-steps">
+            <div><span>1</span><b>12 puzzles</b><small>From simple checkmates to deep combinations</small></div>
+            <div><span>2</span><b>A game against a bot</b><small>Play White or Black, your choice</small></div>
+            <div><span>3</span><b>Your level</b><small>With a training focus for your next lessons</small></div>
+          </div>
+          <a class="btn btn-gold btn-lg" href="assessment.html">Start the assessment</a>
+          <p class="small-note" id="lastResult"></p>
+        </div>
+        <div class="ladder" id="levels" aria-label="The 12 levels">
+          <div class="ladder-group adv">
+            <h3>Advanced</h3>
+            <div class="rungs"><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
+          </div>
+          <div class="ladder-group int">
+            <h3>Intermediate</h3>
+            <div class="rungs"><span>4</span><span>3</span><span>2</span><span>1</span></div>
+          </div>
+          <div class="ladder-group beg">
+            <h3>Beginner</h3>
+            <div class="rungs"><span>3</span><span>2</span><span>1</span></div>
+          </div>
         </div>
       </div>
     </section>
@@ -95,117 +134,43 @@
     <!-- Programs -->
     <section class="section section-alt" id="programs">
       <div class="wrap">
-        <p class="eyebrow">Programs</p>
-        <h2>Coaching for every stage</h2>
+        <p class="eyebrow">What we work on</p>
+        <h2>A plan for every level</h2>
         <div class="cards">
           <article class="card">
             <div class="card-icon"><svg viewBox="0 0 32 32"><use href="#pawn"/></svg></div>
-            <h3>First Moves</h3>
-            <p class="card-tag">New players and kids</p>
+            <h3>Beginner</h3>
+            <p class="card-tag">Levels 1 to 3</p>
             <ul>
-              <li>How every piece moves and why</li>
-              <li>Checkmate patterns and simple tactics</li>
-              <li>Fun games that build real skill</li>
-            </ul>
-          </article>
-          <article class="card">
-            <div class="card-icon"><svg viewBox="0 0 32 32"><use href="#knight"/></svg></div>
-            <h3>Improver</h3>
-            <p class="card-tag">Rated about 600 to 1200</p>
-            <ul>
-              <li>Stop hanging pieces with a thinking routine</li>
-              <li>Opening principles and a simple repertoire</li>
-              <li>Forks, pins, skewers and discovered attacks</li>
+              <li>How every piece moves, and the special rules</li>
+              <li>Checkmate patterns you can spot fast</li>
+              <li>Stop losing pieces with a simple safety check</li>
+              <li>Opening principles that get your pieces out</li>
             </ul>
           </article>
           <article class="card card-feature">
-            <span class="badge">Most popular</span>
-            <div class="card-icon"><svg viewBox="0 0 32 32"><use href="#bishop"/></svg></div>
-            <h3>Club Player</h3>
-            <p class="card-tag">Rated about 1200 to 1800</p>
+            <div class="card-icon"><svg viewBox="0 0 32 32"><use href="#knight"/></svg></div>
+            <h3>Intermediate</h3>
+            <p class="card-tag">Levels 1 to 4</p>
             <ul>
-              <li>Middlegame plans and pawn structures</li>
-              <li>Calculation training with real positions</li>
-              <li>Rook endgames and practical defense</li>
+              <li>Forks, pins, skewers and discovered attacks</li>
+              <li>A simple opening repertoire you understand</li>
+              <li>Middlegame plans when nothing is happening</li>
+              <li>Must-know king and pawn and rook endgames</li>
             </ul>
           </article>
           <article class="card">
             <div class="card-icon"><svg viewBox="0 0 32 32"><use href="#king"/></svg></div>
-            <h3>Tournament</h3>
-            <p class="card-tag">Rated 1800 and up</p>
+            <h3>Advanced</h3>
+            <p class="card-tag">Levels 1 to 5</p>
             <ul>
-              <li>A deep, tested opening repertoire</li>
-              <li>Preparation for specific opponents</li>
-              <li>Time management and nerves under pressure</li>
+              <li>Deep calculation and candidate moves</li>
+              <li>Pawn structures and long-term strategy</li>
+              <li>A tested repertoire and opponent preparation</li>
+              <li>Time management and tournament nerves</li>
             </ul>
           </article>
         </div>
-      </div>
-    </section>
-
-    <!-- Puzzle trainer -->
-    <section class="section" id="puzzles">
-      <div class="wrap puzzle-grid">
-        <div class="puzzle-copy">
-          <p class="eyebrow">Puzzle trainer</p>
-          <h2>Can you find the best move?</h2>
-          <p>Every lesson includes puzzles like these. Click a white piece, then click the square you want to move it to. On a phone, tap.</p>
-          <div class="puzzle-info">
-            <div class="puzzle-meta"><span id="pzNum">Puzzle 1 of 6</span><span class="pz-theme" id="pzTheme">Back rank</span></div>
-            <p class="puzzle-task" id="pzTask">White to move and checkmate in one.</p>
-            <p class="puzzle-msg" id="pzMsg" role="status" aria-live="polite"></p>
-            <div class="puzzle-btns">
-              <button class="btn btn-ghost btn-sm" id="pzHint">Hint</button>
-              <button class="btn btn-ghost btn-sm" id="pzReset">Reset</button>
-              <button class="btn btn-gold btn-sm" id="pzNext">Next puzzle</button>
-            </div>
-            <p class="puzzle-score" id="pzScore">Solved: 0 of 6</p>
-          </div>
-        </div>
-        <div class="board-wrap">
-          <div class="board" id="board" role="grid" aria-label="Chess board"></div>
-          <div class="files" aria-hidden="true"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Level finder -->
-    <section class="section section-alt" id="level">
-      <div class="wrap narrow">
-        <p class="eyebrow">Find your level</p>
-        <h2>Which program fits you?</h2>
-        <p class="center-text">Answer four quick questions and we will suggest where to start.</p>
-        <form class="quiz" id="quiz">
-          <fieldset>
-            <legend>1. How long have you played chess?</legend>
-            <label><input type="radio" name="q1" value="0" required> I am just starting</label>
-            <label><input type="radio" name="q1" value="1"> Less than a year</label>
-            <label><input type="radio" name="q1" value="2"> One to three years</label>
-            <label><input type="radio" name="q1" value="3"> More than three years</label>
-          </fieldset>
-          <fieldset>
-            <legend>2. Do you know how to castle and capture en passant?</legend>
-            <label><input type="radio" name="q2" value="0" required> Not yet</label>
-            <label><input type="radio" name="q2" value="1"> Castling yes, en passant no</label>
-            <label><input type="radio" name="q2" value="2"> Yes, both</label>
-          </fieldset>
-          <fieldset>
-            <legend>3. How do most of your games end?</legend>
-            <label><input type="radio" name="q3" value="0" required> Someone loses a piece early</label>
-            <label><input type="radio" name="q3" value="1"> A tactic in the middlegame</label>
-            <label><input type="radio" name="q3" value="2"> A long fight into the endgame</label>
-            <label><input type="radio" name="q3" value="3"> Small edges, deep preparation</label>
-          </fieldset>
-          <fieldset>
-            <legend>4. Do you have an online or club rating?</legend>
-            <label><input type="radio" name="q4" value="0" required> No rating</label>
-            <label><input type="radio" name="q4" value="1"> Under 1000</label>
-            <label><input type="radio" name="q4" value="2"> 1000 to 1600</label>
-            <label><input type="radio" name="q4" value="3"> Over 1600</label>
-          </fieldset>
-          <button class="btn btn-gold" type="submit">See my program</button>
-          <div class="quiz-result" id="quizResult" role="status" aria-live="polite"></div>
-        </form>
       </div>
     </section>
 
@@ -213,87 +178,58 @@
     <section class="section" id="pricing">
       <div class="wrap">
         <p class="eyebrow">Pricing</p>
-        <h2>Simple lesson packs</h2>
-        <p class="center-text">Every pack includes game reviews, homework and a written plan. Lessons never expire.</p>
+        <h2>Simple, honest prices</h2>
+        <p class="center-text">Private one-on-one lessons online. Every lesson includes a review of your games and practice to do before the next one.</p>
         <div class="prices">
           <article class="price">
-            <h3>Single lesson</h3>
-            <p class="amount"><b>$45</b><span>/ lesson</span></p>
+            <h3>30 minute lesson</h3>
+            <p class="amount"><b>$15</b><span>per lesson</span></p>
             <ul>
-              <li>60 minute private lesson</li>
-              <li>Review of 2 of your games</li>
-              <li>Written notes after the lesson</li>
+              <li>One focused topic or game review</li>
+              <li>Great for kids and quick weekly check-ins</li>
+              <li>Practice puzzles for the week</li>
             </ul>
-            <a class="btn btn-ghost" href="#book" data-plan="Single lesson">Choose</a>
+            <a class="btn btn-ghost" href="#book" data-length="30 minutes ($15)">Book 30 minutes</a>
           </article>
           <article class="price price-feature">
             <span class="badge">Best value</span>
-            <h3>4 lesson pack</h3>
-            <p class="amount"><b>$160</b><span>/ $40 a lesson</span></p>
+            <h3>1 hour lesson</h3>
+            <p class="amount"><b>$25</b><span>per lesson</span></p>
             <ul>
-              <li>Four 60 minute lessons</li>
-              <li>A training plan for your level</li>
-              <li>Weekly puzzle sets</li>
-              <li>Message questions between lessons</li>
+              <li>Full game review plus a new topic</li>
+              <li>Openings, tactics, strategy or endgames</li>
+              <li>Practice puzzles and a plan for the week</li>
             </ul>
-            <a class="btn btn-gold" href="#book" data-plan="4 lesson pack">Choose</a>
+            <a class="btn btn-gold" href="#book" data-length="1 hour ($25)">Book 1 hour</a>
           </article>
-          <article class="price">
-            <h3>10 lesson pack</h3>
-            <p class="amount"><b>$370</b><span>/ $37 a lesson</span></p>
-            <ul>
-              <li>Ten 60 minute lessons</li>
-              <li>Opening repertoire file</li>
-              <li>Tournament preparation</li>
-              <li>Priority booking</li>
-            </ul>
-            <a class="btn btn-ghost" href="#book" data-plan="10 lesson pack">Choose</a>
-          </article>
-        </div>
-        <p class="fine">Group lessons for 2 to 4 friends or siblings are also available. Ask when you book.</p>
-      </div>
-    </section>
-
-    <!-- What you learn -->
-    <section class="section section-alt">
-      <div class="wrap">
-        <p class="eyebrow">What you will learn</p>
-        <h2>The whole game, one step at a time</h2>
-        <div class="topics">
-          <div><h3>Openings</h3><p>A repertoire you understand, not just memorize: the plans and traps behind every move.</p></div>
-          <div><h3>Tactics</h3><p>Pattern training so forks, pins and mating attacks jump off the board at you.</p></div>
-          <div><h3>Strategy</h3><p>Good and bad pieces, weak squares, open files, and how to make a plan when nothing is happening.</p></div>
-          <div><h3>Endgames</h3><p>The key positions every player needs, from king and pawn endings to rook endgames.</p></div>
-          <div><h3>Calculation</h3><p>A clear method for checking moves so you see further and blunder less.</p></div>
-          <div><h3>Competition</h3><p>Clock management, staying calm, and preparing for an event or a rival.</p></div>
         </div>
       </div>
     </section>
 
     <!-- FAQ -->
-    <section class="section" id="faq">
+    <section class="section section-alt" id="faq">
       <div class="wrap narrow">
         <p class="eyebrow">FAQ</p>
         <h2>Questions, answered</h2>
         <details>
+          <summary>What does ACM mean?</summary>
+          <p>ACM stands for Arena Candidate Master, a title earned by winning in competitive Arena events.</p>
+        </details>
+        <details>
+          <summary>How does the assessment work?</summary>
+          <p>You solve 12 puzzles that get harder as you go, then play one full game against a bot. Your puzzle results and how well you played the game decide your level, from Beginner 1 up to Advanced 5. It is free and takes about 20 minutes.</p>
+        </details>
+        <details>
           <summary>How do online lessons work?</summary>
-          <p>We meet on a video call and share a live board. You only need a computer, tablet or phone with a camera and an internet connection. A link is sent when you book.</p>
+          <p>We meet on a video call and share a live board. All you need is a computer, tablet or phone with an internet connection.</p>
         </details>
         <details>
-          <summary>Is the first lesson really free?</summary>
-          <p>Yes. The first lesson is free with no card needed. It is a chance to see if the coaching style suits you before you choose a pack.</p>
-        </details>
-        <details>
-          <summary>Do you teach kids?</summary>
-          <p>Yes, from age 6. Lessons for kids are shorter when needed, full of games and puzzles, and parents get a short note on progress.</p>
+          <summary>Should I take 30 minute or 1 hour lessons?</summary>
+          <p>30 minutes is great for younger players and for a quick weekly check-in. 1 hour gives time for a full game review and a new topic, and is the best value.</p>
         </details>
         <details>
           <summary>How often should I take lessons?</summary>
-          <p>Once a week works best for most students. It leaves time to play, do homework, and bring new games to the next lesson.</p>
-        </details>
-        <details>
-          <summary>Can I cancel or move a lesson?</summary>
-          <p>Yes. Move or cancel any lesson up to 24 hours before it starts at no cost.</p>
+          <p>Once a week works well for most students. It leaves time to play, practice, and bring new games to the next lesson.</p>
         </details>
       </div>
     </section>
@@ -303,38 +239,30 @@
       <div class="wrap book-grid">
         <div>
           <p class="eyebrow">Book a lesson</p>
-          <h2>Your first lesson is free</h2>
-          <p>Tell us a little about your chess and pick a time that works. You will get a reply within one day with a lesson link.</p>
+          <h2>Ready to climb?</h2>
+          <p>Tell me a little about your chess and when you are free. I will reply by email to set up your first lesson.</p>
           <ul class="book-points">
-            <li>No card needed for the first lesson</li>
-            <li>Online lessons on any device</li>
-            <li>Move or cancel up to 24 hours before</li>
+            <li>30 minutes for $15</li>
+            <li>1 hour for $25</li>
+            <li>Not sure of your level? <a href="assessment.html">Take the free assessment</a> first.</li>
           </ul>
         </div>
         <form class="book-form" id="bookForm">
           <label>Name<input name="name" required autocomplete="name"></label>
           <label>Email<input name="email" type="email" required autocomplete="email"></label>
           <div class="row">
-            <label>Level
-              <select name="level">
-                <option>First Moves</option>
-                <option>Improver</option>
-                <option selected>Club Player</option>
-                <option>Tournament</option>
-                <option>Not sure</option>
+            <label>Lesson length
+              <select name="length" id="lengthSelect">
+                <option>30 minutes ($15)</option>
+                <option selected>1 hour ($25)</option>
               </select>
             </label>
-            <label>Pack
-              <select name="plan" id="planSelect">
-                <option>Free first lesson</option>
-                <option>Single lesson</option>
-                <option>4 lesson pack</option>
-                <option>10 lesson pack</option>
-              </select>
+            <label>Your level
+              <select name="level" id="levelSelect"></select>
             </label>
           </div>
           <label>Best days and times<input name="times" placeholder="For example: weekday evenings"></label>
-          <label>Anything we should know?<textarea name="notes" rows="3" placeholder="Your rating, goals, or a game you want to look at"></textarea></label>
+          <label>Anything I should know?<textarea name="notes" rows="3" placeholder="Your goals, your rating, or a game you want to look at"></textarea></label>
           <button class="btn btn-gold" type="submit">Send booking request</button>
           <p class="form-msg" id="formMsg" role="status" aria-live="polite"></p>
         </form>
@@ -344,20 +272,20 @@
 
   <footer class="footer">
     <div class="wrap footer-grid">
-      <a class="brand" href="#top"><svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><use href="#knight"/></svg><span>Chess Coaching</span></a>
-      <nav><a href="#programs">Programs</a><a href="#puzzles">Puzzles</a><a href="#pricing">Pricing</a><a href="#book">Book</a></nav>
-      <small>&copy; <span id="year"></span> Chess Coaching</small>
+      <a class="brand" href="#top"><svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><use href="#knight"/></svg><span class="site-name">Chess Coaching</span></a>
+      <nav><a href="#about">Coach</a><a href="assessment.html">Assessment</a><a href="#pricing">Pricing</a><a href="#book">Book</a></nav>
+      <small>&copy; <span id="year"></span> <span class="site-name">Chess Coaching</span></small>
     </div>
   </footer>
 
-  <!-- Piece icons -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="pawn" viewBox="0 0 32 32"><path fill="currentColor" d="M16 4a5 5 0 0 0-3 9c-1.6 1-2.6 2.5-2.6 4.3h11.2c0-1.8-1-3.3-2.6-4.3a5 5 0 0 0-3-9zM11 19c0 3-1.6 5.4-3.6 7h17.2c-2-1.6-3.6-4-3.6-7zM6 27h20v2.5H6z"/></symbol>
     <symbol id="knight" viewBox="0 0 32 32"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 28h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></symbol>
-    <symbol id="bishop" viewBox="0 0 32 32"><path fill="currentColor" d="M16 2.5a2.3 2.3 0 0 0-1.3 4.2C11.7 8.5 9.5 12 9.5 15.5c0 2.6 1.3 4.3 3 5.3L11 26h10l-1.5-5.2c1.7-1 3-2.7 3-5.3 0-2-.7-4-2-5.6L16.6 15l-1.4-1.4 4.2-4.3c-.7-1-1.4-1.8-2.1-2.5A2.3 2.3 0 0 0 16 2.5zM7 27h18v2.5H7z"/></symbol>
     <symbol id="king" viewBox="0 0 32 32"><path fill="currentColor" d="M14.8 2h2.4v3h3v2.4h-3v3.2c4.5.7 8.3 3.2 8.3 7.4 0 3.3-2.2 5.6-4 8H10.5c-1.8-2.4-4-4.7-4-8 0-4.2 3.8-6.7 8.3-7.4V7.4h-3V5h3zM7 27h18v2.5H7z"/></symbol>
   </svg>
 
+  <script src="config.js"></script>
+  <script src="engine.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

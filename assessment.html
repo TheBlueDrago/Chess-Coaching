@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Free chess skill assessment | Chess Coaching</title>
+  <meta name="description" content="Solve 12 puzzles and play a game against a bot to find your chess level, from Beginner 1 to Advanced 5.">
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assess.css">
+</head>
+<body class="assess-page">
+  <header class="nav">
+    <a class="brand" href="index.html" aria-label="Back to the home page">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 28h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg>
+      <span class="site-name">Chess Coaching</span>
+    </a>
+    <div class="steps-bar" id="stepsBar" aria-label="Assessment progress">
+      <span data-s="puzzles">1. Puzzles</span><span data-s="game">2. Game</span><span data-s="result">3. Result</span>
+    </div>
+    <a class="btn btn-ghost btn-sm nav-exit" href="index.html">Exit</a>
+  </header>
+
+  <main class="as-main">
+    <!-- Intro -->
+    <section class="as-screen" id="intro">
+      <div class="as-intro">
+        <p class="eyebrow">Free skill assessment</p>
+        <h1>Find your chess level</h1>
+        <p class="as-lead">Two parts, about 20 minutes. At the end you get your level, from Beginner 1 to Advanced 5, and what to work on next.</p>
+        <div class="as-parts">
+          <div><span>1</span><b>12 puzzles</b><p>They start easy and get harder. You get one try at each, so take your time. You can skip any puzzle.</p></div>
+          <div><span>2</span><b>One game against a bot</b><p>Play a full game. Your moves are checked as you play, so a careful loss can still score well.</p></div>
+        </div>
+        <button class="btn btn-gold btn-lg" id="startBtn">Start with the puzzles</button>
+        <p class="as-tip">Tip: click or tap a piece, then the square to move it to.</p>
+      </div>
+    </section>
+
+    <!-- Puzzles -->
+    <section class="as-screen" id="puzzles" hidden>
+      <div class="play-grid">
+        <div class="board-col">
+          <div class="board" id="pzBoard"></div>
+        </div>
+        <aside class="side">
+          <div class="pz-progress"><div id="pzBar"></div></div>
+          <p class="side-meta" id="pzCount">Puzzle 1 of 12</p>
+          <h2 class="side-title" id="pzTask">White to move. Checkmate in one.</h2>
+          <div class="pz-msg" id="pzMsg" role="status" aria-live="polite"></div>
+          <div class="side-btns">
+            <button class="btn btn-ghost btn-sm" id="pzSkip">Skip this puzzle</button>
+            <button class="btn btn-gold btn-sm" id="pzNext" hidden>Next puzzle</button>
+          </div>
+          <div class="pz-dots" id="pzDots" aria-hidden="true"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Choose color -->
+    <section class="as-screen" id="choose" hidden>
+      <div class="as-intro">
+        <p class="eyebrow">Part 2</p>
+        <h1>Now play a game against the bot</h1>
+        <p class="as-lead" id="pzSummary"></p>
+        <p>Play your best, just like a real game. There is no clock. If the game goes very long, it ends as a draw.</p>
+        <div class="color-pick">
+          <button class="color-btn" data-color="w"><span class="pc w">&#9812;&#xFE0E;</span>Play White</button>
+          <button class="color-btn" data-color="r"><span class="pc half">&#9812;&#xFE0E;</span>Random</button>
+          <button class="color-btn" data-color="b"><span class="pc b">&#9818;&#xFE0E;</span>Play Black</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game -->
+    <section class="as-screen" id="game" hidden>
+      <div class="play-grid">
+        <div class="board-col">
+          <div class="player-tag"><span class="dot bot"></span><b>Bot</b><span class="caps" id="capsTop"></span></div>
+          <div class="board" id="gameBoard"></div>
+          <div class="player-tag"><span class="dot you"></span><b>You</b><span class="caps" id="capsBottom"></span></div>
+        </div>
+        <aside class="side">
+          <p class="side-meta">Game against the bot</p>
+          <h2 class="side-title" id="gameStatus">Your move</h2>
+          <div class="moves" id="moveList" aria-label="Moves"></div>
+          <div class="side-btns">
+            <button class="btn btn-ghost btn-sm" id="resignBtn">Resign</button>
+            <button class="btn btn-gold btn-sm" id="toResult" hidden>See my level</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Result -->
+    <section class="as-screen" id="result" hidden>
+      <div class="res">
+        <div class="res-hero">
+          <p class="eyebrow">Your level</p>
+          <h1 id="resLevel">Intermediate 2</h1>
+          <p class="res-tier" id="resTier"></p>
+          <div class="res-ladder" id="resLadder"></div>
+        </div>
+        <div class="res-stats">
+          <div><b id="resPuzzles">0 / 12</b><span>puzzles solved</span></div>
+          <div><b id="resGame">-</b><span>game result</span></div>
+          <div><b id="resAcc">-</b><span>move accuracy</span></div>
+        </div>
+        <div class="res-focus">
+          <h3>What to work on next</h3>
+          <ul id="resFocus"></ul>
+        </div>
+        <div class="res-btns">
+          <a class="btn btn-gold btn-lg" href="index.html#book">Book a lesson</a>
+          <button class="btn btn-ghost btn-lg" id="retakeBtn">Take it again</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="promo" id="promo" hidden>
+    <div class="promo-box" role="dialog" aria-label="Choose a piece">
+      <p>Promote to</p>
+      <div class="promo-btns"></div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="engine.js"></script>
+  <script src="assess.js"></script>
+</body>
+</html>
