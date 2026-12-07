@@ -1,0 +1,28 @@
+# Royal Fork Coaching. Deploy: npx wrangler deploy
+# Secrets (add them yourself with `npx wrangler secret put NAME`):
+#   ADMIN_KEY              a long password of your choice for /admin.html (coach tools)
+#   STRIPE_SECRET_KEY      turns on online payments (memberships, lessons, courses)
+#   STRIPE_WEBHOOK_SECRET  from the Stripe webhook pointing at /api/stripe/webhook
+name = "royal-fork-coaching"
+main = "src/worker.js"
+compatibility_date = "2026-09-22"
+keep_vars = true
+
+[vars]
+# Lesson hours on Saturdays and Sundays, Central Time
+HOURS = "10:00-18:00"
+# Course price in cents before discounts (Starter pays half, Master is included)
+COURSE_PRICE_CENTS = "2000"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "royal-fork-coaching"
+database_id = "e46e9171-35d1-4c81-a0ea-7d6d4bd2f010"
+
+[observability]
+enabled = true

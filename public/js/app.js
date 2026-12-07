@@ -1,23 +1,8 @@
-// Home page: menu, live hero board, profile links, level select, booking form.
+// Home page: live hero board, profile links, last assessment result, reveal on scroll.
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 const pieceHTML = (p) => `<span class="pc ${p === p.toUpperCase() ? "w" : "b"}">${GLYPH[p.toLowerCase()]}︎</span>`;
-
-/* ---------- Site name ---------- */
-if (SITE.name !== "Chess Coaching") {
-  $$(".site-name").forEach((el) => (el.textContent = SITE.name));
-  document.title = document.title.replace("Chess Coaching", SITE.name);
-}
-
-/* ---------- Menu ---------- */
-const toggle = $(".nav-toggle"), links = $(".nav-links");
-toggle.addEventListener("click", () => {
-  const open = links.classList.toggle("open");
-  toggle.setAttribute("aria-expanded", open);
-  toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
-});
-$$(".nav-links a").forEach((a) => a.addEventListener("click", () => { links.classList.remove("open"); toggle.setAttribute("aria-expanded", "false"); }));
 
 /* ---------- Hero board: plays a short game on a loop ---------- */
 (function heroBoard() {
@@ -52,37 +37,18 @@ $$(".nav-links a").forEach((a) => a.addEventListener("click", () => { links.clas
   box.hidden = false;
 })();
 
-/* ---------- Levels in the booking form, last assessment result ---------- */
-const levelSelect = $("#levelSelect");
-levelSelect.innerHTML = ["Not sure yet", ...LEVELS].map((l) => `<option>${l}</option>`).join("");
+/* ---------- Last assessment result on the ladder ---------- */
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem("cc-assessment") || "null"); } catch (e) {}
 if (saved && LEVELS.includes(saved.level)) {
-  levelSelect.value = saved.level;
   $("#lastResult").innerHTML = `Your last result: <b>${saved.level}</b>. <a href="assessment.html">Take it again</a>`;
   const idx = LEVELS.indexOf(saved.level);
   const rungs = [...$$(".ladder-group.beg .rungs span")].reverse().concat([...$$(".ladder-group.int .rungs span")].reverse(), [...$$(".ladder-group.adv .rungs span")].reverse());
   if (rungs[idx]) rungs[idx].classList.add("you");
 }
 
-/* ---------- Price buttons fill in the lesson length ---------- */
-$$("[data-length]").forEach((a) => a.addEventListener("click", () => { $("#lengthSelect").value = a.dataset.length; }));
-
-/* ---------- Booking form (opens the visitor's email app) ---------- */
-$("#bookForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const f = new FormData(e.target), get = (k) => (f.get(k) || "").toString().trim();
-  const lines = [`Name: ${get("name")}`, `Email: ${get("email")}`, `Lesson length: ${get("length")}`, `Level: ${get("level")}`, `Best times: ${get("times") || "-"}`];
-  if (saved && saved.level) lines.push(`Assessment: ${saved.level} (puzzles ${saved.solved} of ${saved.total}, game: ${saved.game})`);
-  lines.push("", get("notes"));
-  const subject = `Lesson request: ${get("length")} (${get("name")})`;
-  window.location.href = `mailto:${SITE.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
-  $("#formMsg").textContent = "Your email app should open with the request ready to send.";
-});
-
-/* ---------- Reveal on scroll, footer year ---------- */
-$("#year").textContent = new Date().getFullYear();
+/* ---------- Reveal on scroll ---------- */
 if ("IntersectionObserver" in window) {
   const io = new IntersectionObserver((ents) => ents.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } }), { threshold: .12 });
-  $$(".card, .price, .about-card, .assess-steps > div, .ladder-group").forEach((el) => { el.classList.add("reveal"); io.observe(el); });
+  $$(".card, .price, .plan, .policy, .about-card, .assess-steps > div, .ladder-group").forEach((el) => { el.classList.add("reveal"); io.observe(el); });
 }

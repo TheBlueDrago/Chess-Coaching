@@ -1,67 +1,7 @@
 // Skill assessment: 12 puzzles, then a game against the bot, then a level from Beginner 1 to Advanced 5.
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
-const pieceHTML = (p) => `<span class="pc ${p === p.toUpperCase() ? "w" : "b"}">${GLYPH[p.toLowerCase()]}︎</span>`;
-const uci = (m) => Chess.name(m.from) + Chess.name(m.to) + (m.promo ? m.promo.toLowerCase() : "");
 const TEST = /[?&]test\b/.test(location.search);
 
 if (SITE.name !== "Chess Coaching") { $$(".site-name").forEach((el) => (el.textContent = SITE.name)); document.title = document.title.replace("Chess Coaching", SITE.name); }
-
-/* =========================================================
-   Board: click a piece, then a square. Only legal moves.
-   ========================================================= */
-function Board(el, opts) {
-  let state = null, flip = false, sel = -1, last = [], hint = [], locked = true;
-  const squares = [];
-  for (let k = 0; k < 64; k++) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "sq";
-    b.addEventListener("click", () => click(b._i));
-    el.appendChild(b); squares.push(b);
-  }
-  function draw() {
-    const moves = sel >= 0 ? Chess.legal(state).filter((m) => m.from === sel) : [];
-    const targets = new Set(moves.map((m) => m.to));
-    const checkK = Chess.inCheck(state) ? state.b.indexOf(state.turn === "w" ? "K" : "k") : -1;
-    squares.forEach((b, k) => {
-      const i = flip ? 63 - k : k, r = i >> 3, c = i & 7, p = state.b[i];
-      b._i = i;
-      b.className = "sq " + ((r + c) % 2 ? "dark" : "light") + (i === sel ? " sel" : "") + (last.includes(i) ? " last" : "") +
-        (hint.includes(i) ? " hint" : "") + (i === checkK ? " check" : "") + (targets.has(i) ? (p ? " cap" : " dot") : "");
-      const fileLbl = (flip ? r === 0 : r === 7) ? `<span class="cf">${"abcdefgh"[c]}</span>` : "";
-      const rankLbl = (flip ? c === 7 : c === 0) ? `<span class="cr">${8 - r}</span>` : "";
-      b.innerHTML = rankLbl + fileLbl + (p ? pieceHTML(p) : "");
-      b.setAttribute("aria-label", Chess.name(i) + (p ? " " + (p === p.toUpperCase() ? "white " : "black ") + ({ k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" })[p.toLowerCase()] : ""));
-    });
-  }
-  function click(i) {
-    if (locked || !state) return;
-    const p = state.b[i], mine = p && (p === p.toUpperCase() ? "w" : "b") === opts.side();
-    if (sel >= 0) {
-      const cands = Chess.legal(state).filter((m) => m.from === sel && m.to === i);
-      if (cands.length) {
-        const from = sel; sel = -1;
-        if (cands.length > 1) return askPromo(state.turn, (pr) => { const m = cands.find((x) => x.promo.toLowerCase() === pr); draw(); opts.onMove(m, from); });
-        draw(); return opts.onMove(cands[0], from);
-      }
-    }
-    sel = mine && sel !== i ? i : -1;
-    draw();
-  }
-  return {
-    set(s, o = {}) { state = s; if ("last" in o) last = o.last; if ("flip" in o) flip = o.flip; hint = o.hint || []; sel = -1; draw(); },
-    lock(v) { locked = v; if (v) { sel = -1; } },
-    get state() { return state; },
-  };
-}
-
-function askPromo(color, done) {
-  const box = $("#promo"), btns = $(".promo-btns", box);
-  btns.innerHTML = "qrbn".split("").map((p) => `<button data-p="${p}" aria-label="${({ q: "Queen", r: "Rook", b: "Bishop", n: "Knight" })[p]}">${pieceHTML(color === "w" ? p.toUpperCase() : p)}</button>`).join("");
-  box.hidden = false;
-  btns.onclick = (e) => { const b = e.target.closest("[data-p]"); if (!b) return; box.hidden = true; done(b.dataset.p); };
-}
 
 /* =========================================================
    Puzzles (each checked by the engine; mate puzzles accept any

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book a lesson | Royal Fork Coaching</title>
+  <meta name="description" content="Book a chess lesson on Saturday or Sunday, online or in person.">
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="pages.css">
+</head>
+<body class="app-page">
+  <header class="nav">
+    <a class="brand" href="index.html" aria-label="Royal Fork Coaching home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 28h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg><span>Royal Fork Coaching</span></a>
+    <button class="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
+    <nav class="nav-links">
+      <a href="book.html" class="on" aria-current="page">Book</a>
+      <a href="puzzles.html">Puzzles</a>
+      <a href="play.html">Bots</a>
+      <a href="courses.html">Courses</a>
+      <span class="nav-account" data-account></span>
+    </nav>
+  </header>
+  <main class="app-main">
+
+    <div class="app-wrap">
+      <div class="app-head"><h1>Book a lesson</h1><p>Lessons are on Saturdays and Sundays. Pick a length and a free time. All times are Central Time.</p></div>
+      <div id="flash"></div>
+      <div class="book-grid2">
+        <section class="panel">
+          <div class="choices">
+            <div class="seg" id="lenSeg" role="group" aria-label="Lesson length"><button data-len="30" class="on">30 minutes</button><button data-len="60">1 hour</button></div>
+            <div class="seg" id="modeSeg" role="group" aria-label="Online or in person"><button data-mode="online" class="on">Online</button><button data-mode="offline">In person</button></div>
+          </div>
+          <div class="days" id="days"></div>
+          <div class="times" id="times"><p class="muted">Loading free times...</p></div>
+        </section>
+        <aside class="panel summary">
+          <h2>Your lesson</h2>
+          <dl><dt>Length</dt><dd id="sLen">30 minutes</dd><dt>Type</dt><dd id="sMode">Online</dd><dt>When</dt><dd id="sWhen">Pick a time</dd></dl>
+          <div class="total" id="sPrice">$15</div>
+          <p class="muted" id="sNote"></p>
+          <textarea id="notes" placeholder="Anything I should know? Your goals, rating, or a game to look at." maxlength="600"></textarea>
+          <button class="btn btn-gold" id="bookBtn" disabled>Book this time</button>
+          <p class="form-err" id="bookErr" role="alert"></p>
+        </aside>
+      </div>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <a class="brand" href="index.html"><svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 24h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg><span>Royal Fork Coaching</span></a>
+      <nav><a href="index.html">Home</a><a href="assessment.html">Assessment</a><a href="book.html">Book</a><a href="terms.html">Terms of Service</a></nav>
+      <small>&copy; <span data-year></span> Royal Fork Coaching</small>
+    </div>
+  </footer>
+  <script src="js/config.js"></script>
+  <script src="js/site.js"></script>
+  <script src="js/book.js"></script>
+</body>
+</html>

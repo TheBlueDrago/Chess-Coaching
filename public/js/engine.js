@@ -218,14 +218,23 @@
   }
   function bestMove(s, depth = 3) { const r = scoreMoves(s, depth); return r[0] || null; }
 
+  // bot strength levels (0 weakest .. 4 strongest); level 2 is the assessment bot
+  const LEVELS = [
+    { shallow: 1, noQ: 0.8, noise: 260, temp: 120, pool: 10 },
+    { shallow: 0.6, noQ: 0.5, noise: 160, temp: 80, pool: 8 },
+    { shallow: 0.18, noQ: 0.5, noise: 70, temp: 45, pool: 6 },
+    { shallow: 0.05, noQ: 0, noise: 30, temp: 20, pool: 4 },
+    { shallow: 0, noQ: 0, noise: 8, temp: 6, pool: 3, depth: 3 },
+  ];
   // the practice bot: plays decent chess but not perfect chess
-  function botMove(s, rnd = Math.random) {
-    const shallow = rnd() < 0.18;                 // now and then it only looks one move ahead
-    const scored = scoreMoves(s, shallow ? 1 : 2, { noQ: shallow && rnd() < 0.5 });
+  function botMove(s, rnd = Math.random, level = 2) {
+    const L = LEVELS[level] || LEVELS[2];
+    const shallow = rnd() < L.shallow;            // now and then it only looks one move ahead
+    const scored = scoreMoves(s, shallow ? 1 : L.depth || 2, { noQ: shallow && rnd() < L.noQ });
     if (!scored.length) return null;
     const best = scored[0].v;
     if (best > MATE / 2) return scored[0].m;       // always takes a mate it sees
-    const pool = scored.slice(0, 6).map((x) => ({ m: x.m, w: Math.exp(-(best - x.v + (rnd() - 0.5) * 70) / 45) }));
+    const pool = scored.slice(0, L.pool).map((x) => ({ m: x.m, w: Math.exp(-Math.max(0, best - x.v + (rnd() - 0.5) * L.noise) / L.temp) }));
     let t = pool.reduce((a, x) => a + x.w, 0) * rnd();
     for (const x of pool) { t -= x.w; if (t <= 0) return x.m; }
     return pool[0].m;

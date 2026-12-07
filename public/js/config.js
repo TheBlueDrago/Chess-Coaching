@@ -1,16 +1,15 @@
-// Site settings: change these and the whole site follows.
+// Site settings shown on the pages. (Prices and plans are enforced by the server in src/worker.js.)
 window.SITE = {
-  // The site name, shown in the menu, footer and tab title.
-  name: "Chess Coaching",
-  // Where booking requests go.
-  email: "coach@example.com",
+  name: "Royal Fork Coaching",
   // Profile links. Any left empty stay hidden.
   links: {
     uscf: "",      // US Chess profile, for example https://www.uschess.org/msa/MbrDtlMain.php?12345678
     fide: "",      // FIDE profile, for example https://ratings.fide.com/profile/12345678
-    chesscom: "",  // Chess.com profile, for example https://www.chess.com/member/yourname
+    chesscom: "",  // Chess.com profile
     lichess: "",   // Lichess profile
   },
+  // WhatsApp group for in-person (offline) lessons. Leave empty until you have the link.
+  whatsapp: "",
 };
 
 // The 12 levels, lowest first.

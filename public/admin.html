@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Coach tools | Royal Fork Coaching</title>
+  <meta name="description" content="Coach tools.">
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="pages.css">
+</head>
+<body class="app-page">
+  <header class="nav">
+    <a class="brand" href="index.html" aria-label="Royal Fork Coaching home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 28h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg><span>Royal Fork Coaching</span></a>
+    <button class="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
+    <nav class="nav-links">
+      <a href="book.html">Book</a>
+      <a href="puzzles.html">Puzzles</a>
+      <a href="play.html">Bots</a>
+      <a href="courses.html">Courses</a>
+      <span class="nav-account" data-account></span>
+    </nav>
+  </header>
+  <main class="app-main">
+
+    <div class="app-wrap">
+      <div class="app-head"><h1>Coach tools</h1><p>Bookings, members, make-up classes and days off.</p></div>
+      <section class="panel" id="keyPanel">
+        <form class="inline-form" id="keyForm"><input type="password" id="keyIn" placeholder="Coach key" aria-label="Coach key" autocomplete="current-password"><button class="btn btn-gold btn-sm">Open</button></form>
+        <p class="form-err" id="keyErr"></p>
+      </section>
+      <div id="adminBody" hidden>
+        <section class="panel"><h2>Upcoming lessons</h2><div class="table-wrap"><table class="admin-table" id="bkTable"></table></div></section>
+        <section class="panel"><h2>Cancel a whole day</h2><p>Every lesson that day is canceled. Paid lessons are refunded (when online payment is on) and members get a make-up class.</p>
+          <form class="inline-form" id="blockForm"><input type="date" name="date" required><input name="reason" placeholder="Reason, for example: tournament" maxlength="200"><button class="btn btn-gold btn-sm">Cancel this day</button></form>
+          <div id="blockedList" style="margin-top:12px"></div></section>
+        <div class="grid2">
+          <section class="panel"><h2>Set a membership</h2><p>For members who pay you another way.</p>
+            <form class="inline-form" id="planForm"><input name="email" type="email" placeholder="Student email" required><select name="plan"><option value="starter">Starter</option><option value="master">Master</option><option value="none">None</option></select><input name="months" type="number" min="1" max="12" value="1" style="width:80px" aria-label="Months"><button class="btn btn-gold btn-sm">Save</button></form></section>
+          <section class="panel"><h2>Make-up classes and courses</h2>
+            <form class="inline-form" id="creditForm"><input name="email" type="email" placeholder="Student email" required><select name="len"><option value="30">30 min</option><option value="60">1 hour</option></select><input name="n" type="number" value="1" min="-10" max="10" style="width:70px" aria-label="How many"><button class="btn btn-gold btn-sm">Add make-up</button></form>
+            <form class="inline-form" id="courseForm" style="margin-top:10px"><input name="email" type="email" placeholder="Student email" required><select name="course"><option value="tactics">Tactics Toolkit</option><option value="openings">Openings Made Simple</option></select><button class="btn btn-gold btn-sm">Give course</button></form></section>
+        </div>
+        <section class="panel"><h2>Students</h2><div class="table-wrap"><table class="admin-table" id="userTable"></table></div></section>
+        <p class="form-err" id="adminMsg"></p>
+      </div>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <a class="brand" href="index.html"><svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 24h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg><span>Royal Fork Coaching</span></a>
+      <nav><a href="index.html">Home</a><a href="assessment.html">Assessment</a><a href="book.html">Book</a><a href="terms.html">Terms of Service</a></nav>
+      <small>&copy; <span data-year></span> Royal Fork Coaching</small>
+    </div>
+  </footer>
+  <script src="js/config.js"></script>
+  <script src="js/site.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

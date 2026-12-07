@@ -1,0 +1,86 @@
+// Members play five bots of rising strength.
+(async function () {
+  const me = await meReady, gate = byId("gate");
+  const lockScreen = (title, text, btns) => (gate.innerHTML = `<div class="panel lockbox"><h2>${title}</h2><p>${text}</p>${btns}</div>`);
+  if (!me.user) return lockScreen("The bots are for members", "Log in to play the bots any time.", `<a class="btn btn-gold" href="login.html?next=play.html">Log in</a><a class="btn btn-ghost" href="signup.html?next=play.html">Sign up</a>`);
+  if (me.user.plan === "none") return lockScreen("The bots are for members", "Starter and Master members can play all five bots, any time.", `<a class="btn btn-gold" href="account.html?join=starter">See memberships</a>`);
+
+  const BOTS = [
+    { name: "Pawn", piece: "P", note: "Just learning" },
+    { name: "Knight", piece: "N", note: "Friendly" },
+    { name: "Bishop", piece: "B", note: "Solid" },
+    { name: "Rook", piece: "R", note: "Tough" },
+    { name: "Queen", piece: "Q", note: "Toughest" },
+  ];
+  let bot = +(localStorage.getItem("rf-bot") || 1), color = "w", G = null;
+  byId("pickBot").hidden = false;
+  byId("bots").innerHTML = BOTS.map((b, i) => `<button class="bot${i === bot ? " on" : ""}" data-i="${i}">${pieceHTML(b.piece)}${b.name} bot<small>${b.note}</small></button>`).join("");
+  byId("bots").querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { bot = +b.dataset.i; localStorage.setItem("rf-bot", bot); byId("bots").querySelectorAll(".bot").forEach((x) => x.classList.toggle("on", x === b)); }));
+  byId("colorSeg").querySelectorAll("button").forEach((b) => (b.onclick = () => { color = b.dataset.c; byId("colorSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); }));
+
+  const board = Board(byId("gameBoard"), { side: () => G.you, onMove: (m) => playerMove(m) });
+  byId("playBtn").onclick = () => start(color === "r" ? (Math.random() < 0.5 ? "w" : "b") : color);
+  byId("newBtn").onclick = () => { byId("gameView").hidden = true; byId("pickBot").hidden = false; };
+
+  function start(you) {
+    G = { you, s: Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"), hist: [], sans: [], states: [], over: false, gid: Math.random() };
+    G.hist.push(Chess.posKey(G.s));
+    byId("pickBot").hidden = true; byId("gameView").hidden = false;
+    byId("botName").textContent = BOTS[bot].name + " bot";
+    board.set(G.s, { flip: you === "b", last: [] }); draw();
+    byId("resignBtn").hidden = false;
+    if (you === "w") { board.lock(false); status("Your move. You are White."); } else { board.lock(true); botTurn(); }
+  }
+  const status = (t) => (byId("gameStatus").textContent = t);
+  function draw() {
+    let html = "";
+    for (let i = 0; i < G.sans.length; i += 2) html += `<span class="mn">${i / 2 + 1}.</span><span>${G.sans[i]}</span><span>${G.sans[i + 1] || ""}</span>`;
+    const ml = byId("moveList"); ml.innerHTML = html; ml.scrollTop = ml.scrollHeight;
+    const start = { p: 8, n: 2, b: 2, r: 2, q: 1 }, val = { p: 1, n: 3, b: 3, r: 5, q: 9 }, cnt = { w: {}, b: {} };
+    for (const p of G.s.b) if (p && !"kK".includes(p)) { const c = p === p.toUpperCase() ? "w" : "b"; cnt[c][p.toLowerCase()] = (cnt[c][p.toLowerCase()] || 0) + 1; }
+    const took = (c) => { const o = c === "w" ? "b" : "w"; let out = "", pts = 0; for (const t of "qrbnp") { const n = Math.max(0, start[t] - (cnt[o][t] || 0)); pts += n * val[t]; out += pieceHTML(o === "w" ? t.toUpperCase() : t).repeat(n); } return { out, pts }; };
+    const me2 = took(G.you), bt = took(G.you === "w" ? "b" : "w"), d = me2.pts - bt.pts;
+    byId("capsBottom").innerHTML = me2.out + (d > 0 ? ` <em>+${d}</em>` : "");
+    byId("capsTop").innerHTML = bt.out + (d < 0 ? ` <em>+${-d}</em>` : "");
+    byId("undoBtn").disabled = G.over || G.states.length < 2 && !(G.states.length === 1 && G.s.turn === G.you);
+  }
+  function apply(m) {
+    G.states.push({ s: G.s, sans: G.sans.slice(), hist: G.hist.slice() });
+    G.sans.push(Chess.san(G.s, m)); G.s = Chess.make(G.s, m); G.hist.push(Chess.posKey(G.s));
+    board.set(G.s, { last: [m.from, m.to] }); draw();
+    const st = Chess.status(G.s, G.hist.slice(0, -1));
+    if (st) { end(st); return true; }
+    return false;
+  }
+  function end(st, resigned) {
+    G.over = true; board.lock(true);
+    if (resigned) status("You resigned. Try again?");
+    else if (st.kind === "checkmate") status(st.winner === G.you ? `Checkmate! You beat the ${BOTS[bot].name} bot.` : `Checkmate. The ${BOTS[bot].name} bot wins this time.`);
+    else status({ stalemate: "Stalemate. It's a draw.", fifty: "Draw by the 50-move rule.", material: "Draw. Not enough pieces to checkmate.", repetition: "Draw by repetition." }[st.kind] || "Draw.");
+    byId("resignBtn").hidden = true; draw();
+  }
+  function playerMove(m) { if (G.over) return; board.lock(true); if (apply(m)) return; botTurn(); }
+  function botTurn() {
+    const gid = G.gid, my = G.states.length;
+    status(`The ${BOTS[bot].name} bot is thinking...`);
+    setTimeout(() => {
+      if (G.gid !== gid || G.over || G.states.length !== my) return;
+      const t0 = Date.now(), m = Chess.botMove(G.s, Math.random, bot);
+      setTimeout(() => {
+        if (G.gid !== gid || G.over || G.states.length !== my) return;
+        if (apply(m)) return;
+        board.lock(false); status(Chess.inCheck(G.s) ? "Check! Your move." : "Your move.");
+      }, Math.max(0, 350 + Math.random() * 400 - (Date.now() - t0)));
+    }, 60);
+  }
+  byId("undoBtn").onclick = () => {
+    if (G.over) return;
+    // take back to the last position where it was your move
+    let back = G.states.length;
+    while (back > 0) { back--; if (G.states[back].s.turn === G.you) break; }
+    const x = G.states[back]; if (!x || x.s.turn !== G.you) return;
+    G.states = G.states.slice(0, back); G.s = x.s; G.sans = x.sans; G.hist = x.hist; G.gid = Math.random();
+    board.set(G.s, { last: [] }); board.lock(false); status("Move taken back. Your move."); draw();
+  };
+  byId("resignBtn").onclick = () => { if (!G.over && confirm("Resign this game?")) end({}, true); };
+})();

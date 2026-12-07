@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Free chess skill assessment | Chess Coaching</title>
+  <title>Free chess skill assessment | Royal Fork Coaching</title>
   <meta name="description" content="Solve 12 puzzles and play a game against a bot to find your chess level, from Beginner 1 to Advanced 5.">
   <meta name="theme-color" content="#14110f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -17,7 +17,7 @@
   <header class="nav">
     <a class="brand" href="index.html" aria-label="Back to the home page">
       <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 28h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg>
-      <span class="site-name">Chess Coaching</span>
+      <span class="site-name">Royal Fork Coaching</span>
     </a>
     <div class="steps-bar" id="stepsBar" aria-label="Assessment progress">
       <span data-s="puzzles">1. Puzzles</span><span data-s="game">2. Game</span><span data-s="result">3. Result</span>
@@ -115,7 +115,7 @@
           <ul id="resFocus"></ul>
         </div>
         <div class="res-btns">
-          <a class="btn btn-gold btn-lg" href="index.html#book">Book a lesson</a>
+          <a class="btn btn-gold btn-lg" href="book.html">Book a lesson</a>
           <button class="btn btn-ghost btn-lg" id="retakeBtn">Take it again</button>
         </div>
       </div>
@@ -129,8 +129,9 @@
     </div>
   </div>
 
-  <script src="config.js"></script>
-  <script src="engine.js"></script>
-  <script src="assess.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/assess.js"></script>
 </body>
 </html>

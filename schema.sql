@@ -1,0 +1,61 @@
+-- Royal Fork Coaching database (Cloudflare D1)
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL,
+  pass_hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  plan TEXT NOT NULL DEFAULT 'none',        -- none | starter | master
+  plan_until TEXT,                           -- YYYY-MM-DD, the plan is active through this day
+  stripe_customer TEXT,
+  stripe_sub TEXT,
+  makeup30 INTEGER NOT NULL DEFAULT 0,       -- make-up class credits
+  makeup60 INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bookings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  date TEXT NOT NULL,                        -- YYYY-MM-DD (Central Time)
+  time TEXT NOT NULL,                        -- HH:MM
+  len INTEGER NOT NULL,                      -- 30 | 60
+  mode TEXT NOT NULL,                        -- online | offline
+  kind TEXT NOT NULL,                        -- single | member | makeup
+  price_cents INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL,                      -- unpaid | requested | confirmed | paid | canceled | done
+  notes TEXT,
+  reason TEXT,
+  pay_ref TEXT,                              -- Stripe payment intent, for refunds
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS bookings_date ON bookings(date);
+CREATE INDEX IF NOT EXISTS bookings_user ON bookings(user_id);
+CREATE TABLE IF NOT EXISTS puzzle_log (
+  user_id INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day)
+);
+CREATE TABLE IF NOT EXISTS courses_owned (
+  user_id INTEGER NOT NULL,
+  course TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, course)
+);
+CREATE TABLE IF NOT EXISTS blocked_days (
+  date TEXT PRIMARY KEY,
+  reason TEXT
+);
+CREATE TABLE IF NOT EXISTS login_fails (
+  email TEXT NOT NULL,
+  ts INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS stripe_events (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL
+);
