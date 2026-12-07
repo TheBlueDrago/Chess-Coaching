@@ -264,6 +264,7 @@ function showResult() {
   $("#resGame").textContent = gameTxt;
   $("#resAcc").textContent = acc;
   $("#resFocus").innerHTML = FOCUS[idx].map((f) => `<li>${f}</li>`).join("");
+  $("#resStart").innerHTML = "<b>Where to start:</b> " + { Beginner: 'try lesson 1 of the <a href="courses.html?c=tactics">Tactics Toolkit</a> for free, then the <a href="courses.html?c=openings">Openings Made Simple</a> course. 30 minute lessons work well at this level.', Intermediate: 'the <a href="courses.html?c=tactics">Tactics Toolkit</a> practice puzzles and its final test, plus rated <a href="puzzles.html">puzzles</a> to keep your eye sharp.', Advanced: 'rated <a href="puzzles.html">puzzles</a> to test your calculation, and 1 hour lessons to go through your own games in depth.' }[tier];
   $("#resLadder").innerHTML = LEVELS.map((l, i) => `<span class="${l.split(" ")[0].toLowerCase()}${i === idx ? " you" : ""}${i < idx ? " below" : ""}" title="${l}">${l.split(" ")[1]}</span>`).join("");
   try { localStorage.setItem("cc-assessment", JSON.stringify({ level, solved, total: PUZZLES.length, game: gameTxt, date: new Date().toISOString().slice(0, 10) })); } catch (e) {}
   if (TEST) window.__result = { level, ps, gs: gs.score, acpl: gs.acpl, score };

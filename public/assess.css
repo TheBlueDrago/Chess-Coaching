@@ -136,3 +136,4 @@
 .assess-page .btn-ghost:hover { background: var(--paper); color: var(--ink); border-color: var(--paper); }
 .caps:not(:empty) { background: var(--light-sq); padding: 3px 8px; border-radius: 8px; }
 .caps em { color: var(--ink-3) !important; font-weight: 700; }
+.res-start { margin: 14px 0 0; line-height: 1.55; } .res-start a { color: #7d5a1c; font-weight: 600; text-decoration: underline; }
