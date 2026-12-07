@@ -13,7 +13,8 @@ function page({ file, title, desc, on, body, scripts = [], board = false }) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title} | Royal Fork Chess Coaching</title>
-  <meta name="description" content="${desc}">
+  <meta name="description" content="${desc}">${["admin.html", "account.html"].includes(file) ? `
+  <meta name="robots" content="noindex">` : ""}
   <meta name="theme-color" content="#14110f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
