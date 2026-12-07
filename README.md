@@ -12,7 +12,7 @@ Live at **https://royalefork.thebluedragonstriker.workers.dev**. It runs on the 
   - Lesson prices: online $15 for 30 minutes and $25 for 1 hour; in person $25 and $45.
   - Memberships, policies and FAQ.
 - **Free assessment** (`assessment.html`): 12 engine-checked puzzles and a game against a bot. The result is a level from Beginner 1 to Advanced 5.
-- **Accounts:** sign up, log in and an account page. Passwords are hashed with PBKDF2, and sessions use HttpOnly cookies.
+- **Accounts:** sign up, log in (email or Google) and an account page. Passwords are hashed with PBKDF2, and sessions use HttpOnly cookies.
 - **Booking** (`book.html`):
   - Free 30 minute or 1 hour times on Saturdays and Sundays, online or in person, in Central Time.
   - Lesson hours are set by `HOURS` in `wrangler.toml`. Bookings need 36 hours' notice.
@@ -44,7 +44,11 @@ npx wrangler secret put STRIPE_WEBHOOK_SECRET # from a Stripe webhook to /api/st
 npx wrangler secret put RESEND_API_KEY        # turns on emails (free Resend account)
 npx wrangler secret put COACH_EMAIL           # where new booking emails go
 npx wrangler secret put MAIL_FROM             # optional: a sender on your own verified domain
+npx wrangler secret put GOOGLE_CLIENT_ID      # Google sign-in (see below)
+npx wrangler secret put GOOGLE_CLIENT_SECRET
 ```
+
+Google sign-in uses this site's own Google app and its own accounts, separate from Nebulux. In Google Cloud Console, create an OAuth client (type Web application) with the authorized redirect URI `https://royalefork.thebluedragonstriker.workers.dev/api/auth/google/callback`, then add its ID and secret above. The Google buttons stay hidden until both are set. Local test: `node tools/google-test.cjs http://localhost:8799` (needs the stand-in Google values in `.dev.vars`, listed at the top of the script).
 
 The Stripe webhook needs these events: `checkout.session.completed`, `invoice.paid` and `customer.subscription.deleted`.
 
