@@ -46,7 +46,11 @@ npx wrangler secret put COACH_EMAIL           # where new booking emails go
 npx wrangler secret put MAIL_FROM             # optional: a sender on your own verified domain
 npx wrangler secret put GOOGLE_CLIENT_ID      # Google sign-in (see below)
 npx wrangler secret put GOOGLE_CLIENT_SECRET
+npx wrangler secret put TURN_KEY_ID           # optional: video for students on strict networks
+npx wrangler secret put TURN_KEY_API_TOKEN    # (a free Cloudflare Realtime TURN key)
 ```
+
+The online classroom (class.html) needs `ADMIN_KEY`: the Start class buttons in the coach tools make a coach link from it. Students can join only after you start the class, from 15 minutes before it until 30 minutes after it ends. Video goes straight between browsers; without TURN keys a few students on school or work networks may not connect.
 
 Google sign-in uses this site's own Google app and its own accounts, separate from Nebulux. In Google Cloud Console, create an OAuth client (type Web application) with the authorized redirect URI `https://royalefork.thebluedragonstriker.workers.dev/api/auth/google/callback`, then add its ID and secret above. The Google buttons stay hidden until both are set. On the OAuth consent screen, set Publishing status to "In production"; while it says "Testing", only the test users listed there can sign in. Local test: `node tools/google-test.cjs http://localhost:8799` (needs the stand-in Google values in `.dev.vars`, listed at the top of the script).
 
@@ -67,7 +71,9 @@ Other settings in `public/js/config.js`:
 ## Develop
 
 - `npx wrangler dev`: runs the site locally.
-- `node tools/api-test.cjs http://localhost:8787 <ADMIN_KEY>`: 56 end-to-end checks.
+- `node tools/api-test.cjs http://localhost:8787 <ADMIN_KEY>`: end-to-end checks, including saving.
+- `node tools/class-test.cjs http://localhost:8787 <ADMIN_KEY>`: classroom, co-hosts, breakout rooms, quizzes and homework.
+- `node tools/video-test.cjs ...`: real video between two headless browsers (muted, fake cameras).
 - `node tools/make-pages.cjs`: rebuilds the app pages.
 - `node tools/genpuzzles.cjs`: grows the members' puzzle bank.
 - `npx wrangler deploy`: publishes the site.
