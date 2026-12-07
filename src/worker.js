@@ -250,7 +250,7 @@ export default {
         const day = nowCT().date, log = await env.DB.prepare("SELECT count FROM puzzle_log WHERE user_id = ? AND day = ?").bind(user.id, day).first();
         const owned = (await env.DB.prepare("SELECT course FROM courses_owned WHERE user_id = ?").bind(user.id).all()).results.map((r) => r.course);
         const pu = publicUser(user), lim = pu.plan !== "none" ? PLANS[pu.plan].puzzlesPerDay : 0;
-        return json({ user: pu, stripe: !!env.STRIPE_SECRET_KEY, puzzlesToday: log ? log.count : 0, puzzleLimit: lim === Infinity ? null : lim, courses: owned });
+        return json({ user: pu, stripe: !!env.STRIPE_SECRET_KEY, google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), puzzlesToday: log ? log.count : 0, puzzleLimit: lim === Infinity ? null : lim, courses: owned });
       }
       if (route === "POST /api/signup") {
         const name = String(body.name || "").trim().slice(0, 80), email = cleanEmail(body.email), pass = String(body.password || "");

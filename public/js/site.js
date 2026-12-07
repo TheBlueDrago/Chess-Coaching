@@ -31,5 +31,8 @@ const meReady = api("/api/me").then((j) => (ME = j)).catch(() => (ME = { user: n
   });
 })();
 
+// only mention Google sign-in once it is switched on
+meReady.then((me) => { const g = document.getElementById("faqGoogle"); if (g && me.google) g.hidden = false; });
+
 // footer year
 document.querySelectorAll("[data-year]").forEach((el) => (el.textContent = new Date().getFullYear()));
