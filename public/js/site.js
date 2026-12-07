@@ -45,7 +45,7 @@ meReady.then(async (me) => {
     const open = [...(b.bookings || []).filter((x) => x.joinable), ...(m.classes || []).filter((x) => x.joinable)][0];
     if (!open || sessionStorage.getItem("rf-pop-" + open.room)) return;
     const st = document.createElement("style");
-    st.textContent = ".class-pop{position:fixed;right:18px;bottom:18px;z-index:60;background:#f4ead9;color:#14110f;border-radius:16px;padding:16px 18px;box-shadow:0 24px 60px rgba(0,0,0,.45);max-width:340px;border:2px solid #c9973f}.class-pop b{display:block;font-size:1.05rem}.class-pop .pop-row{display:flex;gap:8px;margin-top:10px}.class-pop .btn-ghost{color:#14110f;border-color:#b9ab95}";
+    st.textContent = ".class-pop{position:fixed;right:18px;bottom:18px;z-index:60;background:#f4ead9;color:#14110f;border-radius:16px;padding:16px 18px;box-shadow:0 24px 60px rgba(0,0,0,.45);max-width:340px;border:2px solid #c9973f}.class-pop b{display:block;font-size:1.05rem}.class-pop .pop-row{display:flex;gap:8px;margin-top:10px}.class-pop .btn-ghost{color:#14110f;border-color:#b9ab95}@media (max-width:520px){.class-pop{left:12px;right:12px;bottom:12px;max-width:none}}";
     document.head.appendChild(st);
     const [h, mi] = open.time.split(":").map(Number), t = `${((h + 11) % 12) + 1}:${String(mi).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
     const pop = document.createElement("div"); pop.className = "class-pop"; pop.setAttribute("role", "alert");
