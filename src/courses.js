@@ -1,4 +1,5 @@
 import DRILLS from "./drills.json";
+import ENDGAMES from "./endgames.json";
 // Course content. Served only to members who own the course (or have Master).
 // Lesson types:
 //   "puzzle":  fen + answers (accepted first moves, from-to) + line (main line to show after)
@@ -100,6 +101,24 @@ export const COURSES = [
     ],
   },
 ];
+
+// Endgame Essentials: every position comes from tools/endgames.cjs, which keeps only positions the engine
+// proves are mate in exactly the number of moves the task says.
+const EG_TEXT = {
+  "Queen mate in one": "<p>A queen cannot checkmate a lone king by herself. She needs her own king's help. The pattern: push the enemy king to the edge of the board, bring your king close, then the queen gives check on the edge, or right next to the enemy king where your king protects her.</p><p>Before every queen move, ask: does the enemy king still have a legal move? If it has no move and is not in check, it is stalemate, and the game is a draw.</p>",
+  "Queen mate in two": "<p>Often the mate is not there yet. First make one quiet move: bring your king closer, or place the queen so the enemy king is boxed in. Then mate on the next move.</p><p>After every quiet move, check for stalemate again. Most lost wins in these endings are stalemates.</p>",
+  "Rook mate in one": "<p>A rook also mates on the edge, but it needs the king even more. Your king takes away the squares in front of the enemy king, usually by standing straight across from it with one square in between. Then the rook checks along the edge.</p><p>The rook is a long-range piece: give the check from far away, so the enemy king cannot attack it.</p>",
+  "Rook mate in two": "<p>When the kings are not lined up yet, a rook check only chases the king around. Instead, make a move that leaves the enemy king no good choice: a king move that takes away squares, or a rook move that cuts the king off. Then mate.</p><p>A useful habit: if a check does not take squares away from the king, look for a quiet move instead.</p>",
+  "Two rooks: the ladder": "<p>Two rooks do not need the king at all. They work like a ladder: one rook guards a line so the enemy king cannot step back, and the other rook gives check on the next line. Step by step, the king is pushed to the edge and mated.</p><p>Keep both rooks far away from the enemy king, so it can never attack one of them.</p>",
+  "Queen and rook together": "<p>A queen and a rook mate very quickly together. One of them cuts the king off, the other gives check on the edge. It is the ladder idea again, with a stronger piece.</p><p>As always, look at every check first, then at quiet moves that take away squares.</p>",
+  "Final test: mate the lone king": "<p>Six positions, all mixed: queen, rook and two rooks. Each one is checkmate in two. There are no hints this time about which piece moves first, so use what you learned: take squares away, watch out for stalemate, then mate.</p>",
+};
+COURSES.push({
+  id: "endgames",
+  title: "Endgame Essentials",
+  desc: "How to checkmate a lone king with a queen, a rook, two rooks, or a queen and rook, without falling into stalemate. Each lesson explains the method, then gives you positions to finish yourself, and it ends with a mixed final test. Every position was checked by our chess engine.",
+  lessons: Object.entries(ENDGAMES).map(([title, items]) => ({ type: "puzzle", title, ...items[0], text: EG_TEXT[title], drills: items.slice(1) })),
+});
 
 // practice drills (checked by tools/check-drills.cjs) hang off the lesson with the same title
 for (const course of COURSES) for (const l of course.lessons) if (DRILLS[l.title]) l.drills = DRILLS[l.title];

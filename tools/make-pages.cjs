@@ -185,7 +185,7 @@ page({ file: "play.html", title: "Play the bots", desc: "Members can play five c
     <div class="app-wrap" id="gate"></div>` });
 
 /* ---------- courses ---------- */
-page({ file: "courses.html", title: "Courses", desc: "Chess courses on tactics and openings.", on: "courses.html", board: true, scripts: ["js/engine.js", "js/board.js", "js/courses.js"], body: `
+page({ file: "courses.html", title: "Courses", desc: "Chess courses on tactics, openings and endgames.", on: "courses.html", board: true, scripts: ["js/engine.js", "js/board.js", "js/courses.js"], body: `
     <div class="app-wrap">
       <div id="flash"></div>
       <div id="listView">
@@ -236,7 +236,7 @@ page({ file: "admin.html", title: "Coach dashboard", desc: "Coach dashboard.", s
             <form class="inline-form" id="planForm"><input name="email" type="email" placeholder="Student email" required><select name="plan"><option value="starter">Starter</option><option value="master">Master</option><option value="none">None</option></select><input name="months" type="number" min="1" max="12" value="1" style="width:80px" aria-label="Months"><button class="btn btn-gold btn-sm">Save</button></form></section>
           <section class="panel"><h2>Make-up classes and courses</h2>
             <form class="inline-form" id="creditForm"><input name="email" type="email" placeholder="Student email" required><select name="len"><option value="30">30 min</option><option value="60">1 hour</option></select><input name="n" type="number" value="1" min="-10" max="10" style="width:70px" aria-label="How many"><button class="btn btn-gold btn-sm">Add make-up</button></form>
-            <form class="inline-form" id="courseForm" style="margin-top:10px"><input name="email" type="email" placeholder="Student email" required><select name="course"><option value="tactics">Tactics Toolkit</option><option value="openings">Openings Made Simple</option></select><button class="btn btn-gold btn-sm">Give course</button></form></section>
+            <form class="inline-form" id="courseForm" style="margin-top:10px"><input name="email" type="email" placeholder="Student email" required><select name="course"><option value="tactics">Tactics Toolkit</option><option value="openings">Openings Made Simple</option><option value="endgames">Endgame Essentials</option></select><button class="btn btn-gold btn-sm">Give course</button></form></section>
         </div>
         <section class="panel"><h2>Students</h2><div class="table-wrap"><table class="admin-table" id="userTable"></table></div></section>
         <p class="form-err" id="adminMsg"></p>
