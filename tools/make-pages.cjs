@@ -10,7 +10,7 @@ function page({ file, title, desc, on, body, scripts = [], board = false }) {
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
+  <meta charset="utf-8">${file === "404.html" ? `<base href="/">` : ""}
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title} | Royal Fork Chess Coaching</title>
   <meta name="description" content="${desc}">${["admin.html", "account.html"].includes(file) ? `
@@ -328,3 +328,10 @@ page({ file: "terms.html", title: "Terms of Service", desc: "Royal Fork Chess Co
     </article>` });
 
 console.log("pages written");
+
+page({ file: "404.html", title: "Page not found", desc: "This page does not exist.", body: `
+    <section class="app-head" style="text-align:center;padding:60px 0">
+      <h1>That square is empty</h1>
+      <p class="muted">The page you were looking for is not here. Maybe it moved, or the link has a typo.</p>
+      <p style="margin-top:22px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><a class="btn btn-gold" href="index.html">Home</a><a class="btn btn-ghost" href="book.html">Book a lesson</a><a class="btn btn-ghost" href="puzzles.html">Puzzles</a></p>
+    </section>` });

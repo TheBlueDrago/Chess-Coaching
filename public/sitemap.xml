@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://royalefork.thebluedragonstriker.workers.dev/</loc></url>
-  <url><loc>https://royalefork.thebluedragonstriker.workers.dev/book.html</loc></url>
-  <url><loc>https://royalefork.thebluedragonstriker.workers.dev/assessment.html</loc></url>
-  <url><loc>https://royalefork.thebluedragonstriker.workers.dev/courses.html</loc></url>
-  <url><loc>https://royalefork.thebluedragonstriker.workers.dev/puzzles.html</loc></url>
-  <url><loc>https://royalefork.thebluedragonstriker.workers.dev/play.html</loc></url>
-  <url><loc>https://royalefork.thebluedragonstriker.workers.dev/terms.html</loc></url>
+  <url><loc>https://royalefork.thebluedragonstriker.workers.dev/book</loc></url>
+  <url><loc>https://royalefork.thebluedragonstriker.workers.dev/assessment</loc></url>
+  <url><loc>https://royalefork.thebluedragonstriker.workers.dev/courses</loc></url>
+  <url><loc>https://royalefork.thebluedragonstriker.workers.dev/puzzles</loc></url>
+  <url><loc>https://royalefork.thebluedragonstriker.workers.dev/play</loc></url>
+  <url><loc>https://royalefork.thebluedragonstriker.workers.dev/terms</loc></url>
 </urlset>

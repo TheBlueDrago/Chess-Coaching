@@ -19,6 +19,7 @@ COURSE_PRICE_CENTS = "2000"
 
 [assets]
 directory = "./public"
+not_found_handling = "404-page"
 binding = "ASSETS"
 run_worker_first = ["/api/*"]
 
