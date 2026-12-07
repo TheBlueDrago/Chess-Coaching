@@ -2,3 +2,4 @@ node_modules/
 .wrangler/
 .dev.vars
 puzzles-raw*.json
+tactics-raw*.json

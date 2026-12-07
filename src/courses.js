@@ -1,3 +1,4 @@
+import DRILLS from "./drills.json";
 // Course content. Served only to members who own the course (or have Master).
 // Lesson types:
 //   "puzzle":  fen + answers (accepted first moves, from-to) + line (main line to show after)
@@ -75,3 +76,6 @@ export const COURSES = [
     ],
   },
 ];
+
+// practice drills (checked by tools/check-drills.cjs) hang off the lesson with the same title
+for (const course of COURSES) for (const l of course.lessons) if (DRILLS[l.title]) l.drills = DRILLS[l.title];

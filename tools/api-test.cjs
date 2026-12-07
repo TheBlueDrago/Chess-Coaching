@@ -76,11 +76,14 @@ function client() {
   const pz = await A("/api/puzzle"); ok(pz.puzzle && pz.puzzle.fen && pz.limit === null, "Master gets puzzles");
   ok((await A("/api/course/tactics")).course, "Master opens the tactics course");
   const cl = await A("/api/courses"); ok(cl.courses.every((c) => c.owned && c.included), "courses included for Master");
+  ok(cl.courses[0].puzzles >= 25, "the tactics course has " + cl.courses[0].puzzles + " puzzles");
+  const full = await A("/api/course/tactics"); ok(!full.preview && full.course.lessons.some((l) => l.drills && l.drills.length >= 2), "owners get every lesson with practice drills");
 
   // Starter: limits
   ok((await admin("/api/admin/plan", { email, plan: "starter", months: 1 })).ok, "coach sets Starter");
   ok((await A("/api/masterclasses")).classes.length === 0 && (await A("/api/masterclasses/rsvp", { id: mcs[0].id, going: true })).status === 403, "master classes are for Master only");
-  ok((await A("/api/course/openings")).status === 403, "Starter must buy courses");
+  const pv = await A("/api/course/openings"); ok(pv.preview && !pv.course.lessons[0].locked && pv.course.lessons.slice(1).every((l) => l.locked && !l.moves), "Starter must buy courses: only lesson 1 is a free preview");
+  const pv2 = await client()("/api/course/tactics"); ok(pv2.preview && pv2.course.lessons[0].fen && !pv2.course.lessons[1].fen, "logged-out visitors can try lesson 1 only");
   ok((await A("/api/courses")).courses[0].price === 1000, "Starter pays half price ($10)");
   let n = 0, last; for (let i = 0; i < 30; i++) { last = await A("/api/puzzle"); if (last.puzzle) n++; else break; }
   ok(n === 24 && last.status === 429, `Starter stops at 25 puzzles a day (got ${n + 1} with the earlier one)`);

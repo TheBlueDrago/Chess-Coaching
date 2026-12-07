@@ -425,14 +425,16 @@ export default {
         const owned = user ? (await env.DB.prepare("SELECT course FROM courses_owned WHERE user_id = ?").bind(user.id).all()).results.map((r) => r.course) : [];
         const master = planActive(user) && user.plan === "master";
         let price = coursePrice(env); if (planActive(user)) price = Math.round(price * (1 - PLANS[user.plan].courseDiscount));
-        return json({ loggedIn: !!user, courses: COURSES.map((c) => ({ id: c.id, title: c.title, desc: c.desc, lessons: c.lessons.map((l) => l.title), owned: master || owned.includes(c.id), included: master, price, fullPrice: coursePrice(env) })) });
+        return json({ loggedIn: !!user, courses: COURSES.map((c) => ({ id: c.id, title: c.title, desc: c.desc, lessons: c.lessons.map((l) => l.title), owned: master || owned.includes(c.id), included: master, price, fullPrice: coursePrice(env),
+          puzzles: c.lessons.reduce((a, l) => a + (l.type === "puzzle" ? 1 + (l.drills || []).length : 0), 0), lines: c.lessons.filter((l) => l.type === "opening").length })) });
       }
       const cm = p.match(/^\/api\/course\/([a-z0-9-]+)$/);
       if (cm && req.method === "GET") {
-        const u = need(), c = COURSES.find((x) => x.id === cm[1]);
+        const c = COURSES.find((x) => x.id === cm[1]);
         if (!c) return err("Course not found.", 404);
-        const ok = (planActive(u) && u.plan === "master") || (await env.DB.prepare("SELECT 1 FROM courses_owned WHERE user_id = ? AND course = ?").bind(u.id, c.id).first());
-        if (!ok) return err("Buy this course to open it.", 403);
+        const u = user, ok = u && ((planActive(u) && u.plan === "master") || (await env.DB.prepare("SELECT 1 FROM courses_owned WHERE user_id = ? AND course = ?").bind(u.id, c.id).first()));
+        // not bought yet: the first lesson is a free preview, the rest show only their titles
+        if (!ok) return json({ preview: true, course: { ...c, lessons: c.lessons.map((l, i) => (i === 0 ? l : { title: l.title, type: l.type, locked: true })) } });
         return json({ course: c });
       }
 
