@@ -274,7 +274,7 @@ details p { color: var(--muted); padding-bottom: 12px; }
 .plan h3 { color: var(--paper); font-size: 1.5rem; }
 .plan .amount b { color: var(--paper); }
 .plan .amount span { color: var(--muted-light); }
-.plan ul { list-style: none; padding: 0; margin: 0 0 30px; display: grid; gap: 12px; flex: 1; }
+.plan ul { list-style: none; padding: 0; margin: 0 0 30px; display: grid; gap: 12px; flex: 1; align-content: start; }
 .plan li { position: relative; padding-left: 26px; color: var(--muted-light); }
 .plan li b { color: var(--paper); font-weight: 600; }
 .plan li::before { content: ""; position: absolute; left: 3px; top: .5em; width: 11px; height: 6px; border-left: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: rotate(-45deg); }
