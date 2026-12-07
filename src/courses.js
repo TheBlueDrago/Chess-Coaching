@@ -7,7 +7,7 @@ export const COURSES = [
   {
     id: "tactics",
     title: "Tactics Toolkit",
-    desc: "The patterns that win games: back rank mates, forks, pins, skewers, discovered attacks, smothered mates and sacrifices. Each lesson explains the idea, then you find the move yourself.",
+    desc: "The patterns that win games: back rank mates, forks, pins, skewers, discovered attacks, smothered mates and sacrifices. Each lesson explains the idea, shows an example, then gives you practice puzzles to solve yourself. It ends with a mixed final test.",
     lessons: [
       { type: "puzzle", title: "The back rank", fen: "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", answers: ["a1a8"], line: ["a1a8"],
         text: "<p>A king that castled and never moved its pawns has no escape square. If a rook or queen reaches its back rank, it is checkmate.</p><p>Always ask: can my opponent's king get out? And give your own king a 'window' (like h3 or g3) when you have time.</p>",
@@ -39,6 +39,9 @@ export const COURSES = [
       { type: "puzzle", title: "Rook lift attack", fen: "5rk1/5p1p/1q4p1/7Q/8/3R4/1B3PPP/6K1 w - - 0 1", answers: ["h5h7"], line: ["h5h7", "g8h7", "d3h3", "h7g8", "h3h8"],
         text: "<p>A rook that 'lifts' to the third rank can swing to the h-file in one move. Combined with a bishop on the long diagonal, the king has nowhere to hide.</p><p>Calculate the whole line before you sacrifice: every move here is a check.</p>",
         task: "White to move. Checkmate in three." },
+      { type: "puzzle", title: "Final test: mixed tactics", fen: "8/5p1k/K5pP/6P1/5n2/3p4/8/8 b - - 1 61", answers: ["d3d2"], line: ["d3d2"],
+        text: "<p>Real games don't tell you which tactic is coming. These positions come from games our chess engine played against itself, and the engine checked every answer. Some are forks, some are pins, some are checkmates.</p><p>Use the routine: look at every check, every capture and every threat, for both sides, before you move.</p>",
+        task: "Black to move and win material." },
     ],
   },
   {
