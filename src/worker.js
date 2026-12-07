@@ -1,17 +1,20 @@
-// Royal Fork Coaching: accounts, bookings, memberships, puzzles, courses, payments and coach tools.
+// Royal Fork Coaching: accounts, bookings, memberships, master classes, puzzles, courses, payments and coach tools.
 import { COURSES } from "./courses.js";
 import PUZZLES from "./puzzles.json";
 
-/* ---------------- prices (server side, the only source of truth) ---------------- */
+/* ---------------- prices and plans (server side, the only source of truth) ---------------- */
 const LESSON_PRICES = { online: { 30: 1500, 60: 2500 }, offline: { 30: 2500, 60: 4500 } };
+// total = classes a week; max60 = how many of them may be 1 hour; offline = in-person 30 minute classes allowed
 const PLANS = {
-  starter: { name: "Starter", price: 4000, allow: { 30: 1, 60: 0, offline30: 0 }, puzzlesPerDay: 25, courseDiscount: 0.5 },
-  master: { name: "Master", price: 7000, allow: { 30: 2, 60: 1, offline30: 1 }, puzzlesPerDay: Infinity, courseDiscount: 1 },
+  starter: { name: "Starter", price: 4000, total: 1, max60: 0, offline: 0, puzzlesPerDay: 25, courseDiscount: 0.5 },
+  master: { name: "Master", price: 7000, total: 3, max60: 2, offline: 1, puzzlesPerDay: Infinity, courseDiscount: 1 },
 };
 const coursePrice = (env) => +(env.COURSE_PRICE_CENTS || 2000);
 const TZ = "America/Chicago";
 const SESSION_DAYS = 30;
-const BUSY = ["requested", "confirmed", "paid", "done"];
+const LEAD_HOURS = 36;      // book at least this far ahead, so the coach can accept and the student can pay
+const PAY_BY_HOURS = 24;    // single lessons must be paid this long before they start
+const HOLD = ["requested", "confirmed", "paid", "done"];
 
 /* ---------------- small helpers ---------------- */
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
@@ -20,6 +23,7 @@ const nowISO = () => new Date().toISOString();
 const enc = new TextEncoder();
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 const randHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+const escHTML = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function safeEqual(a, b) {
   a = String(a || ""); b = String(b || "");
   if (a.length !== b.length || !a.length) return false;
@@ -34,21 +38,34 @@ async function hashPass(pass, salt) {
 const cleanEmail = (e) => String(e || "").trim().toLowerCase().slice(0, 200);
 const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
-// Central Time "now"
+// Central Time
 function nowCT() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, minutes: +p.hour * 60 + +p.minute };
+  return { date: `${p.year}-${p.month}-${p.day}`, minutes: (+p.hour % 24) * 60 + +p.minute };
 }
 const addDays = (d, n) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const dow = (d) => new Date(d + "T00:00:00Z").getUTCDay();
 const weekKey = (d) => (dow(d) === 0 ? addDays(d, -1) : d); // the Saturday of that weekend
 const toMin = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const toHM = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
-function hours(env) {
-  const [a, b] = String(env.HOURS || "10:00-18:00").split("-");
-  return [toMin(a), toMin(b)];
-}
+const minutesUntil = (date, time) => { const n = nowCT(); return Math.round((Date.parse(date) - Date.parse(n.date)) / 6e4) + toMin(time) - n.minutes; };
+const niceDay = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+const niceTime = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+// when a single lesson must be paid by: 24 hours before it starts
+function payBy(date, time) { const m = toMin(time); return { date: addDays(date, -1), time: toHM(m) }; }
+function hours(env) { const [a, b] = String(env.HOURS || "10:00-18:00").split("-"); return [toMin(a), toMin(b)]; }
 const planActive = (u) => u && u.plan !== "none" && PLANS[u.plan] && u.plan_until && u.plan_until >= nowCT().date;
+
+/* ---------------- email (optional: needs RESEND_API_KEY) ---------------- */
+async function mail(env, to, subject, html) {
+  if (!env.RESEND_API_KEY || !to) return false;
+  try {
+    const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({ from: env.MAIL_FROM || "Royal Fork Coaching <onboarding@resend.dev>", to: [to], subject, html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#2b2420">${html}<p style="color:#8a7d70;font-size:13px">Royal Fork Coaching</p></div>` }) });
+    return r.ok;
+  } catch (e) { return false; }
+}
+const lessonText = (b) => `${b.len === 60 ? "1 hour" : "30 minute"} ${b.mode === "offline" ? "in-person" : "online"} lesson on ${niceDay(b.date)} at ${niceTime(b.time)} (Central Time)`;
 
 /* ---------------- sessions ---------------- */
 function cookie(req, name) {
@@ -58,8 +75,7 @@ function cookie(req, name) {
 async function currentUser(req, env) {
   const t = cookie(req, "rf_session");
   if (!t || !/^[a-f0-9]{64}$/.test(t)) return null;
-  const row = await env.DB.prepare("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires > ?").bind(t, Date.now()).first();
-  return row || null;
+  return (await env.DB.prepare("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires > ?").bind(t, Date.now()).first()) || null;
 }
 async function startSession(env, userId) {
   const token = randHex(32);
@@ -80,67 +96,89 @@ function formEncode(obj, prefix, out = []) {
   }
   return out.join("&");
 }
-async function stripe(env, path, params, method = "POST") {
-  const r = await fetch("https://api.stripe.com/v1/" + path, { method, headers: { authorization: "Bearer " + env.STRIPE_SECRET_KEY, "content-type": "application/x-www-form-urlencoded" }, body: method === "GET" ? undefined : formEncode(params || {}) });
+async function stripe(env, path, params) {
+  const r = await fetch("https://api.stripe.com/v1/" + path, { method: "POST", headers: { authorization: "Bearer " + env.STRIPE_SECRET_KEY, "content-type": "application/x-www-form-urlencoded" }, body: formEncode(params || {}) });
   const data = await r.json();
   if (!r.ok) throw new Error(data.error?.message || "Stripe error");
   return data;
 }
 async function verifyStripe(req, env, body) {
   const sig = req.headers.get("stripe-signature") || "";
-  const parts = Object.fromEntries(sig.split(",").map((x) => x.split("=")).filter((x) => x.length === 2).map(([k, v]) => [k, v]));
-  const t = parts.t, v1s = sig.split(",").filter((x) => x.startsWith("v1=")).map((x) => x.slice(3));
+  const t = (sig.split(",").find((x) => x.startsWith("t=")) || "").slice(2), v1s = sig.split(",").filter((x) => x.startsWith("v1=")).map((x) => x.slice(3));
   if (!t || !v1s.length || Math.abs(Date.now() / 1000 - +t) > 300) return false;
   const key = await crypto.subtle.importKey("raw", enc.encode(env.STRIPE_WEBHOOK_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const mac = hex(await crypto.subtle.sign("HMAC", key, enc.encode(`${t}.${body}`)));
   return v1s.some((v) => safeEqual(v, mac));
 }
-async function refundBooking(env, b) {
-  if (!b.pay_ref || !env.STRIPE_SECRET_KEY) return false;
-  try { await stripe(env, "refunds", { payment_intent: b.pay_ref }); return true; } catch (e) { return false; }
+async function refund(env, payRef) {
+  if (!payRef || !env.STRIPE_SECRET_KEY) return false;
+  try { await stripe(env, "refunds", { payment_intent: payRef }); return true; } catch (e) { return false; }
 }
 
 /* ---------------- bookings ---------------- */
 async function busyFor(env, from, to) {
-  const rows = await env.DB.prepare("SELECT date, time, len, status, created_at FROM bookings WHERE date >= ? AND date <= ? AND status != 'canceled'").bind(from, to).all();
-  const cutoff = Date.now() - 30 * 60 * 1000;
-  return rows.results.filter((b) => BUSY.includes(b.status) || (b.status === "unpaid" && Date.parse(b.created_at) > cutoff));
+  return (await env.DB.prepare("SELECT date, time, len, status FROM bookings WHERE date >= ? AND date <= ? AND status IN ('requested','confirmed','paid','done')").bind(from, to).all()).results;
 }
 async function weekendDays(env, weeks = 5) {
-  const { date, minutes } = nowCT();
-  const days = [];
+  const { date } = nowCT(), days = [];
   for (let i = 0; days.length < weeks * 2 && i < 60; i++) { const d = addDays(date, i); if ([0, 6].includes(dow(d))) days.push(d); }
   const blocked = (await env.DB.prepare("SELECT date, reason FROM blocked_days WHERE date >= ?").bind(date).all()).results;
-  return { days, blocked: Object.fromEntries(blocked.map((b) => [b.date, b.reason || ""])), today: date, nowMin: minutes };
+  return { days, blocked: Object.fromEntries(blocked.map((b) => [b.date, b.reason || ""])) };
 }
-function freeStarts(day, len, busy, env, today, nowMin) {
+function freeStarts(day, len, busy, env) {
   const [open, close] = hours(env), out = [];
   const taken = busy.filter((b) => b.date === day).map((b) => [toMin(b.time), toMin(b.time) + b.len]);
   for (let t = open; t + len <= close; t += 30) {
-    if (day === today && t < nowMin + 12 * 60) continue;
-    if (day === addDays(today, 1) && t + 24 * 60 < nowMin + 12 * 60) continue;
+    if (minutesUntil(day, toHM(t)) < LEAD_HOURS * 60) continue;
     if (taken.some(([a, b]) => t < b && t + len > a)) continue;
     out.push(toHM(t));
   }
   return out;
 }
 async function memberUse(env, u, wk) {
-  const rows = (await env.DB.prepare("SELECT date, len, mode FROM bookings WHERE user_id = ? AND kind = 'member' AND status != 'canceled' AND date >= ? AND date <= ?").bind(u.id, wk, addDays(wk, 1)).all()).results;
-  return { 30: rows.filter((r) => r.len === 30).length, 60: rows.filter((r) => r.len === 60).length, offline30: rows.filter((r) => r.len === 30 && r.mode === "offline").length };
+  const rows = (await env.DB.prepare("SELECT len, mode FROM bookings WHERE user_id = ? AND kind = 'member' AND status != 'canceled' AND date >= ? AND date <= ?").bind(u.id, wk, addDays(wk, 1)).all()).results;
+  return { total: rows.length, long: rows.filter((r) => r.len === 60).length, offline: rows.filter((r) => r.mode === "offline").length };
 }
-async function cancelBooking(env, b, reason, byCoach) {
+const fitsPlan = (P, used, len, mode) => used.total < P.total && (len === 30 || used.long < P.max60) && (mode === "online" || (len === 30 && used.offline < P.offline));
+
+// cancel (or decline) a booking; members get a make-up class when the coach cancels; paid lessons are refunded
+async function cancelBooking(env, b, reason, byCoach, notify = true) {
   await env.DB.prepare("UPDATE bookings SET status = 'canceled', reason = ? WHERE id = ?").bind(reason || null, b.id).run();
   let refunded = false, credit = false;
   if (b.kind === "makeup" || (byCoach && b.kind === "member")) {
     await env.DB.prepare(`UPDATE users SET ${b.len === 60 ? "makeup60 = makeup60 + 1" : "makeup30 = makeup30 + 1"} WHERE id = ?`).bind(b.user_id).run();
     credit = true;
   }
-  if (b.kind === "single" && b.status === "paid") refunded = await refundBooking(env, b);
+  if (b.status === "paid" || b.pay_ref) refunded = await refund(env, b.pay_ref);
+  if (notify) {
+    const u = await env.DB.prepare("SELECT name, email FROM users WHERE id = ?").bind(b.user_id).first();
+    if (u) await mail(env, u.email, "Your lesson was canceled", `<p>Hi ${escHTML(u.name)},</p><p>Your ${lessonText(b)} was canceled${reason ? `: ${escHTML(reason)}` : ""}.</p>${refunded ? "<p>Your payment has been refunded.</p>" : ""}${credit ? "<p>You have a make-up class. Book it any weekend on the booking page.</p>" : ""}`);
+  }
   return { refunded, credit };
+}
+
+// runs every 30 minutes: unpaid lessons inside 24 hours are canceled; master classes nobody joined are canceled
+async function sweep(env) {
+  const { date } = nowCT();
+  const rows = (await env.DB.prepare("SELECT * FROM bookings WHERE kind = 'single' AND status IN ('requested','confirmed') AND date >= ? AND date <= ?").bind(addDays(date, -1), addDays(date, 2)).all()).results;
+  let n = 0;
+  for (const b of rows) {
+    if (minutesUntil(b.date, b.time) > PAY_BY_HOURS * 60) continue;
+    await cancelBooking(env, b, b.status === "requested" ? "The coach could not confirm it in time" : "It was not paid 24 hours before the lesson", false);
+    n++;
+  }
+  const mcs = (await env.DB.prepare("SELECT m.*, (SELECT COUNT(*) FROM master_rsvps r WHERE r.class_id = m.id) AS going FROM master_classes m WHERE m.status = 'planned' AND m.date <= ?").bind(addDays(date, 1)).all()).results;
+  for (const m of mcs) {
+    const left = minutesUntil(m.date, m.time);
+    if (m.going === 0 && left <= 60) { await env.DB.prepare("UPDATE master_classes SET status = 'canceled' WHERE id = ?").bind(m.id).run(); n++; }
+    else if (left < -m.len) await env.DB.prepare("UPDATE master_classes SET status = 'done' WHERE id = ?").bind(m.id).run();
+  }
+  return n;
 }
 
 /* ---------------- router ---------------- */
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(sweep(env)); },
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname;
     if (!p.startsWith("/api/")) return env.ASSETS.fetch(req);
@@ -176,8 +214,7 @@ export default {
       }
       if (route === "POST /api/login") {
         const email = cleanEmail(body.email), pass = String(body.password || "");
-        const since = Date.now() - 15 * 60 * 1000;
-        const fails = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_fails WHERE email = ? AND ts > ?").bind(email, since).first();
+        const fails = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_fails WHERE email = ? AND ts > ?").bind(email, Date.now() - 15 * 60 * 1000).first();
         if (fails.n >= 8) return err("Too many tries. Please wait 15 minutes and try again.", 429);
         const u = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
         const ok = u && safeEqual(await hashPass(pass, u.salt), u.pass_hash);
@@ -193,52 +230,64 @@ export default {
       /* ----- booking ----- */
       if (route === "GET /api/slots") {
         const len = url.searchParams.get("len") === "60" ? 60 : 30;
-        const { days, blocked, today, nowMin } = await weekendDays(env);
+        const { days, blocked } = await weekendDays(env);
         const busy = await busyFor(env, days[0], days[days.length - 1]);
+        let usage = null;
+        if (planActive(user)) { usage = {}; for (const d of days) { const wk = weekKey(d); if (!usage[wk]) usage[wk] = await memberUse(env, user, wk); } }
         return json({
-          timezone: "Central Time", prices: LESSON_PRICES,
-          days: days.map((d) => ({ date: d, closed: d in blocked, reason: blocked[d] || "", times: d in blocked ? [] : freeStarts(d, len, busy, env, today, nowMin) })),
+          timezone: "Central Time", prices: LESSON_PRICES, leadHours: LEAD_HOURS,
+          plan: planActive(user) ? { id: user.plan, ...PLANS[user.plan], puzzlesPerDay: undefined } : null, usage,
+          days: days.map((d) => ({ date: d, week: weekKey(d), closed: d in blocked, reason: blocked[d] || "", times: d in blocked ? [] : freeStarts(d, len, busy, env) })),
         });
       }
       if (route === "POST /api/book") {
         const u = need();
         const len = +body.len === 60 ? 60 : 30, mode = body.mode === "offline" ? "offline" : "online", date = String(body.date || ""), time = String(body.time || "");
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return err("Please pick a day and time.");
-        const { days, blocked, today, nowMin } = await weekendDays(env);
+        const { days, blocked } = await weekendDays(env);
         if (!days.includes(date) || date in blocked) return err("That day is not open for lessons.");
-        const busy = await busyFor(env, date, date);
-        if (!freeStarts(date, len, busy, env, today, nowMin).includes(time)) return err("Sorry, that time was just taken. Please pick another.");
-        // which kind of class is this?
+        if (!freeStarts(date, len, await busyFor(env, date, date), env).includes(time)) return err("Sorry, that time was just taken. Please pick another.");
         let kind = "single", price = LESSON_PRICES[mode][len];
-        if (planActive(u)) {
-          const P = PLANS[u.plan], used = await memberUse(env, u, weekKey(date));
-          const fits = used[len] < P.allow[len] && (mode === "online" || (len === 30 && used.offline30 < P.allow.offline30));
-          if (fits) { kind = "member"; price = 0; }
-        }
+        if (planActive(u) && fitsPlan(PLANS[u.plan], await memberUse(env, u, weekKey(date)), len, mode)) { kind = "member"; price = 0; }
         if (kind === "single" && mode === "online" && u[`makeup${len}`] > 0) {
-          kind = "makeup"; price = 0;
-          await env.DB.prepare(`UPDATE users SET makeup${len} = makeup${len} - 1 WHERE id = ? AND makeup${len} > 0`).bind(u.id).run();
+          const r = await env.DB.prepare(`UPDATE users SET makeup${len} = makeup${len} - 1 WHERE id = ? AND makeup${len} > 0`).bind(u.id).run();
+          if (r.meta.changes) { kind = "makeup"; price = 0; }
         }
-        const status = kind !== "single" ? "confirmed" : env.STRIPE_SECRET_KEY ? "unpaid" : "requested";
         const notes = String(body.notes || "").slice(0, 600);
-        const r = await env.DB.prepare("INSERT INTO bookings (user_id, date, time, len, mode, kind, price_cents, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(u.id, date, time, len, mode, kind, price, status, notes, nowISO()).run();
-        return json({ ok: true, id: r.meta.last_row_id, kind, price, status, pay: status === "unpaid" });
+        const r = await env.DB.prepare("INSERT INTO bookings (user_id, date, time, len, mode, kind, price_cents, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?)").bind(u.id, date, time, len, mode, kind, price, notes, nowISO()).run();
+        const b = { id: r.meta.last_row_id, date, time, len, mode, kind };
+        const kindTxt = kind === "member" ? "membership class" : kind === "makeup" ? "make-up class" : `single lesson, ${"$" + price / 100}`;
+        await mail(env, env.COACH_EMAIL, `New booking: ${u.name}, ${niceDay(date)} ${niceTime(time)}`, `<p><b>${escHTML(u.name)}</b> (${escHTML(u.email)}) booked a ${lessonText(b)}.</p><p>Type: ${kindTxt}.</p>${notes ? `<p>Notes: ${escHTML(notes)}</p>` : ""}<p>Accept or decline it on your coach page: <a href="${url.origin}/admin">${url.origin}/admin</a></p>`);
+        return json({ ok: true, id: b.id, kind, price, payBy: kind === "single" ? payBy(date, time) : null });
       }
       if (route === "GET /api/bookings") {
         const u = need();
         const rows = (await env.DB.prepare("SELECT id, date, time, len, mode, kind, price_cents, status, reason FROM bookings WHERE user_id = ? AND date >= ? ORDER BY date, time").bind(u.id, addDays(nowCT().date, -60)).all()).results;
-        const cutoff = Date.now() - 30 * 60 * 1000;
-        return json({ bookings: rows.filter((b) => b.status !== "unpaid") });
+        return json({ bookings: rows.map((b) => ({ ...b, payBy: b.kind === "single" ? payBy(b.date, b.time) : null, canPay: b.kind === "single" && b.status === "confirmed" && minutesUntil(b.date, b.time) > PAY_BY_HOURS * 60 })) });
       }
       if (route === "POST /api/bookings/cancel") {
         const u = need();
         const b = await env.DB.prepare("SELECT * FROM bookings WHERE id = ? AND user_id = ?").bind(+body.id, u.id).first();
         if (!b || b.status === "canceled") return err("Booking not found.");
-        const { date, minutes } = nowCT();
-        const hoursLeft = ((Date.parse(b.date) - Date.parse(date)) / 864e5) * 24 + (toMin(b.time) - minutes) / 60;
-        if (hoursLeft < 24) return err("Lessons can be canceled online up to 24 hours before. Please message the coach.");
-        const r = await cancelBooking(env, b, "Canceled by student", false);
-        return json({ ok: true, ...r });
+        if (minutesUntil(b.date, b.time) < 24 * 60) return err("Lessons can be canceled online up to 24 hours before. Please message the coach.");
+        return json({ ok: true, ...(await cancelBooking(env, b, "Canceled by the student", false, false)) });
+      }
+
+      /* ----- master classes (complimentary for Master members) ----- */
+      if (route === "GET /api/masterclasses") {
+        const u = need();
+        if (!(planActive(u) && u.plan === "master")) return json({ classes: [] });
+        const rows = (await env.DB.prepare("SELECT m.id, m.title, m.date, m.time, m.len, m.details, m.status, (SELECT COUNT(*) FROM master_rsvps r WHERE r.class_id = m.id) AS going, EXISTS(SELECT 1 FROM master_rsvps r WHERE r.class_id = m.id AND r.user_id = ?) AS me FROM master_classes m WHERE m.date >= ? ORDER BY m.date, m.time").bind(u.id, addDays(nowCT().date, -1)).all()).results;
+        return json({ classes: rows });
+      }
+      if (route === "POST /api/masterclasses/rsvp") {
+        const u = need();
+        if (!(planActive(u) && u.plan === "master")) return err("Master classes are for Master members.", 403);
+        const m = await env.DB.prepare("SELECT * FROM master_classes WHERE id = ? AND status = 'planned'").bind(+body.id).first();
+        if (!m) return err("That master class is not open.");
+        if (body.going) await env.DB.prepare("INSERT OR IGNORE INTO master_rsvps (class_id, user_id, created_at) VALUES (?, ?, ?)").bind(m.id, u.id, nowISO()).run();
+        else await env.DB.prepare("DELETE FROM master_rsvps WHERE class_id = ? AND user_id = ?").bind(m.id, u.id).run();
+        return json({ ok: true });
       }
 
       /* ----- payments ----- */
@@ -251,32 +300,31 @@ export default {
         if (body.kind === "plan") {
           const P = PLANS[body.item]; if (!P) return err("Unknown plan.");
           if (planActive(u) && u.stripe_sub) return err("You already have a membership. Use Manage billing to change it.");
-          params = { ...common, mode: "subscription", success_url: base + "/account.html?paid=plan", cancel_url: base + "/account.html",
+          params = { ...common, mode: "subscription", success_url: base + "/account?paid=plan", cancel_url: base + "/account",
             line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: P.price, recurring: { interval: "month" }, product_data: { name: `Royal Fork Coaching ${P.name} membership` } } } },
             metadata: { kind: "plan", item: body.item, user: u.id }, subscription_data: { metadata: { kind: "plan", item: body.item, user: u.id } } };
         } else if (body.kind === "course") {
           const c = COURSES.find((x) => x.id === body.item); if (!c) return err("Unknown course.");
           if (planActive(u) && u.plan === "master") return err("Master includes every course already.");
           let amount = coursePrice(env); if (planActive(u)) amount = Math.round(amount * (1 - PLANS[u.plan].courseDiscount));
-          params = { ...common, mode: "payment", success_url: base + "/courses.html?paid=" + c.id, cancel_url: base + "/courses.html",
-            line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: amount, product_data: { name: c.title + " (course)" } } } },
-            metadata: { kind: "course", item: c.id, user: u.id } };
+          params = { ...common, mode: "payment", success_url: base + "/courses?paid=" + c.id, cancel_url: base + "/courses",
+            line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: amount, product_data: { name: c.title + " (course)" } } } }, metadata: { kind: "course", item: c.id, user: u.id } };
         } else if (body.kind === "lesson") {
-          const b = await env.DB.prepare("SELECT * FROM bookings WHERE id = ? AND user_id = ? AND status = 'unpaid'").bind(+body.item, u.id).first();
-          if (!b) return err("That booking is no longer waiting for payment. Please book again.");
-          params = { ...common, mode: "payment", success_url: base + "/account.html?paid=lesson", cancel_url: base + "/book.html?canceled=1",
-            expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
-            line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: b.price_cents, product_data: { name: `${b.len} minute ${b.mode} chess lesson, ${b.date} ${b.time} CT` } } } },
+          const b = await env.DB.prepare("SELECT * FROM bookings WHERE id = ? AND user_id = ? AND kind = 'single' AND status = 'confirmed'").bind(+body.item, u.id).first();
+          if (!b) return err("This lesson is not waiting for payment. The coach accepts it first.");
+          const left = minutesUntil(b.date, b.time);
+          if (left <= PAY_BY_HOURS * 60) return err("Payment closed 24 hours before the lesson, so this lesson was canceled.");
+          params = { ...common, mode: "payment", success_url: base + "/account?paid=lesson", cancel_url: base + "/account",
+            expires_at: Math.floor(Date.now() / 1000) + Math.max(30 * 60, Math.min(23 * 3600, (left - PAY_BY_HOURS * 60) * 60)),
+            line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: b.price_cents, product_data: { name: `${b.len} minute ${b.mode === "offline" ? "in-person" : "online"} chess lesson, ${b.date} ${b.time} CT` } } } },
             metadata: { kind: "lesson", item: b.id, user: u.id } };
         } else return err("Unknown item.");
-        const s = await stripe(env, "checkout/sessions", params);
-        return json({ url: s.url });
+        return json({ url: (await stripe(env, "checkout/sessions", params)).url });
       }
       if (route === "POST /api/portal") {
         const u = need();
         if (!env.STRIPE_SECRET_KEY || !u.stripe_customer) return err("No billing account yet.");
-        const s = await stripe(env, "billing_portal/sessions", { customer: u.stripe_customer, return_url: url.origin + "/account.html" });
-        return json({ url: s.url });
+        return json({ url: (await stripe(env, "billing_portal/sessions", { customer: u.stripe_customer, return_url: url.origin + "/account" })).url });
       }
       if (route === "POST /api/stripe/webhook") {
         if (!env.STRIPE_WEBHOOK_SECRET) return err("Not set up", 503);
@@ -291,7 +339,10 @@ export default {
           if (o.customer) await env.DB.prepare("UPDATE users SET stripe_customer = ? WHERE id = ?").bind(o.customer, uid).run();
           if (m.kind === "plan" && PLANS[m.item]) await env.DB.prepare("UPDATE users SET plan = ?, plan_until = ?, stripe_sub = ? WHERE id = ?").bind(m.item, addDays(nowCT().date, 32), o.subscription || null, uid).run();
           if (m.kind === "course") await env.DB.prepare("INSERT OR IGNORE INTO courses_owned (user_id, course, created_at) VALUES (?, ?, ?)").bind(uid, m.item, nowISO()).run();
-          if (m.kind === "lesson") await env.DB.prepare("UPDATE bookings SET status = 'paid', pay_ref = ? WHERE id = ? AND user_id = ?").bind(o.payment_intent || null, +m.item, uid).run();
+          if (m.kind === "lesson") {
+            const r = await env.DB.prepare("UPDATE bookings SET status = 'paid', pay_ref = ? WHERE id = ? AND user_id = ? AND status = 'confirmed'").bind(o.payment_intent || null, +m.item, uid).run();
+            if (!r.meta.changes) await refund(env, o.payment_intent); // the lesson was canceled meanwhile: give the money back
+          }
         }
         if (ev.type === "invoice.paid" && o.subscription) {
           const end = o.lines?.data?.[0]?.period?.end;
@@ -301,7 +352,7 @@ export default {
         return json({ ok: true });
       }
 
-      /* ----- puzzles (members only) ----- */
+      /* ----- puzzles and bots (members only) ----- */
       if (route === "GET /api/puzzle") {
         const u = need();
         if (!planActive(u)) return err("Puzzles are for members. Join Starter or Master to unlock them.", 403, { members: true });
@@ -310,9 +361,8 @@ export default {
         if (used >= P.puzzlesPerDay) return err(`You have used all ${P.puzzlesPerDay} puzzles for today. Come back tomorrow, or upgrade to Master for unlimited puzzles.`, 429, { limit: true });
         await env.DB.prepare("INSERT INTO puzzle_log (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1").bind(u.id, day).run();
         const want = { easy: [1], medium: [2], hard: [2, 3] }[url.searchParams.get("level")] || [1, 2, 3];
-        const pool = PUZZLES.filter((x) => want.includes(x.mate));
-        const pz = (pool.length ? pool : PUZZLES)[Math.floor(Math.random() * (pool.length || PUZZLES.length))];
-        return json({ puzzle: pz, used: used + 1, limit: P.puzzlesPerDay === Infinity ? null : P.puzzlesPerDay });
+        const pool = PUZZLES.filter((x) => want.includes(x.mate)), list = pool.length ? pool : PUZZLES;
+        return json({ puzzle: list[Math.floor(Math.random() * list.length)], used: used + 1, limit: P.puzzlesPerDay === Infinity ? null : P.puzzlesPerDay });
       }
       if (route === "GET /api/bots") {
         const u = need();
@@ -341,18 +391,42 @@ export default {
         if (!env.ADMIN_KEY || !safeEqual(req.headers.get("x-admin-key"), env.ADMIN_KEY)) return err("Wrong coach key.", 401);
         if (route === "GET /api/admin/overview") {
           const from = addDays(nowCT().date, -14);
-          const bookings = (await env.DB.prepare("SELECT b.*, u.name, u.email FROM bookings b JOIN users u ON u.id = b.user_id WHERE b.date >= ? AND b.status != 'unpaid' ORDER BY b.date, b.time").bind(from).all()).results;
+          const bookings = (await env.DB.prepare("SELECT b.*, u.name, u.email FROM bookings b JOIN users u ON u.id = b.user_id WHERE b.date >= ? ORDER BY b.date, b.time").bind(from).all()).results
+            .map((b) => ({ ...b, payBy: b.kind === "single" ? payBy(b.date, b.time) : null }));
           const users = (await env.DB.prepare("SELECT id, name, email, plan, plan_until, makeup30, makeup60, created_at, stripe_sub FROM users ORDER BY id DESC LIMIT 500").all()).results;
           const blocked = (await env.DB.prepare("SELECT * FROM blocked_days WHERE date >= ? ORDER BY date").bind(nowCT().date).all()).results;
-          return json({ bookings, users, blocked, hours: env.HOURS || "10:00-18:00", stripe: !!env.STRIPE_SECRET_KEY });
+          const masters = (await env.DB.prepare("SELECT m.*, (SELECT COUNT(*) FROM master_rsvps r WHERE r.class_id = m.id) AS going, (SELECT GROUP_CONCAT(u.name, ', ') FROM master_rsvps r JOIN users u ON u.id = r.user_id WHERE r.class_id = m.id) AS who FROM master_classes m WHERE m.date >= ? ORDER BY m.date, m.time").bind(from).all()).results;
+          return json({ bookings, users, blocked, masters, hours: env.HOURS || "10:00-18:00", stripe: !!env.STRIPE_SECRET_KEY, email: !!(env.RESEND_API_KEY && env.COACH_EMAIL) });
         }
         if (route === "POST /api/admin/booking") {
           const b = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(+body.id).first();
           if (!b) return err("Booking not found.");
-          if (body.action === "cancel") return json({ ok: true, ...(await cancelBooking(env, b, String(body.reason || "Canceled by the coach").slice(0, 300), true)) });
-          const status = { confirm: "confirmed", done: "done", paid: "paid" }[body.action];
+          if (body.action === "decline" || body.action === "cancel") return json({ ok: true, ...(await cancelBooking(env, b, String(body.reason || (body.action === "decline" ? "The coach is not available at that time" : "Canceled by the coach")).slice(0, 300), true)) });
+          if (body.action === "accept") {
+            if (b.status !== "requested") return err("Only new requests can be accepted.");
+            await env.DB.prepare("UPDATE bookings SET status = 'confirmed' WHERE id = ?").bind(b.id).run();
+            const u = await env.DB.prepare("SELECT name, email FROM users WHERE id = ?").bind(b.user_id).first(), pb = payBy(b.date, b.time);
+            if (u) await mail(env, u.email, "Your lesson is accepted", `<p>Hi ${escHTML(u.name)},</p><p>Your ${lessonText(b)} is accepted.</p>${b.kind === "single" ? `<p><b>Please pay $${b.price_cents / 100} by ${niceDay(pb.date)} at ${niceTime(pb.time)} Central Time</b> (24 hours before the lesson), or the lesson will be canceled. Pay on your account page: <a href="${url.origin}/account">${url.origin}/account</a></p>` : "<p>See you there!</p>"}${b.mode === "offline" ? "<p>The place is shared in the WhatsApp chat.</p>" : ""}`);
+            return json({ ok: true });
+          }
+          const status = { done: "done", paid: "paid" }[body.action];
           if (!status) return err("Unknown action.");
           await env.DB.prepare("UPDATE bookings SET status = ? WHERE id = ?").bind(status, b.id).run();
+          return json({ ok: true });
+        }
+        if (route === "POST /api/admin/masterclass") {
+          const title = String(body.title || "Master class").trim().slice(0, 120), date = String(body.date || ""), time = String(body.time || ""), len = [30, 60, 90, 120].includes(+body.len) ? +body.len : 60;
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return err("Pick a date and time.");
+          if (minutesUntil(date, time) < 60) return err("Pick a time in the future.");
+          const details = String(body.details || "").slice(0, 600);
+          const r = await env.DB.prepare("INSERT INTO master_classes (title, date, time, len, details, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(title, date, time, len, details, nowISO()).run();
+          const members = (await env.DB.prepare("SELECT name, email FROM users WHERE plan = 'master' AND plan_until >= ?").bind(nowCT().date).all()).results;
+          let sent = 0;
+          for (const m of members) if (await mail(env, m.email, `Master class: ${title}`, `<p>Hi ${escHTML(m.name)},</p><p>Your complimentary master class <b>${escHTML(title)}</b> is on ${niceDay(date)} at ${niceTime(time)} Central Time (${len} minutes).</p>${details ? `<p>${escHTML(details)}</p>` : ""}<p>Tap "I'm coming" on your account page so the coach knows: <a href="${url.origin}/account">${url.origin}/account</a>. If nobody signs up, the class is canceled.</p>`)) sent++;
+          return json({ ok: true, id: r.meta.last_row_id, members: members.length, sent });
+        }
+        if (route === "POST /api/admin/masterclass/cancel") {
+          await env.DB.prepare("UPDATE master_classes SET status = 'canceled' WHERE id = ?").bind(+body.id).run();
           return json({ ok: true });
         }
         if (route === "POST /api/admin/plan") {
@@ -370,7 +444,7 @@ export default {
           return json({ ok: true });
         }
         if (route === "POST /api/admin/course") {
-          const email = cleanEmail(body.email), u = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first();
+          const u = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(cleanEmail(body.email)).first();
           if (!u || !COURSES.some((c) => c.id === body.course)) return err("Check the email and course.");
           await env.DB.prepare("INSERT OR IGNORE INTO courses_owned (user_id, course, created_at) VALUES (?, ?, ?)").bind(u.id, body.course, nowISO()).run();
           return json({ ok: true });
@@ -381,10 +455,11 @@ export default {
           if (!body.on) { await env.DB.prepare("DELETE FROM blocked_days WHERE date = ?").bind(date).run(); return json({ ok: true }); }
           const reason = String(body.reason || "No lessons this day").slice(0, 200);
           await env.DB.prepare("INSERT OR REPLACE INTO blocked_days (date, reason) VALUES (?, ?)").bind(date, reason).run();
-          const hit = (await env.DB.prepare("SELECT * FROM bookings WHERE date = ? AND status NOT IN ('canceled')").bind(date).all()).results;
+          const hit = (await env.DB.prepare("SELECT * FROM bookings WHERE date = ? AND status IN ('requested','confirmed','paid')").bind(date).all()).results;
           for (const b of hit) await cancelBooking(env, b, "Canceled by the coach: " + reason, true);
           return json({ ok: true, canceled: hit.length });
         }
+        if (route === "POST /api/admin/sweep") return json({ ok: true, changed: await sweep(env) });
       }
       return err("Not found", 404);
     } catch (e) {

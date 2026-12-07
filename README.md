@@ -2,7 +2,7 @@
 
 Chess lessons with an Arena Candidate Master (ACM), online or in person, on Saturdays and Sundays.
 
-Live at **https://royal-fork-coaching.thebluedragonstriker.workers.dev**. It runs on a Cloudflare Worker with a D1 database, all on the free plan.
+Live at **https://royalefork.thebluedragonstriker.workers.dev**. It runs on the Cloudflare Worker `royalefork` with a D1 database, all on the free plan. The old address (Worker `royal-fork-coaching`, in `redirect/`) forwards to the new one.
 
 ## What's in it
 
@@ -15,18 +15,23 @@ Live at **https://royal-fork-coaching.thebluedragonstriker.workers.dev**. It run
 - **Accounts:** sign up, log in and an account page. Passwords are hashed with PBKDF2, and sessions use HttpOnly cookies.
 - **Booking** (`book.html`):
   - Free 30 minute or 1 hour times on Saturdays and Sundays, online or in person, in Central Time.
-  - Lesson hours are set by `HOURS` in `wrangler.toml`.
+  - Lesson hours are set by `HOURS` in `wrangler.toml`. Bookings need 36 hours' notice.
+  - Every booking is a request. The coach is emailed (when email is on) and accepts or declines it.
+  - Single lessons are paid on the account page after they are accepted, at least 24 hours before the lesson. A cron every 30 minutes cancels lessons that are not paid by then.
+  - The in-person address is never on the site; it is shared in the WhatsApp chat.
 - **Memberships**, billed monthly:
   - **Starter, $40:** one 30 minute online class a week, bots, 25 puzzles a day, and half price on courses.
-  - **Master, $70:** one 1 hour class and two 30 minute classes a week, and one 30 minute class can be in person. It also includes bots, unlimited puzzles and every course.
-  - If the coach cancels a class, the member gets a make-up class.
+  - **Master, $70:** 3 classes a week (one 1 hour, two 30 minutes). One 30 minute class can be turned into 1 hour, and one 30 minute class can be in person. It also includes bots, unlimited puzzles, every course and the complimentary master class.
+  - If the coach declines or cancels a class, the member gets a make-up class. Classes a member does not book do not roll over.
+  - **Master classes:** the coach announces a group class; Master members RSVP on their account page. If nobody RSVPs, it is canceled 1 hour before.
 - **Puzzles** (`puzzles.html`) and **bots** (`play.html`, five strengths): members only.
 - **Courses** (`courses.html`):
   - Tactics Toolkit and Openings Made Simple.
   - Anyone with an account can buy them. Starter pays half price, and Master gets them included.
 - **Terms of Service** (`terms.html`): cancellations, refunds, memberships and privacy.
 - **Coach tools** (`admin.html`):
-  - Confirm, cancel and complete lessons.
+  - Accept or decline booking requests, mark lessons paid or done, cancel lessons.
+  - Announce and cancel master classes and see who is coming.
   - Cancel a whole day; members get make-up classes and paid lessons are refunded.
   - Set memberships by hand, add make-up credits and give courses.
 
@@ -36,14 +41,19 @@ Live at **https://royal-fork-coaching.thebluedragonstriker.workers.dev**. It run
 npx wrangler secret put ADMIN_KEY             # your password for admin.html
 npx wrangler secret put STRIPE_SECRET_KEY     # turns on card payments
 npx wrangler secret put STRIPE_WEBHOOK_SECRET # from a Stripe webhook to /api/stripe/webhook
+npx wrangler secret put RESEND_API_KEY        # turns on emails (free Resend account)
+npx wrangler secret put COACH_EMAIL           # where new booking emails go
+npx wrangler secret put MAIL_FROM             # optional: a sender on your own verified domain
 ```
 
 The Stripe webhook needs these events: `checkout.session.completed`, `invoice.paid` and `customer.subscription.deleted`.
 
 Until Stripe is set up:
 
-- Single lessons come in as requests.
+- Students cannot pay online; mark single lessons paid by hand in the coach tools.
 - You switch memberships on by hand in the coach tools.
+
+Until Resend is set up, no emails go out: check the coach tools for new requests.
 
 Other settings in `public/js/config.js`:
 
@@ -53,7 +63,7 @@ Other settings in `public/js/config.js`:
 ## Develop
 
 - `npx wrangler dev`: runs the site locally.
-- `node tools/api-test.cjs http://localhost:8787 <ADMIN_KEY>`: 40 end-to-end checks.
+- `node tools/api-test.cjs http://localhost:8787 <ADMIN_KEY>`: 56 end-to-end checks.
 - `node tools/make-pages.cjs`: rebuilds the app pages.
 - `node tools/genpuzzles.cjs`: grows the members' puzzle bank.
 - `npx wrangler deploy`: publishes the site.

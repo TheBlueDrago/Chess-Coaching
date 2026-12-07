@@ -149,3 +149,7 @@
 .book-grid2 > *, .acct-grid > *, .trainer > *, .lesson > *, .reader > * { min-width: 0; }
 @media (max-width: 900px) { .book-grid2 { grid-template-columns: minmax(0, 1fr); } }
 .days { scrollbar-color: #4a3f36 transparent; }
+
+.bk .pay-due { color: var(--gold-2); }
+.count-pill { display: inline-block; vertical-align: middle; margin-left: 8px; font-size: .8rem; padding: 2px 10px; border-radius: 999px; background: rgba(201, 151, 63, .25); color: var(--gold-2); }
+.count-pill:empty { display: none; }

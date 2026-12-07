@@ -8,19 +8,19 @@
   byId("acctEmail").textContent = u.email;
   const paid = qs.get("paid");
   if (paid === "plan") flash("Thank you! Your membership is being switched on. If it does not show yet, refresh in a few seconds.", "good");
-  if (paid === "lesson") flash("Thank you! Your lesson is paid and booked.", "good");
+  if (paid === "lesson") flash("Thank you! Your lesson is paid. See you there.", "good");
 
   /* membership */
   const PLANS = [
     { id: "starter", name: "Starter", price: "$40", feat: false, items: ["One 30 min online class a week", "Bots", "25 puzzles a day", "Half price courses"] },
-    { id: "master", name: "Master", price: "$70", feat: true, items: ["One 1 hour + two 30 min classes a week", "One 30 min class can be in person", "Bots and unlimited puzzles", "All courses included"] },
+    { id: "master", name: "Master", price: "$70", feat: true, items: ["3 classes a week: one 1 hour + two 30 min", "Turn a 30 min class into 1 hour, or make one in person", "A free master class when the coach holds one", "Bots, unlimited puzzles, all courses"] },
   ];
   const pb = byId("planBody");
   if (u.plan !== "none") {
     const credits = [u.makeup30 && `${u.makeup30} make-up 30 min`, u.makeup60 && `${u.makeup60} make-up 1 hour`].filter(Boolean).join(", ");
     pb.innerHTML = `<div class="plan-now"><div><b>${esc(u.planName)}</b><p class="muted" style="margin:4px 0 0">${u.renews ? "Renews monthly. " : ""}Active through ${esc(u.planUntil)}.</p></div>
       ${u.renews ? `<button class="btn btn-ghost btn-sm" id="portalBtn">Manage billing</button>` : ""}</div>
-      <p style="margin-top:14px">${u.plan === "master" ? "Each week: one 1 hour class and two 30 minute classes. One 30 minute class can be in person." : "Each week: one 30 minute online class."} Book them on the booking page.${credits ? ` <b>Make-up classes:</b> ${credits}.` : ""}</p>`;
+      <p style="margin-top:14px">${u.plan === "master" ? "Each week: 3 classes, one 1 hour and two 30 minutes. You can turn one 30 minute class into 1 hour, and one 30 minute class can be in person." : "Each week: one 30 minute online class."} Book them on the booking page. Classes you do not book that week do not carry over; classes the coach declines or cancels are made up.${credits ? ` <b>Make-up classes:</b> ${credits}.` : ""}</p>`;
     const pbtn = byId("portalBtn");
     if (pbtn) pbtn.onclick = async () => { try { location.href = (await api("/api/portal", {})).url; } catch (e) { flash(esc(e.message), "bad"); } };
   } else {
@@ -52,15 +52,24 @@
     const L = byId("bkList");
     if (!bookings.length) return (L.innerHTML = `<p class="muted">No lessons yet.</p>`);
     const fmt = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
-    const label = { requested: "Waiting for the coach", confirmed: "Booked", paid: "Paid", canceled: "Canceled", done: "Done" };
+    const label = { requested: "Waiting for the coach", confirmed: "Accepted", paid: "Paid", canceled: "Canceled", done: "Done" };
+    const fmtT = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
     L.innerHTML = bookings.map((b) => {
       const t = new Date(`${b.date}T${b.time}:00`), [h, m] = b.time.split(":").map(Number);
       const time = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
       const what = `${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}${b.kind === "member" ? ", membership class" : b.kind === "makeup" ? ", make-up class" : ""}`;
       const canCancel = !["canceled", "done"].includes(b.status);
+      let extra = "";
+      if (b.kind === "single" && b.status === "requested") extra = `<small class="pay-due">After the coach accepts, pay by ${fmt(b.payBy.date)}, ${fmtT(b.payBy.time)} CT.</small>`;
+      if (b.canPay) extra = `<small class="pay-due">Pay by ${fmt(b.payBy.date)}, ${fmtT(b.payBy.time)} CT or the lesson is canceled.</small><button class="btn btn-gold btn-sm" data-pay="${b.id}">Pay ${money(b.price_cents)}</button>`;
       return `<div class="bk"><b>${fmt(b.date)}, ${time} CT</b><span class="tag ${b.status}">${label[b.status] || b.status}</span>
-        <small>${what}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.reason ? ". " + esc(b.reason) : ""}</small>${canCancel ? `<button class="link-btn" data-cancel="${b.id}">Cancel</button>` : ""}</div>`;
+        <small>${what}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.reason ? ". " + esc(b.reason) : ""}</small>${extra}${canCancel ? `<button class="link-btn" data-cancel="${b.id}">Cancel</button>` : ""}</div>`;
     }).join("");
+    L.querySelectorAll("[data-pay]").forEach((btn) => (btn.onclick = async () => {
+      btn.disabled = true;
+      try { location.href = (await api("/api/checkout", { kind: "lesson", item: +btn.dataset.pay })).url; }
+      catch (e) { flash(esc(e.message), "bad"); btn.disabled = false; }
+    }));
     L.querySelectorAll("[data-cancel]").forEach((btn) => (btn.onclick = async () => {
       if (!confirm("Cancel this lesson?")) return;
       try { const r = await api("/api/bookings/cancel", { id: +btn.dataset.cancel }); flash(r.refunded ? "Canceled. Your refund is on its way." : r.credit ? "Canceled. You have a make-up class to book." : "Canceled.", "good"); loadBookings(); }
@@ -68,6 +77,25 @@
     }));
   }
   loadBookings().catch((e) => (byId("bkList").innerHTML = `<p class="muted">${esc(e.message)}</p>`));
+
+  /* master classes (Master members) */
+  async function loadMasters() {
+    const box = byId("mcBox");
+    if (!box || u.plan !== "master") return;
+    box.hidden = false;
+    const { classes } = await api("/api/masterclasses");
+    const L = byId("mcList");
+    if (!classes.length) return (L.innerHTML = `<p class="muted">No master class planned right now. The coach will email you when there is one.</p>`);
+    const fmt = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
+    const fmtT = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+    L.innerHTML = classes.map((m) => `<div class="bk"><b>${esc(m.title)}</b><span class="tag ${m.status === "planned" ? (m.me ? "paid" : "requested") : "canceled"}">${m.status === "planned" ? (m.me ? "You're coming" : "Open") : m.status === "canceled" ? "Canceled" : "Done"}</span>
+      <small>${fmt(m.date)}, ${fmtT(m.time)} CT, ${m.len} min. ${m.going} going.${m.details ? " " + esc(m.details) : ""}</small>
+      ${m.status === "planned" ? `<button class="${m.me ? "link-btn" : "btn btn-gold btn-sm"}" data-rsvp="${m.id}" data-go="${m.me ? 0 : 1}">${m.me ? "I can't come" : "I'm coming"}</button>` : ""}</div>`).join("");
+    L.querySelectorAll("[data-rsvp]").forEach((b) => (b.onclick = async () => {
+      try { await api("/api/masterclasses/rsvp", { id: +b.dataset.rsvp, going: b.dataset.go === "1" }); loadMasters(); } catch (e) { flash(esc(e.message), "bad"); }
+    }));
+  }
+  loadMasters().catch(() => {});
 
   byId("logoutBtn").onclick = async () => { await api("/api/logout", {}).catch(() => {}); location.href = "index.html"; };
 })();

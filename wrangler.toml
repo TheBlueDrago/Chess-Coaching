@@ -3,7 +3,10 @@
 #   ADMIN_KEY              a long password of your choice for /admin.html (coach tools)
 #   STRIPE_SECRET_KEY      turns on online payments (memberships, lessons, courses)
 #   STRIPE_WEBHOOK_SECRET  from the Stripe webhook pointing at /api/stripe/webhook
-name = "royal-fork-coaching"
+#   RESEND_API_KEY         turns on emails (new bookings to you, accept/decline and master classes to students)
+#   COACH_EMAIL            where new booking emails go
+#   MAIL_FROM              optional sender, like "Royal Fork Coaching <lessons@yourdomain.com>"
+name = "royalefork"
 main = "src/worker.js"
 compatibility_date = "2026-09-22"
 keep_vars = true
@@ -23,6 +26,10 @@ run_worker_first = ["/api/*"]
 binding = "DB"
 database_name = "royal-fork-coaching"
 database_id = "e46e9171-35d1-4c81-a0ea-7d6d4bd2f010"
+
+# Every 30 minutes: cancel unpaid lessons 24 hours before, and master classes nobody joined
+[triggers]
+crons = ["*/30 * * * *"]
 
 [observability]
 enabled = true

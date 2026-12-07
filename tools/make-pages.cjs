@@ -88,6 +88,7 @@ page({ file: "account.html", title: "Your account", desc: "Your Royal Fork Coach
         <div>
           <section class="panel" id="planPanel"><h2>Membership</h2><div id="planBody"></div></section>
           <section class="panel"><h2>Your lessons</h2><div class="bk-list" id="bkList"><p class="muted">Loading...</p></div><a class="btn btn-gold btn-sm" href="book.html" style="margin-top:16px">Book a lesson</a></section>
+          <section class="panel" id="mcBox" hidden><h2>Master classes</h2><p class="muted">A complimentary group class for Master members. Tap "I'm coming" so the coach knows. If nobody signs up, it is canceled.</p><div class="bk-list" id="mcList"><p class="muted">Loading...</p></div></section>
         </div>
         <div>
           <section class="panel"><h2>Train</h2><div class="quick" id="quick"></div></section>
@@ -99,7 +100,7 @@ page({ file: "account.html", title: "Your account", desc: "Your Royal Fork Coach
 /* ---------- book ---------- */
 page({ file: "book.html", title: "Book a lesson", desc: "Book a chess lesson on Saturday or Sunday, online or in person.", on: "book.html", scripts: ["js/book.js"], body: `
     <div class="app-wrap">
-      <div class="app-head"><h1>Book a lesson</h1><p>Lessons are on Saturdays and Sundays. Pick a length and a free time. All times are Central Time.</p></div>
+      <div class="app-head"><h1>Book a lesson</h1><p>Lessons are on Saturdays and Sundays. Pick a length and a free time (Central Time). The coach gets your request and accepts it. Single lessons are paid after that, at least 24 hours before the lesson.</p></div>
       <div id="flash"></div>
       <div class="book-grid2">
         <section class="panel">
@@ -116,7 +117,7 @@ page({ file: "book.html", title: "Book a lesson", desc: "Book a chess lesson on 
           <div class="total" id="sPrice">$15</div>
           <p class="muted" id="sNote"></p>
           <textarea id="notes" placeholder="Anything I should know? Your goals, rating, or a game to look at." maxlength="600"></textarea>
-          <button class="btn btn-gold" id="bookBtn" disabled>Book this time</button>
+          <button class="btn btn-gold" id="bookBtn" disabled>Pick a time</button>
           <p class="form-err" id="bookErr" role="alert"></p>
         </aside>
       </div>
@@ -194,13 +195,16 @@ page({ file: "courses.html", title: "Courses", desc: "Chess courses on tactics a
 /* ---------- coach page ---------- */
 page({ file: "admin.html", title: "Coach tools", desc: "Coach tools.", scripts: ["js/admin.js"], body: `
     <div class="app-wrap">
-      <div class="app-head"><h1>Coach tools</h1><p>Bookings, members, make-up classes and days off.</p></div>
+      <div class="app-head"><h1>Coach tools</h1><p>Booking requests, members, master classes, make-up classes and days off.</p></div>
       <section class="panel" id="keyPanel">
         <form class="inline-form" id="keyForm"><input type="password" id="keyIn" placeholder="Coach key" aria-label="Coach key" autocomplete="current-password"><button class="btn btn-gold btn-sm">Open</button></form>
         <p class="form-err" id="keyErr"></p>
       </section>
       <div id="adminBody" hidden>
-        <section class="panel"><h2>Upcoming lessons</h2><div class="table-wrap"><table class="admin-table" id="bkTable"></table></div></section>
+        <section class="panel"><h2>Lessons <span class="count-pill" id="reqCount"></span></h2><p class="muted">Accept or decline new requests. Declined membership classes become make-up classes. Single lessons not paid 24 hours before they start are canceled by themselves.</p><div class="table-wrap"><table class="admin-table" id="bkTable"></table></div></section>
+        <section class="panel"><h2>Master classes</h2><p>A free group class for Master members. Every Master member is emailed (when email is on) and can tap "I'm coming". If nobody signs up, it is canceled 1 hour before.</p>
+          <form class="inline-form" id="mcForm"><input name="title" placeholder="Title, for example: Endgame secrets" maxlength="120" required><input type="date" name="date" required><input type="time" name="time" step="1800" required><select name="len"><option value="60">1 hour</option><option value="30">30 min</option><option value="90">90 min</option><option value="120">2 hours</option></select><input name="details" placeholder="Details (online link is sent separately)" maxlength="600"><button class="btn btn-gold btn-sm">Announce</button></form>
+          <div class="table-wrap" style="margin-top:12px"><table class="admin-table" id="mcTable"></table></div></section>
         <section class="panel"><h2>Cancel a whole day</h2><p>Every lesson that day is canceled. Paid lessons are refunded (when online payment is on) and members get a make-up class.</p>
           <form class="inline-form" id="blockForm"><input type="date" name="date" required><input name="reason" placeholder="Reason, for example: tournament" maxlength="200"><button class="btn btn-gold btn-sm">Cancel this day</button></form>
           <div id="blockedList" style="margin-top:12px"></div></section>
@@ -227,7 +231,15 @@ page({ file: "terms.html", title: "Terms of Service", desc: "Royal Fork Coaching
         <li>Coaching happens on <b>Saturdays and Sundays only</b>. The booking page shows the times that are free. All times are Central Time.</li>
         <li>Online lessons cost <b>$15 for 30 minutes</b> and <b>$25 for 1 hour</b>.</li>
         <li>In-person (offline) lessons cost <b>$25 for 30 minutes</b> and <b>$45 for 1 hour</b>.</li>
-        <li>In-person lessons are arranged through our WhatsApp group. To take an in-person lesson you need to join the group and tell the coach, so the place and details can be agreed. A parent or guardian should arrange in-person lessons for students under 18.</li>
+        <li>In-person lessons are arranged through our WhatsApp group. To take an in-person lesson you need to join the group and tell the coach. <b>The address is shared only in the WhatsApp chat and is never posted on this website.</b> A parent or guardian should arrange in-person lessons for students under 18.</li>
+      </ul>
+
+      <h2>Booking and paying</h2>
+      <ul>
+        <li>When you book, your booking is a <b>request</b>. The coach is notified and accepts or declines it. The coach can decline a time when the coach is not available.</li>
+        <li>Single lessons are paid after the coach accepts them. <b>You must pay at least 24 hours before the lesson starts, or you will not get the class</b> and it is canceled automatically.</li>
+        <li>Lessons must be booked at least 36 hours ahead, so there is time to accept and pay.</li>
+        <li>If the coach declines a membership class, you get a make-up class. If the coach declines a single lesson that you already paid for, you get a refund.</li>
       </ul>
 
       <h2>2. Cancellations: classes may not happen</h2>
@@ -249,9 +261,10 @@ page({ file: "terms.html", title: "Terms of Service", desc: "Royal Fork Coaching
       <ul>
         <li>Memberships are <b>charged every month</b> until you cancel.</li>
         <li><b>Starter, $40 a month:</b> one 30 minute online class each week, access to the bots, 25 puzzles a day, and half price on courses.</li>
-        <li><b>Master, $70 a month:</b> one 1 hour class and two 30 minute classes each week, with the option to make one 30 minute class in person each week; access to the bots, unlimited puzzles, and every course included.</li>
-        <li>Weekly classes are booked on the booking page for a Saturday or Sunday. Classes are per week and do not roll over, except make-up classes.</li>
-        <li>Weekly classes might get canceled. <b>Any missed classes that the coach cancels will be made up.</b></li>
+        <li><b>Master, $70 a month:</b> 3 classes each week: one 1 hour class and two 30 minute classes. You can choose to turn one 30 minute class into a 1 hour class, and you can choose to make one 30 minute class in person. Also access to the bots, unlimited puzzles, and every course included.</li>
+        <li><b>Master class:</b> Master members also get a complimentary group master class when the coach holds one. The coach will notify you. It is free and extra, so it can be canceled any time, and <b>if no one signs up or shows up, it is canceled</b>.</li>
+        <li>Weekly classes are booked on the booking page for a Saturday or Sunday. Classes are per week. <b>Classes you do not book in a week do not roll over</b>; that is your choice, not a missed class.</li>
+        <li>Weekly classes might get canceled. <b>Any classes the coach cancels or declines will be made up.</b></li>
         <li>You can cancel your membership at any time from your account page. It stays active until the end of the month you already paid for, and you will not be charged again.</li>
         <li>Puzzles and bots are only for members with an active membership.</li>
       </ul>

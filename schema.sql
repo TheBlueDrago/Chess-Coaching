@@ -59,3 +59,19 @@ CREATE TABLE IF NOT EXISTS stripe_events (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS master_classes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  date TEXT NOT NULL,
+  time TEXT NOT NULL,
+  len INTEGER NOT NULL DEFAULT 60,
+  details TEXT,
+  status TEXT NOT NULL DEFAULT 'planned',    -- planned | canceled | done
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS master_rsvps (
+  class_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (class_id, user_id)
+);
