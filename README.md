@@ -48,7 +48,7 @@ npx wrangler secret put GOOGLE_CLIENT_ID      # Google sign-in (see below)
 npx wrangler secret put GOOGLE_CLIENT_SECRET
 ```
 
-Google sign-in uses this site's own Google app and its own accounts, separate from Nebulux. In Google Cloud Console, create an OAuth client (type Web application) with the authorized redirect URI `https://royalefork.thebluedragonstriker.workers.dev/api/auth/google/callback`, then add its ID and secret above. The Google buttons stay hidden until both are set. Local test: `node tools/google-test.cjs http://localhost:8799` (needs the stand-in Google values in `.dev.vars`, listed at the top of the script).
+Google sign-in uses this site's own Google app and its own accounts, separate from Nebulux. In Google Cloud Console, create an OAuth client (type Web application) with the authorized redirect URI `https://royalefork.thebluedragonstriker.workers.dev/api/auth/google/callback`, then add its ID and secret above. The Google buttons stay hidden until both are set. On the OAuth consent screen, set Publishing status to "In production"; while it says "Testing", only the test users listed there can sign in. Local test: `node tools/google-test.cjs http://localhost:8799` (needs the stand-in Google values in `.dev.vars`, listed at the top of the script).
 
 The Stripe webhook needs these events: `checkout.session.completed`, `invoice.paid` and `customer.subscription.deleted`.
 
