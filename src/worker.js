@@ -177,6 +177,50 @@ async function sweep(env) {
   return n;
 }
 
+/* ---------------- Google sign-in ---------------- */
+// Needs the secrets GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET from a Google Cloud OAuth client (Web application)
+// whose redirect URI is <site>/api/auth/google/callback. Accounts live only in this site's database.
+const googleURLs = (env) => ({
+  auth: env.GOOGLE_AUTH_URL || "https://accounts.google.com/o/oauth2/v2/auth",
+  token: env.GOOGLE_TOKEN_URL || "https://oauth2.googleapis.com/token",
+  info: env.GOOGLE_USERINFO_URL || "https://openidconnect.googleapis.com/v1/userinfo",
+});
+const safeNext = (n) => (typeof n === "string" && n.startsWith("/") && !n.startsWith("//") && !n.includes("\\") && /^[A-Za-z0-9_\-./?=&%#]*$/.test(n) ? n : "/account");
+const redirect = (to, cookies = []) => { const h = new Headers({ location: to, "cache-control": "no-store" }); cookies.forEach((c) => h.append("set-cookie", c)); return new Response(null, { status: 302, headers: h }); };
+const GSTATE = "rf_gstate";
+async function googleStart(req, env, url) {
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return redirect("/login?google=off");
+  const state = randHex(16), next = safeNext(url.searchParams.get("next") || "");
+  const q = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: url.origin + "/api/auth/google/callback", response_type: "code", scope: "openid email profile", state, prompt: "select_account" });
+  return redirect(googleURLs(env).auth + "?" + q, [`${GSTATE}=${state}.${encodeURIComponent(next)}; Path=/api/auth/google; HttpOnly; Secure; SameSite=Lax; Max-Age=600`]);
+}
+async function googleCallback(req, env, url) {
+  const clear = `${GSTATE}=; Path=/api/auth/google; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+  const fail = (why) => redirect("/login?google=" + why, [clear]);
+  const saved = cookie(req, GSTATE) || "", dot = saved.indexOf(".");
+  const state = dot > 0 ? saved.slice(0, dot) : "", next = safeNext(decodeURIComponent(saved.slice(dot + 1)));
+  if (!state || !safeEqual(state, url.searchParams.get("state"))) return fail("expired");
+  if (url.searchParams.get("error") || !url.searchParams.get("code")) return fail("canceled");
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return fail("off");
+  const G = googleURLs(env);
+  const tr = await fetch(G.token, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code: url.searchParams.get("code"), client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: url.origin + "/api/auth/google/callback", grant_type: "authorization_code" }) });
+  const tok = await tr.json().catch(() => ({}));
+  if (!tr.ok || !tok.access_token) return fail("error");
+  const ir = await fetch(G.info, { headers: { authorization: "Bearer " + tok.access_token } });
+  const info = await ir.json().catch(() => ({}));
+  const email = cleanEmail(info.email);
+  if (!ir.ok || !info.sub || !validEmail(email) || !(info.email_verified === true || info.email_verified === "true")) return fail("unverified");
+  let u = (await env.DB.prepare("SELECT id FROM users WHERE google_sub = ?").bind(String(info.sub)).first()) || (await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first());
+  if (u) await env.DB.prepare("UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL").bind(String(info.sub), u.id).run();
+  else {
+    const name = String(info.name || info.given_name || email.split("@")[0]).trim().slice(0, 80);
+    // no password: this account signs in with Google (an empty hash never matches a typed password)
+    const r = await env.DB.prepare("INSERT INTO users (email, name, pass_hash, salt, created_at, google_sub) VALUES (?, ?, '', '', ?, ?)").bind(email, name, nowISO(), String(info.sub)).run();
+    u = { id: r.meta.last_row_id };
+  }
+  return redirect(next, [clear, await startSession(env, u.id)]);
+}
+
 /* ---------------- router ---------------- */
 export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(sweep(env)); },
@@ -194,9 +238,13 @@ export default {
       const need = () => { if (!user) throw Object.assign(new Error("Please log in first."), { status: 401 }); return user; };
       const route = `${req.method} ${p}`;
 
+      /* ----- Google sign-in (Royal Fork's own Google app and accounts) ----- */
+      if (route === "GET /api/auth/google") return googleStart(req, env, url);
+      if (route === "GET /api/auth/google/callback") return googleCallback(req, env, url);
+
       /* ----- accounts ----- */
       if (route === "GET /api/me") {
-        if (!user) return json({ user: null, stripe: !!env.STRIPE_SECRET_KEY });
+        if (!user) return json({ user: null, stripe: !!env.STRIPE_SECRET_KEY, google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) });
         const day = nowCT().date, log = await env.DB.prepare("SELECT count FROM puzzle_log WHERE user_id = ? AND day = ?").bind(user.id, day).first();
         const owned = (await env.DB.prepare("SELECT course FROM courses_owned WHERE user_id = ?").bind(user.id).all()).results.map((r) => r.course);
         const pu = publicUser(user), lim = pu.plan !== "none" ? PLANS[pu.plan].puzzlesPerDay : 0;
@@ -218,6 +266,7 @@ export default {
         const fails = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_fails WHERE email = ? AND ts > ?").bind(email, Date.now() - 15 * 60 * 1000).first();
         if (fails.n >= 8) return err("Too many tries. Please wait 15 minutes and try again.", 429);
         const u = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+        if (u && !u.pass_hash) return err("This account signs in with Google. Use Continue with Google.", 401);
         const ok = u && safeEqual(await hashPass(pass, u.salt), u.pass_hash);
         if (!ok) { await env.DB.prepare("INSERT INTO login_fails (email, ts) VALUES (?, ?)").bind(email, Date.now()).run(); return err("That email and password do not match.", 401); }
         await env.DB.prepare("DELETE FROM login_fails WHERE email = ?").bind(email).run();

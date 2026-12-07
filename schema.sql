@@ -11,7 +11,8 @@ CREATE TABLE IF NOT EXISTS users (
   stripe_customer TEXT,
   stripe_sub TEXT,
   makeup30 INTEGER NOT NULL DEFAULT 0,       -- make-up class credits
-  makeup60 INTEGER NOT NULL DEFAULT 0
+  makeup60 INTEGER NOT NULL DEFAULT 0,
+  google_sub TEXT
 );
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY,
@@ -75,3 +76,6 @@ CREATE TABLE IF NOT EXISTS master_rsvps (
   created_at TEXT NOT NULL,
   PRIMARY KEY (class_id, user_id)
 );
+
+-- Google sign-in (added 2026-12-07). Older databases: ALTER TABLE users ADD COLUMN google_sub TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS users_google ON users(google_sub);

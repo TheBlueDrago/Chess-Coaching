@@ -182,3 +182,12 @@
 @media (max-width: 520px) { .cal-grid { gap: 4px; } .cal-cell { min-height: 52px; } .cal-cell.day small { font-size: .62rem; } }
 .cal-cell.day:disabled b { text-decoration: line-through; text-decoration-thickness: 1.5px; }
 .k-full { border: 1.5px solid var(--line-dark); opacity: 1; background: repeating-linear-gradient(135deg, transparent 0 3px, rgba(255, 255, 255, .25) 3px 4px); }
+
+/* Google sign-in */
+.g-wrap { margin: 18px 0 4px; }
+.g-btn { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 18px; border-radius: 999px; background: #fff; color: #1f1f1f; border: 1px solid #dadce0; font: 600 .98rem var(--sans); text-decoration: none; }
+.g-btn:hover { background: #f4f6fb; }
+.g-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.g-note { margin: 10px 0 0; font-size: .82rem; color: var(--muted-light); text-align: center; }
+.or { display: flex; align-items: center; gap: 12px; margin: 18px 0 2px; color: var(--muted-light); font-size: .85rem; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line-dark); }

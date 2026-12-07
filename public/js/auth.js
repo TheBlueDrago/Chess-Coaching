@@ -3,7 +3,11 @@
   const form = byId("loginForm") || byId("signupForm"), isSignup = form.id === "signupForm";
   const next = new URLSearchParams(location.search).get("next");
   const go = () => (location.href = next && /^[a-z0-9-]+\.html([?#].*)?$/i.test(next) ? next : "account.html");
-  meReady.then((me) => { if (me.user) go(); });
+  const qs = new URLSearchParams(location.search), gErr = { off: "Google sign-in is not switched on yet. Please use your email for now.", expired: "That Google sign-in took too long. Please try again.", canceled: "Google sign-in was canceled.", error: "Google sign-in did not work. Please try again.", unverified: "Your Google email is not verified, so we could not use it." }[qs.get("google")];
+  if (gErr) byId("formErr").textContent = gErr;
+  const target = next && /^[a-z0-9-]+.html([?#].*)?$/i.test(next) ? "/" + next : "/account";
+  byId("googleBtn").href = "/api/auth/google?next=" + encodeURIComponent(target);
+  meReady.then((me) => { if (me.user) return go(); byId("googleBox").hidden = !me.google; });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(form), data = Object.fromEntries(f.entries()), err = byId("formErr"), btn = form.querySelector("button[type=submit]");
