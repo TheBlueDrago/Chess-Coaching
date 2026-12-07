@@ -121,3 +121,4 @@
 .cl-person select { padding: 6px 8px; border-radius: 8px; border: 1.5px solid var(--line-dark, #3a322b); background: rgba(255, 255, 255, .04); color: var(--paper); }
 .cl-person select option { color: #111; }
 .cl-room-tag { font-style: normal; font-size: .72rem; font-weight: 700; color: var(--ink, #14110f); background: var(--gold, #c9973f); padding: 1px 6px; border-radius: 6px; }
+.cl-check input { flex: none !important; width: 18px; height: 18px; padding: 0 !important; accent-color: var(--gold, #c9973f); }

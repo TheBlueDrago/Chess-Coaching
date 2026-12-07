@@ -41,6 +41,7 @@
       catch (e2) { local.mic = false; local.cam = false; toast("Your camera and microphone are blocked. You can still watch, chat and do quizzes."); }
     }
     $("preview").srcObject = local.stream; drawLobby();
+    if (me) { for (const p of peers.values()) attachLocal(p.pc); selfTile(); drawBar(); sendState(); }
   }
   const audioTrack = () => local.stream.getAudioTracks()[0] || null;
   const camTrack = () => local.stream.getVideoTracks()[0] || null;
@@ -466,8 +467,9 @@
 
   /* ---------- go ---------- */
   if (!room) { $("clTitle").textContent = "No class picked"; return; }
-  if (await loadInfo()) await startMedia();
-  else startMedia();
+  // the camera can take a while (or wait on a permission prompt): Join works anyway, and the camera joins the call when it is ready
+  const mediaReady = startMedia();
+  loadInfo();
   async function waitForCoach() {
     if (info.role === "coach") return true;
     for (;;) {
@@ -482,7 +484,8 @@
   }
   $("joinBtn").onclick = async () => {
     $("joinBtn").disabled = true;
-    if (!(await waitForCoach())) return;
+    if (!(await waitForCoach())) { $("joinBtn").disabled = false; $("joinBtn").textContent = "Join class"; return; }
+    await Promise.race([mediaReady, new Promise((r) => setTimeout(r, 5000))]);
     try { const r = await fetch("/api/class/ice?room=" + encodeURIComponent(room)).then((x) => x.json()); if (r.iceServers) iceServers = r.iceServers; } catch (e) {}
     $("lobby").hidden = true; $("room").hidden = false;
     drawBar(); connect(); setTimeout(sizeCanvas, 300);
