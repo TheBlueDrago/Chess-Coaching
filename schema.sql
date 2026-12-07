@@ -1,4 +1,4 @@
--- Royal Fork Coaching database (Cloudflare D1)
+-- Royal Fork Chess Coaching database (Cloudflare D1)
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   email TEXT UNIQUE NOT NULL,

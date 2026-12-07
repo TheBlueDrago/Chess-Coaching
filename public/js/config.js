@@ -1,10 +1,10 @@
 // Site settings shown on the pages. (Prices and plans are enforced by the server in src/worker.js.)
 window.SITE = {
-  name: "Royal Fork Coaching",
+  name: "Royal Fork Chess Coaching",
   // Profile links. Any left empty stay hidden.
   links: {
-    uscf: "",      // US Chess profile, for example https://www.uschess.org/msa/MbrDtlMain.php?12345678
-    fide: "",      // FIDE profile, for example https://ratings.fide.com/profile/12345678
+    uscf: "https://ratings.uschess.org/player/32322633", // US Chess profile
+    fide: "https://ratings.fide.com/profile/174094228", // FIDE profile
     chesscom: "",  // Chess.com profile
     lichess: "",   // Lichess profile
   },

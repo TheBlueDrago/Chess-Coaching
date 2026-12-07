@@ -8,18 +8,18 @@ if (SITE.name !== "Chess Coaching") { $$(".site-name").forEach((el) => (el.textC
    move that still forces mate in time)
    ========================================================= */
 const PUZZLES = [
-  { fen: "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", line: ["a1a8"], mate: 1, r: 400 },
-  { fen: "7k/R7/8/8/8/8/8/1R2K3 w - - 0 1", line: ["b1b8"], mate: 1, r: 450 },
-  { fen: "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4", line: ["h5f7"], mate: 1, r: 550 },
-  { fen: "r3k3/8/8/1N6/8/8/8/6K1 w - - 0 1", line: ["b5c7", "e8e7", "c7a8"], task: "White to move and win the rook.", r: 650 },
-  { fen: "6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1", line: ["g5f7"], mate: 1, r: 750 },
-  { fen: "8/1q6/8/8/4k3/7B/8/7K w - - 0 1", line: ["h3g2", "e4e5", "g2b7"], task: "White to move and win the queen.", r: 900 },
+  { fen: "4kb2/2prppp1/R7/1QNq4/1p1P4/1P2P3/1P3PPP/2B2RK1 w - - 2 32", line: ["a6a8", "d5a8", "b5d7"], mate: 2, r: 850 },
   { fen: "r5k1/5ppp/8/8/8/8/3R1PPP/3R2K1 w - - 0 1", line: ["d2d8", "a8d8", "d1d8"], mate: 2, r: 1000 },
+  { fen: "8/2p4k/6p1/1p6/pN1BQ3/P6K/5P2/8 w - - 0 52", line: ["e4e7", "h7g8", "e7g7"], mate: 2, r: 1100 },
   { fen: "r6k/6pp/7N/8/2Q5/8/6PP/6K1 w - - 0 1", line: ["c4g8", "a8g8", "h6f7"], mate: 2, r: 1250 },
+  { fen: "3k4/5p2/5P2/3P4/6P1/PQ6/5K2/8 w - - 1 43", line: ["b3b7", "d8e8", "b7c8"], mate: 2, r: 1350 },
   { fen: "2kr4/pp1n4/2n5/8/5B2/5Q2/4BPPP/6K1 w - - 0 1", line: ["f3c6", "b7c6", "e2a6"], mate: 2, r: 1450 },
-  { fen: "5rk1/5ppp/8/3NR3/8/3Q4/5PPP/6K1 w - - 0 1", line: ["d5e7", "g8h8", "d3h7", "h8h7", "e5h5"], mate: 3, r: 1650 },
-  { fen: "5rk1/5p1p/1q4p1/7Q/8/3R4/1B3PPP/6K1 w - - 0 1", line: ["h5h7", "g8h7", "d3h3", "h7g8", "h3h8"], mate: 3, r: 1900 },
-  { fen: "4r2k/6pp/8/4N3/2Q5/8/6PP/6K1 w - - 0 1", line: ["e5f7", "h8g8", "f7h6", "g8h8", "c4g8", "e8g8", "h6f7"], mate: 4, r: 2150 },
+  { fen: "8/4R2R/1b1k4/p5P1/2Kp4/2bB4/8/8 w - - 0 45", line: ["d3f5", "b6a7", "e7e6"], mate: 2, r: 1600 },
+  { fen: "R7/ppp5/4k3/6Bp/3Qp1bP/8/PP4P1/R5K1 w - - 3 29", line: ["a8d8", "a7a6", "d4f6"], mate: 2, r: 1750 },
+  { fen: "k5nr/6bp/p2B1p2/1p1Np1p1/8/3BQ1P1/PPP2P1P/R4RK1 w - b6 0 24", line: ["e3b6", "g8e7", "b6a6"], mate: 2, r: 1900 },
+  { fen: "5rk1/5ppp/8/3NR3/8/3Q4/5PPP/6K1 w - - 0 1", line: ["d5e7", "g8h8", "d3h7", "h8h7", "e5h5"], mate: 3, r: 2000 },
+  { fen: "Q4bnr/3R2pp/2P3k1/p3p1P1/P1B2B2/5P2/1PN2P1P/4K2R w K e6 0 24", line: ["a8e8", "g6f5", "e8e6", "f5f4", "e6g4"], mate: 3, r: 2150 },
+  { fen: "4r2k/6pp/8/4N3/2Q5/8/6PP/6K1 w - - 0 1", line: ["e5f7", "h8g8", "f7h6", "g8h8", "c4g8", "e8g8", "h6f7"], mate: 4, r: 2300 },
 ];
 const WORDS = ["one", "two", "three", "four"];
 const taskOf = (P) => P.task || `White to move. Checkmate in ${WORDS[P.mate - 1]}.`;

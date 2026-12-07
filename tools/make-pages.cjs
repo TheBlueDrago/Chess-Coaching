@@ -12,7 +12,7 @@ function page({ file, title, desc, on, body, scripts = [], board = false }) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${title} | Royal Fork Coaching</title>
+  <title>${title} | Royal Fork Chess Coaching</title>
   <meta name="description" content="${desc}">
   <meta name="theme-color" content="#14110f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -24,7 +24,7 @@ function page({ file, title, desc, on, body, scripts = [], board = false }) {
 </head>
 <body class="app-page">
   <header class="nav">
-    <a class="brand" href="index.html" aria-label="Royal Fork Coaching home">${KNIGHT}<span>Royal Fork Coaching</span></a>
+    <a class="brand" href="index.html" aria-label="Royal Fork Chess Coaching home">${KNIGHT}<span>Royal Fork Chess Coaching</span></a>
     <button class="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
     <nav class="nav-links">
       ${nav}
@@ -36,9 +36,9 @@ ${body}
   </main>
   <footer class="footer">
     <div class="wrap footer-grid">
-      <a class="brand" href="index.html">${KNIGHT.replace(/28/g, "24")}<span>Royal Fork Coaching</span></a>
+      <a class="brand" href="index.html">${KNIGHT.replace(/28/g, "24")}<span>Royal Fork Chess Coaching</span></a>
       <nav><a href="index.html">Home</a><a href="assessment.html">Assessment</a><a href="book.html">Book</a><a href="terms.html">Terms of Service</a></nav>
-      <small>&copy; <span data-year></span> Royal Fork Coaching</small>
+      <small>&copy; <span data-year></span> Royal Fork Chess Coaching</small>
     </div>
   </footer>
   <script src="js/config.js"></script>
@@ -51,7 +51,7 @@ ${scripts.map((s) => `  <script src="${s}"></script>`).join("\n")}
 }
 
 /* ---------- login / signup ---------- */
-page({ file: "login.html", title: "Log in", desc: "Log in to your Royal Fork Coaching account.", scripts: ["js/auth.js"], body: `
+page({ file: "login.html", title: "Log in", desc: "Log in to your Royal Fork Chess Coaching account.", scripts: ["js/auth.js"], body: `
     <div class="auth">
       <h1>Welcome back</h1>
       <p>Log in to book lessons, train with puzzles and bots, and open your courses.</p>
@@ -64,10 +64,10 @@ page({ file: "login.html", title: "Log in", desc: "Log in to your Royal Fork Coa
       </form>
     </div>` });
 
-page({ file: "signup.html", title: "Sign up", desc: "Create a free Royal Fork Coaching account.", scripts: ["js/auth.js"], body: `
+page({ file: "signup.html", title: "Sign up", desc: "Create a free Royal Fork Chess Coaching account.", scripts: ["js/auth.js"], body: `
     <div class="auth">
       <h1>Create your account</h1>
-      <p>Free to make. Book lessons, buy courses, or join a membership for weekly classes, puzzles and bots.</p>
+      <p>Free to make. Book lessons, buy courses, or join a membership for monthly classes, puzzles and bots.</p>
       <form class="form" id="signupForm" novalidate>
         <label>Your name<input name="name" autocomplete="name" required maxlength="80"></label>
         <label>Email<input name="email" type="email" autocomplete="email" required></label>
@@ -80,7 +80,7 @@ page({ file: "signup.html", title: "Sign up", desc: "Create a free Royal Fork Co
     </div>` });
 
 /* ---------- account ---------- */
-page({ file: "account.html", title: "Your account", desc: "Your Royal Fork Coaching account.", scripts: ["js/account.js"], body: `
+page({ file: "account.html", title: "Your account", desc: "Your Royal Fork Chess Coaching account.", scripts: ["js/account.js"], body: `
     <div class="app-wrap" id="acct">
       <div class="app-head"><h1 id="hello">Your account</h1><p id="helloSub">Loading...</p></div>
       <div id="flash"></div>
@@ -100,7 +100,7 @@ page({ file: "account.html", title: "Your account", desc: "Your Royal Fork Coach
 /* ---------- book ---------- */
 page({ file: "book.html", title: "Book a lesson", desc: "Book a chess lesson on Saturday or Sunday, online or in person.", on: "book.html", scripts: ["js/book.js"], body: `
     <div class="app-wrap">
-      <div class="app-head"><h1>Book a lesson</h1><p>Lessons are on Saturdays and Sundays. Pick a length and a free time (Central Time). The coach gets your request and accepts it. Single lessons are paid after that, at least 24 hours before the lesson.</p></div>
+      <div class="app-head"><h1>Book a lesson</h1><p>Lessons are on Saturdays and Sundays. One class a day. Pick an open day on the calendar and a time (Central Time). The coach gets your request and accepts it. Single lessons are paid after that, at least 24 hours before the lesson.</p></div>
       <div id="flash"></div>
       <div class="book-grid2">
         <section class="panel">
@@ -108,7 +108,7 @@ page({ file: "book.html", title: "Book a lesson", desc: "Book a chess lesson on 
             <div class="seg" id="lenSeg" role="group" aria-label="Lesson length"><button data-len="30" class="on">30 minutes</button><button data-len="60">1 hour</button></div>
             <div class="seg" id="modeSeg" role="group" aria-label="Online or in person"><button data-mode="online" class="on">Online</button><button data-mode="offline">In person</button></div>
           </div>
-          <div class="days" id="days"></div>
+          <div class="days cal" id="days"></div>
           <div class="times" id="times"><p class="muted">Loading free times...</p></div>
         </section>
         <aside class="panel summary">
@@ -205,7 +205,7 @@ page({ file: "admin.html", title: "Coach tools", desc: "Coach tools.", scripts: 
         <section class="panel"><h2>Master classes</h2><p>A free group class for Master members. Every Master member is emailed (when email is on) and can tap "I'm coming". If nobody signs up, it is canceled 1 hour before.</p>
           <form class="inline-form" id="mcForm"><input name="title" placeholder="Title, for example: Endgame secrets" maxlength="120" required><input type="date" name="date" required><input type="time" name="time" step="1800" required><select name="len"><option value="60">1 hour</option><option value="30">30 min</option><option value="90">90 min</option><option value="120">2 hours</option></select><input name="details" placeholder="Details (online link is sent separately)" maxlength="600"><button class="btn btn-gold btn-sm">Announce</button></form>
           <div class="table-wrap" style="margin-top:12px"><table class="admin-table" id="mcTable"></table></div></section>
-        <section class="panel"><h2>Cancel a whole day</h2><p>Every lesson that day is canceled. Paid lessons are refunded (when online payment is on) and members get a make-up class.</p>
+        <section class="panel"><h2>Cancel a whole day</h2><p>Every lesson that day is canceled. Paid lessons are refunded (when online payment is on). Members, and single lessons canceled within 24 hours, get a make-up class.</p>
           <form class="inline-form" id="blockForm"><input type="date" name="date" required><input name="reason" placeholder="Reason, for example: tournament" maxlength="200"><button class="btn btn-gold btn-sm">Cancel this day</button></form>
           <div id="blockedList" style="margin-top:12px"></div></section>
         <div class="grid2">
@@ -221,14 +221,14 @@ page({ file: "admin.html", title: "Coach tools", desc: "Coach tools.", scripts: 
     </div>` });
 
 /* ---------- terms ---------- */
-page({ file: "terms.html", title: "Terms of Service", desc: "Royal Fork Coaching Terms of Service.", body: `
+page({ file: "terms.html", title: "Terms of Service", desc: "Royal Fork Chess Coaching Terms of Service.", body: `
     <article class="legal">
       <div class="app-head"><h1>Terms of Service</h1><p class="upd">Last updated: December 7, 2026</p></div>
-      <p>These terms explain how lessons, memberships, courses and accounts work at Royal Fork Coaching ("we", "us", "the coach"). By creating an account, booking a lesson, joining a membership or buying a course, you agree to these terms.</p>
+      <p>These terms explain how lessons, memberships, courses and accounts work at Royal Fork Chess Coaching ("we", "us", "the coach"). By creating an account, booking a lesson, joining a membership or buying a course, you agree to these terms.</p>
 
       <h2>1. Lessons</h2>
       <ul>
-        <li>Coaching happens on <b>Saturdays and Sundays only</b>. The booking page shows the times that are free. All times are Central Time.</li>
+        <li>Chess coaching happens on <b>Saturdays and Sundays only</b>. There is <b>one class each day</b>, so two classes a weekend. A day that is already booked cannot be picked; please choose another weekend. All times are Central Time.</li>
         <li>Online lessons cost <b>$15 for 30 minutes</b> and <b>$25 for 1 hour</b>.</li>
         <li>In-person (offline) lessons cost <b>$25 for 30 minutes</b> and <b>$45 for 1 hour</b>.</li>
         <li>In-person lessons are arranged through our WhatsApp group. To take an in-person lesson you need to join the group and tell the coach. <b>The address is shared only in the WhatsApp chat and is never posted on this website.</b> A parent or guardian should arrange in-person lessons for students under 18.</li>
@@ -245,7 +245,7 @@ page({ file: "terms.html", title: "Terms of Service", desc: "Royal Fork Coaching
       <h2>2. Cancellations: classes may not happen</h2>
       <ul>
         <li><b>Some classes might get canceled and might not happen.</b> The coach may need to cancel or move a class, for example because of illness, travel, tournaments or other commitments. We will try to tell you as early as we can.</li>
-        <li>If the coach cancels a paid single lesson, you get a <b>refund</b>.</li>
+        <li>If the coach cancels a single lesson <b>more than 24 hours before</b> it begins, it stays canceled. If the coach cancels <b>within the 24 hours</b> before it begins, you get a <b>refund plus a make-up class</b>.</li>
         <li>If the coach cancels a membership class, you get a <b>make-up class</b> that you can book on another weekend.</li>
         <li>You can cancel your own lesson on your account page up to 24 hours before it starts. Paid single lessons canceled in time are refunded. Within 24 hours, please message the coach.</li>
         <li>If you miss a lesson without canceling, it may not be refunded or made up, unless the coach agrees.</li>
@@ -253,18 +253,21 @@ page({ file: "terms.html", title: "Terms of Service", desc: "Royal Fork Coaching
 
       <h2>3. Refunds</h2>
       <ul>
-        <li>Refunds happen. A paid lesson that the coach cancels is refunded to the card you paid with. Refunds can take 5 to 10 business days to appear, depending on your bank.</li>
+        <li><b>You pay 24 hours before the class begins, and only then.</b> Payment opens on your account page when the coach accepts the lesson and closes 24 hours before it begins. You cannot pay at any other time, such as at the lesson or after it.</li>
+        <li><b>The coach cancels more than 24 hours before:</b> the lesson stays canceled. If you already paid, the payment is returned.</li>
+        <li><b>The coach cancels within the 24 hours before:</b> you get a refund plus a make-up class to book on another weekend.</li>
+        <li>Refunds go back to the card you paid with and can take 5 to 10 business days to appear, depending on your bank.</li>
         <li>If something goes wrong with a payment or a purchase, contact us and we will work it out with you, including a refund where it is fair.</li>
       </ul>
 
       <h2>4. Memberships</h2>
       <ul>
         <li>Memberships are <b>charged every month</b> until you cancel.</li>
-        <li><b>Starter, $40 a month:</b> one 30 minute online class each week, access to the bots, 25 puzzles a day, and half price on courses.</li>
-        <li><b>Master, $70 a month:</b> 3 classes each week: one 1 hour class and two 30 minute classes. You can choose to turn one 30 minute class into a 1 hour class, and you can choose to make one 30 minute class in person. Also access to the bots, unlimited puzzles, and every course included.</li>
+        <li><b>Starter, $40 a month:</b> 3 classes a month, each a 30 minute online class, access to the bots, 25 puzzles a day, and half price on courses.</li>
+        <li><b>Master, $70 a month:</b> 3 classes a month: one 1 hour class and two 30 minute classes. You can choose to turn one 30 minute class into a 1 hour class, and you can choose to make one 30 minute class in person. Also access to the bots, unlimited puzzles, and every course included.</li>
         <li><b>Master class:</b> Master members also get a complimentary group master class when the coach holds one. The coach will notify you. It is free and extra, so it can be canceled any time, and <b>if no one signs up or shows up, it is canceled</b>.</li>
-        <li>Weekly classes are booked on the booking page for a Saturday or Sunday. Classes are per week. <b>Classes you do not book in a week do not roll over</b>; that is your choice, not a missed class.</li>
-        <li>Weekly classes might get canceled. <b>Any classes the coach cancels or declines will be made up.</b></li>
+        <li>Membership classes are booked on the booking page for a Saturday or Sunday. Classes are counted per calendar month. <b>Classes you do not book in a month do not roll over</b>; that is your choice, not a missed class.</li>
+        <li>Membership classes might get canceled. <b>Any classes the coach cancels or declines will be made up.</b></li>
         <li>You can cancel your membership at any time from your account page. It stays active until the end of the month you already paid for, and you will not be charged again.</li>
         <li>Puzzles and bots are only for members with an active membership.</li>
       </ul>

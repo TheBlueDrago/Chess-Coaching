@@ -4,7 +4,7 @@
   if (!me.user) return (location.href = "login.html?next=" + encodeURIComponent("account.html" + location.search));
   const u = me.user, qs = new URLSearchParams(location.search);
   byId("hello").textContent = "Hi, " + u.name.split(" ")[0];
-  byId("helloSub").textContent = u.plan !== "none" ? `${u.planName} member` : "Welcome to Royal Fork Coaching.";
+  byId("helloSub").textContent = u.plan !== "none" ? `${u.planName} member` : "Welcome to Royal Fork Chess Coaching.";
   byId("acctEmail").textContent = u.email;
   const paid = qs.get("paid");
   if (paid === "plan") flash("Thank you! Your membership is being switched on. If it does not show yet, refresh in a few seconds.", "good");
@@ -12,19 +12,19 @@
 
   /* membership */
   const PLANS = [
-    { id: "starter", name: "Starter", price: "$40", feat: false, items: ["One 30 min online class a week", "Bots", "25 puzzles a day", "Half price courses"] },
-    { id: "master", name: "Master", price: "$70", feat: true, items: ["3 classes a week: one 1 hour + two 30 min", "Turn a 30 min class into 1 hour, or make one in person", "A free master class when the coach holds one", "Bots, unlimited puzzles, all courses"] },
+    { id: "starter", name: "Starter", price: "$40", feat: false, items: ["3 classes a month: 30 min online", "Bots", "25 puzzles a day", "Half price courses"] },
+    { id: "master", name: "Master", price: "$70", feat: true, items: ["3 classes a month: one 1 hour + two 30 min", "Turn a 30 min class into 1 hour, or make one in person", "A free master class when the coach holds one", "Bots, unlimited puzzles, all courses"] },
   ];
   const pb = byId("planBody");
   if (u.plan !== "none") {
     const credits = [u.makeup30 && `${u.makeup30} make-up 30 min`, u.makeup60 && `${u.makeup60} make-up 1 hour`].filter(Boolean).join(", ");
     pb.innerHTML = `<div class="plan-now"><div><b>${esc(u.planName)}</b><p class="muted" style="margin:4px 0 0">${u.renews ? "Renews monthly. " : ""}Active through ${esc(u.planUntil)}.</p></div>
       ${u.renews ? `<button class="btn btn-ghost btn-sm" id="portalBtn">Manage billing</button>` : ""}</div>
-      <p style="margin-top:14px">${u.plan === "master" ? "Each week: 3 classes, one 1 hour and two 30 minutes. You can turn one 30 minute class into 1 hour, and one 30 minute class can be in person." : "Each week: one 30 minute online class."} Book them on the booking page. Classes you do not book that week do not carry over; classes the coach declines or cancels are made up.${credits ? ` <b>Make-up classes:</b> ${credits}.` : ""}</p>`;
+      <p style="margin-top:14px">${u.plan === "master" ? "Each month: 3 classes, one 1 hour and two 30 minutes. You can turn one 30 minute class into 1 hour, and one 30 minute class can be in person." : "Each month: 3 classes of 30 minutes, online."} Book them on the booking page. Classes you do not book that month do not carry over; classes the coach declines or cancels are made up.${credits ? ` <b>Make-up classes:</b> ${credits}.` : ""}</p>`;
     const pbtn = byId("portalBtn");
     if (pbtn) pbtn.onclick = async () => { try { location.href = (await api("/api/portal", {})).url; } catch (e) { flash(esc(e.message), "bad"); } };
   } else {
-    pb.innerHTML = `<p>Join for weekly classes, bots and puzzles. Charged monthly, cancel any time. Some classes may be canceled; missed classes are made up.</p>
+    pb.innerHTML = `<p>Join for monthly classes, bots and puzzles. Charged monthly, cancel any time. Some classes may be canceled; missed classes are made up.</p>
       <div class="mini-plans">${PLANS.map((p) => `<div class="mini-plan${p.feat ? " feat" : ""}"><h3>${p.name}</h3><div class="pr">${p.price} <small>per month</small></div><ul>${p.items.map((i) => `<li>${i}</li>`).join("")}</ul><button class="btn ${p.feat ? "btn-gold" : "btn-ghost"} btn-sm" data-join="${p.id}">Join ${p.name}</button></div>`).join("")}</div>
       ${me.stripe ? "" : `<p class="note" style="margin-top:14px">Online payment is being set up. To join now, message the coach and your membership will be switched on for you.</p>`}`;
     pb.querySelectorAll("[data-join]").forEach((b) => (b.onclick = () => join(b.dataset.join, b)));

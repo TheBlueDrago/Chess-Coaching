@@ -1,11 +1,11 @@
-# Royal Fork Coaching. Deploy: npx wrangler deploy
+# Royal Fork Chess Coaching. Deploy: npx wrangler deploy
 # Secrets (add them yourself with `npx wrangler secret put NAME`):
 #   ADMIN_KEY              a long password of your choice for /admin.html (coach tools)
 #   STRIPE_SECRET_KEY      turns on online payments (memberships, lessons, courses)
 #   STRIPE_WEBHOOK_SECRET  from the Stripe webhook pointing at /api/stripe/webhook
 #   RESEND_API_KEY         turns on emails (new bookings to you, accept/decline and master classes to students)
 #   COACH_EMAIL            where new booking emails go
-#   MAIL_FROM              optional sender, like "Royal Fork Coaching <lessons@yourdomain.com>"
+#   MAIL_FROM              optional sender, like "Royal Fork Chess Coaching <lessons@yourdomain.com>"
 name = "royalefork"
 main = "src/worker.js"
 compatibility_date = "2026-09-22"

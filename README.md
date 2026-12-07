@@ -1,4 +1,4 @@
-# Royal Fork Coaching
+# Royal Fork Chess Coaching
 
 Chess lessons with an Arena Candidate Master (ACM), online or in person, on Saturdays and Sundays.
 
@@ -20,8 +20,8 @@ Live at **https://royalefork.thebluedragonstriker.workers.dev**. It runs on the 
   - Single lessons are paid on the account page after they are accepted, at least 24 hours before the lesson. A cron every 30 minutes cancels lessons that are not paid by then.
   - The in-person address is never on the site; it is shared in the WhatsApp chat.
 - **Memberships**, billed monthly:
-  - **Starter, $40:** one 30 minute online class a week, bots, 25 puzzles a day, and half price on courses.
-  - **Master, $70:** 3 classes a week (one 1 hour, two 30 minutes). One 30 minute class can be turned into 1 hour, and one 30 minute class can be in person. It also includes bots, unlimited puzzles, every course and the complimentary master class.
+  - **Starter, $40:** 3 classes a month (30 minutes, online), bots, 25 puzzles a day, and half price on courses.
+  - **Master, $70:** 3 classes a month (one 1 hour, two 30 minutes). One 30 minute class can be turned into 1 hour, and one 30 minute class can be in person. It also includes bots, unlimited puzzles, every course and the complimentary master class.
   - If the coach declines or cancels a class, the member gets a make-up class. Classes a member does not book do not roll over.
   - **Master classes:** the coach announces a group class; Master members RSVP on their account page. If nobody RSVPs, it is canceled 1 hour before.
 - **Puzzles** (`puzzles.html`) and **bots** (`play.html`, five strengths): members only.

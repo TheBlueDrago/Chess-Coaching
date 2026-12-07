@@ -1,12 +1,12 @@
-// Royal Fork Coaching: accounts, bookings, memberships, master classes, puzzles, courses, payments and coach tools.
+// Royal Fork Chess Coaching: accounts, bookings, memberships, master classes, puzzles, courses, payments and coach tools.
 import { COURSES } from "./courses.js";
 import PUZZLES from "./puzzles.json";
 
 /* ---------------- prices and plans (server side, the only source of truth) ---------------- */
 const LESSON_PRICES = { online: { 30: 1500, 60: 2500 }, offline: { 30: 2500, 60: 4500 } };
-// total = classes a week; max60 = how many of them may be 1 hour; offline = in-person 30 minute classes allowed
+// total = classes a calendar month; max60 = how many of them may be 1 hour; offline = in-person 30 minute classes allowed
 const PLANS = {
-  starter: { name: "Starter", price: 4000, total: 1, max60: 0, offline: 0, puzzlesPerDay: 25, courseDiscount: 0.5 },
+  starter: { name: "Starter", price: 4000, total: 3, max60: 0, offline: 0, puzzlesPerDay: 25, courseDiscount: 0.5 },
   master: { name: "Master", price: 7000, total: 3, max60: 2, offline: 1, puzzlesPerDay: Infinity, courseDiscount: 1 },
 };
 const coursePrice = (env) => +(env.COURSE_PRICE_CENTS || 2000);
@@ -45,7 +45,7 @@ function nowCT() {
 }
 const addDays = (d, n) => { const x = new Date(d + "T00:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const dow = (d) => new Date(d + "T00:00:00Z").getUTCDay();
-const weekKey = (d) => (dow(d) === 0 ? addDays(d, -1) : d); // the Saturday of that weekend
+const monthKey = (d) => d.slice(0, 7); // classes are counted per calendar month
 const toMin = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const toHM = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 const minutesUntil = (date, time) => { const n = nowCT(); return Math.round((Date.parse(date) - Date.parse(n.date)) / 6e4) + toMin(time) - n.minutes; };
@@ -61,7 +61,7 @@ async function mail(env, to, subject, html) {
   if (!env.RESEND_API_KEY || !to) return false;
   try {
     const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
-      body: JSON.stringify({ from: env.MAIL_FROM || "Royal Fork Coaching <onboarding@resend.dev>", to: [to], subject, html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#2b2420">${html}<p style="color:#8a7d70;font-size:13px">Royal Fork Coaching</p></div>` }) });
+      body: JSON.stringify({ from: env.MAIL_FROM || "Royal Fork Chess Coaching <onboarding@resend.dev>", to: [to], subject, html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#2b2420">${html}<p style="color:#8a7d70;font-size:13px">Royal Fork Chess Coaching</p></div>` }) });
     return r.ok;
   } catch (e) { return false; }
 }
@@ -119,24 +119,23 @@ async function refund(env, payRef) {
 async function busyFor(env, from, to) {
   return (await env.DB.prepare("SELECT date, time, len, status FROM bookings WHERE date >= ? AND date <= ? AND status IN ('requested','confirmed','paid','done')").bind(from, to).all()).results;
 }
-async function weekendDays(env, weeks = 5) {
+async function weekendDays(env, weeks = 9) {
   const { date } = nowCT(), days = [];
-  for (let i = 0; days.length < weeks * 2 && i < 60; i++) { const d = addDays(date, i); if ([0, 6].includes(dow(d))) days.push(d); }
+  for (let i = 0; days.length < weeks * 2 && i < 80; i++) { const d = addDays(date, i); if ([0, 6].includes(dow(d))) days.push(d); }
   const blocked = (await env.DB.prepare("SELECT date, reason FROM blocked_days WHERE date >= ?").bind(date).all()).results;
   return { days, blocked: Object.fromEntries(blocked.map((b) => [b.date, b.reason || ""])) };
 }
 function freeStarts(day, len, busy, env) {
   const [open, close] = hours(env), out = [];
-  const taken = busy.filter((b) => b.date === day).map((b) => [toMin(b.time), toMin(b.time) + b.len]);
+  if (busy.some((b) => b.date === day)) return out; // only one class a day: a booked day is full
   for (let t = open; t + len <= close; t += 30) {
     if (minutesUntil(day, toHM(t)) < LEAD_HOURS * 60) continue;
-    if (taken.some(([a, b]) => t < b && t + len > a)) continue;
     out.push(toHM(t));
   }
   return out;
 }
-async function memberUse(env, u, wk) {
-  const rows = (await env.DB.prepare("SELECT len, mode FROM bookings WHERE user_id = ? AND kind = 'member' AND status != 'canceled' AND date >= ? AND date <= ?").bind(u.id, wk, addDays(wk, 1)).all()).results;
+async function memberUse(env, u, mo) {
+  const rows = (await env.DB.prepare("SELECT len, mode FROM bookings WHERE user_id = ? AND kind = 'member' AND status != 'canceled' AND date >= ? AND date <= ?").bind(u.id, mo + "-01", mo + "-31").all()).results;
   return { total: rows.length, long: rows.filter((r) => r.len === 60).length, offline: rows.filter((r) => r.mode === "offline").length };
 }
 const fitsPlan = (P, used, len, mode) => used.total < P.total && (len === 30 || used.long < P.max60) && (mode === "online" || (len === 30 && used.offline < P.offline));
@@ -145,7 +144,9 @@ const fitsPlan = (P, used, len, mode) => used.total < P.total && (len === 30 || 
 async function cancelBooking(env, b, reason, byCoach, notify = true) {
   await env.DB.prepare("UPDATE bookings SET status = 'canceled', reason = ? WHERE id = ?").bind(reason || null, b.id).run();
   let refunded = false, credit = false;
-  if (b.kind === "makeup" || (byCoach && b.kind === "member")) {
+  // the coach cancels a single lesson within 24 hours of it: refund plus a free make-up class
+  const late = byCoach && b.kind === "single" && minutesUntil(b.date, b.time) < PAY_BY_HOURS * 60;
+  if (b.kind === "makeup" || (byCoach && b.kind === "member") || late) {
     await env.DB.prepare(`UPDATE users SET ${b.len === 60 ? "makeup60 = makeup60 + 1" : "makeup30 = makeup30 + 1"} WHERE id = ?`).bind(b.user_id).run();
     credit = true;
   }
@@ -233,11 +234,11 @@ export default {
         const { days, blocked } = await weekendDays(env);
         const busy = await busyFor(env, days[0], days[days.length - 1]);
         let usage = null;
-        if (planActive(user)) { usage = {}; for (const d of days) { const wk = weekKey(d); if (!usage[wk]) usage[wk] = await memberUse(env, user, wk); } }
+        if (planActive(user)) { usage = {}; for (const d of days) { const mo = monthKey(d); if (!usage[mo]) usage[mo] = await memberUse(env, user, mo); } }
         return json({
           timezone: "Central Time", prices: LESSON_PRICES, leadHours: LEAD_HOURS,
           plan: planActive(user) ? { id: user.plan, ...PLANS[user.plan], puzzlesPerDay: undefined } : null, usage,
-          days: days.map((d) => ({ date: d, week: weekKey(d), closed: d in blocked, reason: blocked[d] || "", times: d in blocked ? [] : freeStarts(d, len, busy, env) })),
+          days: days.map((d) => ({ date: d, booked: busy.some((b) => b.date === d), month: monthKey(d), closed: d in blocked, reason: blocked[d] || "", times: d in blocked ? [] : freeStarts(d, len, busy, env) })),
         });
       }
       if (route === "POST /api/book") {
@@ -246,9 +247,9 @@ export default {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return err("Please pick a day and time.");
         const { days, blocked } = await weekendDays(env);
         if (!days.includes(date) || date in blocked) return err("That day is not open for lessons.");
-        if (!freeStarts(date, len, await busyFor(env, date, date), env).includes(time)) return err("Sorry, that time was just taken. Please pick another.");
+        if (!freeStarts(date, len, await busyFor(env, date, date), env).includes(time)) return err("Sorry, that day was just booked. Only one class happens each day, so please pick another day.");
         let kind = "single", price = LESSON_PRICES[mode][len];
-        if (planActive(u) && fitsPlan(PLANS[u.plan], await memberUse(env, u, weekKey(date)), len, mode)) { kind = "member"; price = 0; }
+        if (planActive(u) && fitsPlan(PLANS[u.plan], await memberUse(env, u, monthKey(date)), len, mode)) { kind = "member"; price = 0; }
         if (kind === "single" && mode === "online" && u[`makeup${len}`] > 0) {
           const r = await env.DB.prepare(`UPDATE users SET makeup${len} = makeup${len} - 1 WHERE id = ? AND makeup${len} > 0`).bind(u.id).run();
           if (r.meta.changes) { kind = "makeup"; price = 0; }
@@ -301,7 +302,7 @@ export default {
           const P = PLANS[body.item]; if (!P) return err("Unknown plan.");
           if (planActive(u) && u.stripe_sub) return err("You already have a membership. Use Manage billing to change it.");
           params = { ...common, mode: "subscription", success_url: base + "/account?paid=plan", cancel_url: base + "/account",
-            line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: P.price, recurring: { interval: "month" }, product_data: { name: `Royal Fork Coaching ${P.name} membership` } } } },
+            line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: P.price, recurring: { interval: "month" }, product_data: { name: `Royal Fork Chess Coaching ${P.name} membership` } } } },
             metadata: { kind: "plan", item: body.item, user: u.id }, subscription_data: { metadata: { kind: "plan", item: body.item, user: u.id } } };
         } else if (body.kind === "course") {
           const c = COURSES.find((x) => x.id === body.item); if (!c) return err("Unknown course.");

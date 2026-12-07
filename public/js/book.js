@@ -16,18 +16,38 @@
   async function load() {
     byId("times").innerHTML = `<p class="muted">Loading free times...</p>`;
     try { st.data = await api("/api/slots?len=" + st.len); } catch (e) { byId("times").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
-    if (!st.day || !st.data.days.some((d) => d.date === st.day && d.times.length)) st.day = (st.data.days.find((d) => d.times.length) || st.data.days[0]).date;
+    if (!st.day || !st.data.days.some((d) => d.date === st.day && d.times.length)) st.day = (st.data.days.find((d) => d.times.length) || { date: null }).date;
     drawDays(); drawTimes(); summary();
   }
+  // month calendar: weekends you can book, weekdays greyed out
   function drawDays() {
-    byId("days").innerHTML = st.data.days.map((d) => { const f = fmtDay(d.date);
-      return `<button class="day${d.date === st.day ? " on" : ""}${d.closed || !d.times.length ? " closed" : ""}" data-d="${d.date}"><small>${f.wd}</small><b>${f.n}</b><small>${d.closed ? "Canceled" : d.times.length ? d.times.length + " free" : "None free"}</small></button>`; }).join("");
-    byId("days").querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => { st.day = b.dataset.d; st.time = null; drawDays(); drawTimes(); summary(); }));
+    const days = st.data.days, byDate = Object.fromEntries(days.map((d) => [d.date, d]));
+    const months = [...new Set(days.map((d) => d.date.slice(0, 7)))];
+    if (!st.month || !months.includes(st.month)) st.month = (st.day || days[0].date).slice(0, 7);
+    const mi = months.indexOf(st.month), [y, m] = st.month.split("-").map(Number);
+    const first = new Date(Date.UTC(y, m - 1, 1)), count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const title = first.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+    let cells = "";
+    for (let i = 0; i < first.getUTCDay(); i++) cells += `<span class="cal-cell blank"></span>`;
+    for (let n = 1; n <= count; n++) {
+      const date = `${st.month}-${String(n).padStart(2, "0")}`, d = byDate[date];
+      if (!d) { cells += `<span class="cal-cell off" aria-hidden="true">${n}</span>`; continue; }
+      const open = !d.closed && d.times.length > 0;
+      cells += open ? `<button class="cal-cell day${date === st.day ? " on" : ""}" data-d="${date}" aria-label="${fmtDay(date).long}"><b>${n}</b></button>`
+        : `<button class="cal-cell day closed" disabled aria-label="${fmtDay(date).long}: not available"><b>${n}</b></button>`;
+    }
+    byId("days").innerHTML = `<div class="cal-head"><button class="cal-nav" id="calPrev" aria-label="Previous month"${mi <= 0 ? " disabled" : ""}>&lsaquo;</button><b>${title}</b><button class="cal-nav" id="calNext" aria-label="Next month"${mi >= months.length - 1 ? " disabled" : ""}>&rsaquo;</button></div>
+      <div class="cal-grid">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((w, i) => `<span class="cal-wd${i === 0 || i === 6 ? " we" : ""}">${w}</span>`).join("")}${cells}</div>
+      <p class="cal-key"><i class="k-free"></i>Open <i class="k-full"></i>Booked <i class="k-off"></i>No lessons</p><p class="cal-note">One class a day, on Saturdays and Sundays. If a weekend is booked, pick a day on the next weekend.</p>`;
+    byId("calPrev").onclick = () => { st.month = months[mi - 1]; drawDays(); };
+    byId("calNext").onclick = () => { st.month = months[mi + 1]; drawDays(); };
+    byId("days").querySelectorAll("[data-d]").forEach((el) => (el.onclick = () => { st.day = el.dataset.d; st.time = null; drawDays(); drawTimes(); summary(); }));
   }
   function drawTimes() {
     const d = st.data.days.find((x) => x.date === st.day), T = byId("times");
+    if (!d) return (T.innerHTML = `<p class="muted">Every day on the calendar is booked right now. Please check back soon.</p>`);
     if (d.closed) return (T.innerHTML = `<p class="note bad">No lessons this day${d.reason ? ": " + esc(d.reason) : ""}. Sorry! Please pick another day.</p>`);
-    if (!d.times.length) return (T.innerHTML = `<p class="muted">No free ${st.len === 60 ? "1 hour" : "30 minute"} times left this day. Try another day${st.len === 60 ? " or a 30 minute lesson" : ""}.</p>`);
+    if (!d.times.length) return (T.innerHTML = `<p class="muted">This day is booked. Please pick another day.</p>`);
     T.innerHTML = d.times.map((t) => `<button class="time${t === st.time ? " on" : ""}" data-t="${t}">${fmtTime(t)}</button>`).join("");
     T.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { st.time = b.dataset.t; drawTimes(); summary(); }));
   }
@@ -38,16 +58,16 @@
     byId("sWhen").textContent = st.time ? `${fmtDay(st.day).long}, ${fmtTime(st.time)} CT` : "Pick a time";
     const price = PRICES[st.mode][st.len], P = st.data && st.data.plan, day = st.data && st.data.days.find((d) => d.date === st.day);
     let note = "", priceText = money(price);
-    const used = P && day && st.data.usage ? st.data.usage[day.week] : null;
+    const used = P && day && st.data.usage ? st.data.usage[day.month] : null;
     const inPlan = P && used && used.total < P.total && (st.len === 30 || used.long < P.max60) && (st.mode === "online" || (st.len === 30 && used.offline < P.offline));
     if (inPlan) {
       priceText = "Included";
       const left = P.total - used.total;
-      note = `Included in your ${esc(P.name)} membership. You have ${left} membership class${left === 1 ? "" : "es"} left that weekend.`;
+      note = `Included in your ${esc(P.name)} membership. You have ${left} membership class${left === 1 ? "" : "es"} left that month.`;
       if (P.max60 > 1) note += " One of your 30 minute classes can be a 1 hour class, and one 30 minute class can be in person.";
     } else if (u && st.mode === "online" && u[`makeup${st.len}`] > 0) { priceText = "Free"; note = "You have a make-up class, so this one is free."; }
     else {
-      if (P && used) note = st.mode === "offline" && st.len === 60 ? "In-person membership classes are 30 minutes. " : `This would be outside your membership for that weekend. `;
+      if (P && used) note = st.mode === "offline" && st.len === 60 ? "In-person membership classes are 30 minutes. " : `Your membership classes for that month are used up. `;
       note += `After the coach accepts, pay ${money(price)} on your account page at least 24 hours before the lesson, or it is canceled.`;
     }
     byId("sPrice").textContent = priceText;

@@ -153,3 +153,32 @@
 .bk .pay-due { color: var(--gold-2); }
 .count-pill { display: inline-block; vertical-align: middle; margin-left: 8px; font-size: .8rem; padding: 2px 10px; border-radius: 999px; background: rgba(201, 151, 63, .25); color: var(--gold-2); }
 .count-pill:empty { display: none; }
+
+/* booking calendar */
+.days.cal { display: block; overflow: visible; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.cal-head b { font: 700 1.2rem var(--serif); color: var(--paper); }
+.cal-nav { width: 40px; height: 40px; border-radius: 12px; border: 1.5px solid var(--line-dark); background: rgba(255, 255, 255, .03); color: var(--paper); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.cal-nav:hover:not(:disabled) { border-color: var(--gold); }
+.cal-nav:disabled { opacity: .3; cursor: default; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal-wd { text-align: center; font: 600 .75rem var(--sans); color: var(--muted-light); text-transform: uppercase; letter-spacing: .04em; padding: 4px 0; }
+.cal-wd.we { color: var(--gold-2); }
+.cal-cell { min-height: 62px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; font: 500 .9rem var(--sans); }
+.cal-cell.off { color: var(--muted-light); opacity: .35; }
+.cal-cell.blank { visibility: hidden; }
+.cal-cell.day { width: auto; padding: 6px 2px; }
+.cal-cell.day b { font-size: 1.15rem; margin: 0; }
+.cal-cell.day small { font-size: .72rem; }
+.cal-cell.day:not(.closed) { border-color: rgba(201, 151, 63, .55); }
+.cal-cell.day:hover:not(.on):not(:disabled) { border-color: var(--gold); }
+.cal-cell.day:disabled { cursor: not-allowed; opacity: .35; }
+.cal-note { margin: 6px 0 0; font-size: .82rem; color: var(--muted-light); }
+.cal-key { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 12px 0 0; font-size: .8rem; color: var(--muted-light); }
+.cal-key i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: -10px; vertical-align: middle; }
+.k-free { border: 1.5px solid var(--gold); }
+.k-full { border: 1.5px solid var(--line-dark); opacity: .5; }
+.k-off { background: var(--muted-light); opacity: .35; }
+@media (max-width: 520px) { .cal-grid { gap: 4px; } .cal-cell { min-height: 52px; } .cal-cell.day small { font-size: .62rem; } }
+.cal-cell.day:disabled b { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.k-full { border: 1.5px solid var(--line-dark); opacity: 1; background: repeating-linear-gradient(135deg, transparent 0 3px, rgba(255, 255, 255, .25) 3px 4px); }
