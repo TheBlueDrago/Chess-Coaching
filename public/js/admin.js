@@ -9,11 +9,74 @@
   };
   const say = (t) => (byId("adminMsg").textContent = t);
   const fmtT = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+  let D = null, calMonth = null;
+  const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
+  const longDay = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+  const kindTxt = (b) => b.kind === "member" ? "Membership class" : b.kind === "makeup" ? "Make-up class" : "Single lesson, " + money(b.price_cents);
+  const stTxt = (b) => ({ requested: "New request", confirmed: b.kind === "single" ? "Accepted, waiting for payment" : "Accepted", paid: "Paid", done: "Done", canceled: "Canceled" }[b.status] || b.status);
+  const stClass = (b) => b.status === "confirmed" && b.kind !== "single" ? "paid" : b.status;
+  async function act(id, action) {
+    let reason;
+    if (action === "cancel") { reason = prompt("Reason for canceling (the student sees this):", "Canceled by the coach"); if (reason === null) return; }
+    if (action === "decline") { reason = prompt("Reason for declining (the student sees this):", "The coach is not available at that time"); if (reason === null) return; }
+    try { const r = await call("/api/admin/booking", { id, action, reason }); say(r.refunded ? "Canceled and refunded." : r.credit ? "Done. The student got a make-up class." : action === "accept" ? "Accepted. The student is told (when email is on)." : "Saved."); load(); } catch (e) { say(e.message); }
+  }
+  const actions = (b) => [
+    b.status === "requested" && `<button class="btn btn-gold btn-sm" data-a="accept" data-id="${b.id}">Accept</button><button class="btn btn-ghost btn-sm" data-a="decline" data-id="${b.id}">Decline</button>`,
+    b.status === "confirmed" && b.kind === "single" && `<button class="btn btn-ghost btn-sm" data-a="paid" data-id="${b.id}">Mark paid</button>`,
+    ["confirmed", "paid"].includes(b.status) && `<button class="btn btn-ghost btn-sm" data-a="done" data-id="${b.id}">Mark done</button><button class="btn btn-ghost btn-sm" data-a="cancel" data-id="${b.id}">Cancel</button>`,
+  ].filter(Boolean).join("");
+  const wire = (el) => el.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => act(+x.dataset.id, x.dataset.a)));
+  function drawDash() {
+    const t = today(), live = D.bookings.filter((b) => b.status !== "canceled"), up = live.filter((b) => b.date >= t && b.status !== "done");
+    const req = up.filter((b) => b.status === "requested"), unpaid = up.filter((b) => b.status === "confirmed" && b.kind === "single");
+    const members = D.users.filter((u) => u.plan !== "none" && u.plan_until && u.plan_until >= t);
+    const month = t.slice(0, 7), thisMonth = live.filter((b) => b.date.startsWith(month));
+    byId("stats").innerHTML = [["New requests", req.length, req.length ? "hot" : ""], ["Upcoming classes", up.length, ""], ["Waiting for payment", unpaid.length, ""], ["Classes this month", thisMonth.length, ""], ["Members", members.length, ""], ["Students", D.users.length, ""]]
+      .map(([l, n, c]) => `<div class="stat ${c}"><b>${n}</b><span>${l}</span></div>`).join("");
+    const nx = up.filter((b) => b.status !== "requested")[0];
+    byId("nextCard").innerHTML = nx ? `<p class="eyebrow">Next class</p><h2>${longDay(nx.date)}</h2><p class="next-time">${fmtT(nx.time)} CT, ${nx.len === 60 ? "1 hour" : "30 minutes"} ${nx.mode === "offline" ? "in person" : "online"}</p>
+      <p><b>${esc(nx.name)}</b> <small class="muted">${esc(nx.email)}</small></p><p class="muted">${kindTxt(nx)}. ${stTxt(nx)}.${nx.notes ? " Notes: " + esc(nx.notes) : ""}</p><div class="inline-form">${actions(nx)}</div>`
+      : `<p class="eyebrow">Next class</p><h2>Nothing booked yet</h2><p class="muted">Accepted classes show up here. Share your booking page so students can pick a weekend day.</p>`;
+    byId("reqList").innerHTML = req.length ? req.map((b) => `<div class="req"><div><b>${esc(b.name)}</b><small>${longDay(b.date)}, ${fmtT(b.time)} CT. ${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}. ${kindTxt(b)}.${b.notes ? " " + esc(b.notes) : ""}</small></div><div class="inline-form">${actions(b)}</div></div>`).join("")
+      : `<p class="muted">No new requests. You are all caught up.</p>`;
+    wire(byId("nextCard")); wire(byId("reqList"));
+    drawCal();
+  }
+  function drawCal() {
+    const t = today(); calMonth = calMonth || t.slice(0, 7);
+    const [y, m] = calMonth.split("-").map(Number), first = new Date(Date.UTC(y, m - 1, 1)), count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    byId("ccTitle").textContent = first.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+    const live = D.bookings.filter((b) => b.status !== "canceled"), blocked = Object.fromEntries(D.blocked.map((x) => [x.date, x.reason]));
+    let h = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((w, i) => `<span class="cal-wd${i === 0 || i === 6 ? " we" : ""}">${w}</span>`).join("");
+    for (let i = 0; i < first.getUTCDay(); i++) h += `<div class="cc-day blank"></div>`;
+    for (let n = 1; n <= count; n++) {
+      const date = `${calMonth}-${String(n).padStart(2, "0")}`, wd = new Date(date + "T00:00:00Z").getUTCDay(), we = wd === 0 || wd === 6;
+      const items = live.filter((b) => b.date === date).map((b) => `<button class="cc-item st-${stClass(b)}" data-b="${b.id}"><b>${fmtT(b.time)}</b> ${esc(b.name.split(" ")[0])}</button>`).join("")
+        + D.masters.filter((x) => x.date === date && x.status !== "canceled").map((x) => `<span class="cc-item st-master"><b>${fmtT(x.time)}</b> ${esc(x.title)} (${x.going})</span>`).join("");
+      h += `<div class="cc-day${we ? " we" : " wk"}${date === t ? " today" : ""}${date < t ? " past" : ""}"><span class="cc-n">${n}</span>${blocked[date] !== undefined ? `<span class="cc-off">Day off</span>` : ""}${items}</div>`;
+    }
+    byId("coachCal").innerHTML = h;
+    byId("coachCal").querySelectorAll("[data-b]").forEach((x) => (x.onclick = () => showClass(+x.dataset.b)));
+  }
+  function showClass(id) {
+    const b = D.bookings.find((x) => x.id === id), el = byId("classDetail");
+    el.hidden = false;
+    el.innerHTML = `<div class="cd-head"><div><p class="eyebrow">${stTxt(b)}</p><h3>${longDay(b.date)}, ${fmtT(b.time)} CT</h3></div><button class="link-btn" id="cdClose">Close</button></div>
+      <dl class="cd"><dt>Student</dt><dd>${esc(b.name)}<br><small>${esc(b.email)}</small></dd><dt>Lesson</dt><dd>${b.len === 60 ? "1 hour" : "30 minutes"}, ${b.mode === "offline" ? "in person" : "online"}</dd><dt>Type</dt><dd>${kindTxt(b)}</dd>
+      ${b.payBy && ["requested", "confirmed"].includes(b.status) ? `<dt>Pay by</dt><dd>${longDay(b.payBy.date)}, ${fmtT(b.payBy.time)} CT</dd>` : ""}${b.notes ? `<dt>Notes</dt><dd>${esc(b.notes)}</dd>` : ""}</dl>
+      <div class="inline-form">${actions(b)}</div>`;
+    wire(el); byId("cdClose").onclick = () => (el.hidden = true);
+    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  byId("ccPrev").onclick = () => { const [y, m] = calMonth.split("-").map(Number), d = new Date(Date.UTC(y, m - 2, 1)); calMonth = d.toISOString().slice(0, 7); drawCal(); };
+  byId("ccNext").onclick = () => { const [y, m] = calMonth.split("-").map(Number), d = new Date(Date.UTC(y, m, 1)); calMonth = d.toISOString().slice(0, 7); drawCal(); };
   async function load() {
     let d;
     try { d = await call("/api/admin/overview"); } catch (e) { byId("keyErr").textContent = e.message; byId("adminBody").hidden = true; byId("keyPanel").hidden = false; return; }
     sessionStorage.setItem("rf-admin", KEY);
     byId("keyPanel").hidden = true; byId("adminBody").hidden = false;
+    D = d; drawDash();
     const live = d.bookings.filter((b) => b.status !== "canceled");
     byId("bkTable").innerHTML = `<tr><th>When (CT)</th><th>Student</th><th>Lesson</th><th>Status</th><th></th></tr>` + (live.length ? live.map((b) => `<tr>
       <td>${esc(b.date)}<br><small>${fmtT(b.time)}</small></td><td>${esc(b.name)}<br><small>${esc(b.email)}</small></td>
