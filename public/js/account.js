@@ -62,9 +62,23 @@
       let extra = "";
       if (b.kind === "single" && b.status === "requested") extra = `<small class="pay-due">After the coach accepts, pay by ${fmt(b.payBy.date)}, ${fmtT(b.payBy.time)} CT.</small>`;
       if (b.canPay) extra = `<small class="pay-due">Pay by ${fmt(b.payBy.date)}, ${fmtT(b.payBy.time)} CT or the lesson is canceled.</small><button class="btn btn-gold btn-sm" data-pay="${b.id}">Pay ${money(b.price_cents)}</button>`;
+      const ready = b.status === "paid" || (b.status === "confirmed" && b.kind !== "single");
+      if (ready && b.date >= new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date())) extra += `<button class="link-btn" data-ics="${b.id}">Add to calendar</button>`;
       return `<div class="bk"><b>${fmt(b.date)}, ${time} CT</b><span class="tag ${b.status}">${label[b.status] || b.status}</span>
         <small>${what}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.reason ? ". " + esc(b.reason) : ""}</small>${extra}${canCancel ? `<button class="link-btn" data-cancel="${b.id}">Cancel</button>` : ""}</div>`;
     }).join("");
+    L.querySelectorAll("[data-ics]").forEach((btn) => (btn.onclick = () => {
+      const b = bookings.find((x) => x.id === +btn.dataset.ics);
+      // Central Time to UTC for that date (handles daylight saving)
+      const [y, mo, d] = b.date.split("-").map(Number), [h, mi] = b.time.split(":").map(Number);
+      const guess = Date.UTC(y, mo - 1, d, h, mi);
+      const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+      const start = guess + (guess - Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute)), end = start + b.len * 60000;
+      const z = (t) => new Date(t).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+      const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Royal Fork Chess Coaching//EN", "BEGIN:VEVENT", `UID:rf-${b.id}@royalefork`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(start)}`, `DTEND:${z(end)}`,
+        `SUMMARY:Chess lesson (${b.len === 60 ? "1 hour" : "30 min"}${b.mode === "offline" ? ", in person" : ", online"})`, `DESCRIPTION:Royal Fork Chess Coaching. ${b.mode === "offline" ? "The place is in the WhatsApp chat." : "The coach shares how to join before the lesson."}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" })); a.download = `chess-lesson-${b.date}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }));
     L.querySelectorAll("[data-pay]").forEach((btn) => (btn.onclick = async () => {
       btn.disabled = true;
       try { location.href = (await api("/api/checkout", { kind: "lesson", item: +btn.dataset.pay })).url; }
