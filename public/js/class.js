@@ -466,7 +466,7 @@
   }, 1000);
 
   /* ---------- go ---------- */
-  if (!room) { $("clTitle").textContent = "No class picked"; return; }
+  if (!room) { $("clTitle").textContent = "No class picked"; const j = $("joinBtn"); j.outerHTML = `<a class="btn btn-gold btn-lg" href="account.html">Go to my dashboard</a>`; $("clWhen").textContent = "Open your class from your dashboard when it starts."; document.querySelector(".cl-toggles").hidden = true; document.querySelector(".cl-lobby-side .cl-small").hidden = true; return; }
   // the camera can take a while (or wait on a permission prompt): Join works anyway, and the camera joins the call when it is ready
   const mediaReady = startMedia();
   loadInfo();
