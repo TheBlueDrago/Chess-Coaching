@@ -2,7 +2,7 @@
 (async function () {
   const id = +new URLSearchParams(location.search).get("a");
   let H;
-  try { H = await api("/api/assignment/" + id); } catch (e) { byId("hwTitle").textContent = e.message; return; }
+  try { H = await api("/api/assignment/" + id); } catch (e) { byId("hwTitle").textContent = e.message; byId("hwNote").textContent = "Open your homework from your dashboard."; document.querySelectorAll("#trainer .task, #hwSkip, #hwBoard").forEach((x) => (x.hidden = true)); return; }
   byId("hwTitle").textContent = H.title; byId("hwNote").textContent = H.note || "";
   let at = 0, player = null, prog = H.progress || {};
   const next = () => { while (at < H.items.length && at in prog) at++; };
