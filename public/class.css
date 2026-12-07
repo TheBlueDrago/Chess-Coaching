@@ -122,3 +122,11 @@
 .cl-person select option { color: #111; }
 .cl-room-tag { font-style: normal; font-size: .72rem; font-weight: 700; color: var(--ink, #14110f); background: var(--gold, #c9973f); padding: 1px 6px; border-radius: 6px; }
 .cl-check input { flex: none !important; width: 18px; height: 18px; padding: 0 !important; accent-color: var(--gold, #c9973f); }
+/* students: the coach's video first and big, their own picture small */
+.role-student #selfTile { order: 2; width: 52%; justify-self: end; }
+.role-student .cl-videos .cl-tile:not(.self) { order: 1; }
+/* dark, thin scroll bars */
+.class-page, .class-page * { scrollbar-width: thin; scrollbar-color: #4a4038 transparent; }
+.class-page ::-webkit-scrollbar { width: 8px; height: 8px; }
+.class-page ::-webkit-scrollbar-thumb { background: #4a4038; border-radius: 8px; }
+.class-page ::-webkit-scrollbar-track { background: transparent; }
