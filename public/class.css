@@ -130,3 +130,12 @@
 .class-page ::-webkit-scrollbar { width: 8px; height: 8px; }
 .class-page ::-webkit-scrollbar-thumb { background: #4a4038; border-radius: 8px; }
 .class-page ::-webkit-scrollbar-track { background: transparent; }
+/* small phones: the bottom buttons fit on one or two tidy rows */
+@media (max-width: 520px) {
+  .cl-bar { gap: 6px; padding: 8px 6px; }
+  .cl-btn { min-width: 0; flex: 1 1 calc(33% - 6px); min-height: 48px; font-size: .8rem; padding: 6px 4px; }
+  .cl-top { padding: 8px 12px; gap: 10px; flex-wrap: wrap; }
+  .cl-main { padding: 10px; }
+  .cl-lobby-card { padding: 16px; }
+  .class-pop { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+}
