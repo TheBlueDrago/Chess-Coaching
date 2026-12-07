@@ -8,7 +8,10 @@
   const fmtD = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
   let info = null, me = null, ws = null, iceServers = [{ urls: "stun:stun.cloudflare.com:3478" }], leaving = false;
   let local = { stream: new MediaStream(), mic: true, cam: true, screen: null, hand: false };
-  const peers = new Map(); // id -> { pc, name, role, el, stream, state, pending: [] }
+  const peers = new Map(); // people I have a video connection with (same room): id -> { pc, name, role, el, stream, state, pending: [] }
+  const roster = new Map(); // everyone in the class, in any breakout room: id -> { id, uid, name, role, cohost, group, state }
+  const isHost = () => me && (me.role === "coach" || me.cohost);
+  let bo = { open: false, count: 0 };
 
   function toast(t, ms = 4000) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), ms); }
 
@@ -76,13 +79,15 @@
     switch (m.t) {
       case "welcome":
         me = m.you; sendState();
+        roster.clear(); for (const p of m.peers) roster.set(p.id, { ...p, state: { mic: p.mic, cam: p.cam, hand: p.hand, screen: p.screen } });
+        bo = m.breakout || { open: false, count: 0 };
         $("coachPanel").hidden = me.role !== "coach"; $("coachBoardTools").hidden = me.role !== "coach"; $("hand").hidden = me.role === "coach";
         // the coach hosts; students get a simpler view without the host controls
         document.body.classList.toggle("role-coach", me.role === "coach"); document.body.classList.toggle("role-student", me.role !== "coach");
         $("roleBadge").textContent = me.role === "coach" ? "Host" : "Student"; $("share").hidden = me.role !== "coach";
         const savedName = localStorage.getItem("rf-class-name"); if (savedName && savedName !== me.name) { me.name = savedName; send({ t: "rename", name: savedName }); }
         selfTile();
-        for (const p of m.peers) { addPeer(p); call(p.id); }
+        syncGroup(); applyRole();
         if (m.board) showBoard(m.board); else if (me.role === "coach") pushBoard();
         namesLocked = !!m.namesLocked; $("lockNames").checked = namesLocked; $("rename").hidden = me.role !== "coach" && namesLocked;
         strokes = m.strokes || []; drawWho = m.drawWho || "coach"; drawPerm(); redraw();
@@ -90,13 +95,13 @@
         showQuiz(m.quiz);
         drawPeople();
         break;
-      case "join": addPeer(m.peer); drawPeople(); drawPerm(); toast(m.peer.name + " joined", 2500); break;
-      case "leave": { const p = peers.get(m.id); if (p) toast(p.name + " left", 2500); dropPeer(m.id); drawPeople(); drawPerm(); updateStage(); break; }
-      case "state": { const p = peers.get(m.id); if (p) { Object.assign(p.state, m); drawTile(p); drawPeople(); updateStage(); if (m.hand && me.role === "coach") toast(p.name + " raised their hand"); } break; }
+      case "join": roster.set(m.peer.id, { ...m.peer, state: { mic: m.peer.mic, cam: m.peer.cam, hand: m.peer.hand, screen: m.peer.screen } }); syncGroup(); drawPeople(); drawPerm(); toast(m.peer.name + " joined", 2500); break;
+      case "leave": { const p = roster.get(m.id); if (p) toast(p.name + " left", 2500); roster.delete(m.id); dropPeer(m.id); drawPeople(); drawPerm(); updateStage(); break; }
+      case "state": { const r = roster.get(m.id); if (r) Object.assign(r.state, m); const p = peers.get(m.id); if (!p && r) drawPeople(); if (p) { Object.assign(p.state, m); drawTile(p); drawPeople(); updateStage(); if (m.hand && me.role === "coach") toast(p.name + " raised their hand"); } break; }
       case "signal": onSignal(m.from, m.data); break;
       case "chat": addChat(m.line); break;
       case "names": namesLocked = m.locked; if (me.role !== "coach") { $("rename").hidden = m.locked; if (m.refused) { me.name = m.name; selfTile(); toast("The coach turned off name changes."); } else toast(m.locked ? "The coach turned off name changes." : "You can change your name again."); } break;
-      case "rename": if (me && m.id === me.id) { if (m.name !== me.name) { me.name = m.name; localStorage.setItem("rf-class-name", m.name); selfTile(); toast("The coach changed your name to " + m.name); } break; } { const p = peers.get(m.id); if (p) { toast(p.name + " is now " + m.name, 2500); p.name = m.name; p.el.querySelector(".cl-off").textContent = initials(m.name); drawTile(p); drawPeople(); drawPerm(); } break; }
+      case "rename": if (me && m.id === me.id) { if (m.name !== me.name) { me.name = m.name; localStorage.setItem("rf-class-name", m.name); selfTile(); toast("The coach changed your name to " + m.name); } break; } { const r = roster.get(m.id); if (r) r.name = m.name; const p = peers.get(m.id); if (!p) drawPeople(); if (p) { toast(p.name + " is now " + m.name, 2500); p.name = m.name; p.el.querySelector(".cl-off").textContent = initials(m.name); drawTile(p); drawPeople(); drawPerm(); } break; }
       case "board": showBoard(m.board); break;
       case "draw": strokes.push(m.stroke); paint(m.stroke); break;
       case "draw-clear": strokes = []; redraw(); break;
@@ -110,6 +115,20 @@
       case "quiz-mine": if (quiz) { quiz.mine = m.mine; drawQuizHead(); } break;
       case "quiz-scores": if (quiz) { quiz.scores = m.scores; drawScores(); } break;
       case "ended": break;
+      case "groups": {
+        const was = me.group || 0;
+        for (const [id, g] of Object.entries(m.groups)) { if (id === me.id) me.group = g; const r = roster.get(id); if (r) r.group = g; }
+        bo = { open: m.open, count: m.count };
+        syncGroup(); drawBreakout(); drawPeople();
+        if ((me.group || 0) !== was) toast(me.group ? "You are now in breakout room " + me.group + "." : "You are back in the main room.");
+        break;
+      }
+      case "cohost": {
+        if (m.id === me.id) { me.cohost = m.on; applyRole(); toast(m.on ? "The coach made you a co-host. You can now mute, rename and help manage people." : "You are no longer a co-host."); }
+        const r = roster.get(m.id); if (r) r.cohost = m.on; const p = peers.get(m.id); if (p) { p.cohost = m.on; drawTile(p); } drawPeople();
+        break;
+      }
+      case "help": toast(m.name + " is asking for help in breakout room " + m.group + ".", 8000); break;
     }
   }
 
@@ -118,7 +137,7 @@
     const el = document.createElement("div"); el.className = "cl-tile";
     el.innerHTML = `<video autoplay playsinline></video><span class="cl-off">${esc(initials(p.name))}</span><span class="cl-name"></span>`;
     $("videos").appendChild(el);
-    const peer = { id: p.id, uid: p.uid, name: p.name, role: p.role, el, stream: new MediaStream(), state: { mic: p.mic, cam: p.cam, hand: p.hand, screen: p.screen }, pending: [], pc: null };
+    const peer = { id: p.id, uid: p.uid, name: p.name, role: p.role, cohost: !!p.cohost, el, stream: new MediaStream(), state: p.state || { mic: p.mic, cam: p.cam, hand: p.hand, screen: p.screen }, pending: [], pc: null };
     el.querySelector("video").srcObject = peer.stream;
     peers.set(p.id, peer); makePc(peer); drawTile(peer);
   }
@@ -145,7 +164,8 @@
     send({ t: "signal", to: id, data: { sdp: peer.pc.localDescription } });
   }
   async function onSignal(from, d) {
-    let peer = peers.get(from); if (!peer) return;
+    let peer = peers.get(from);
+    if (!peer) { const r = roster.get(from); if (r && (r.group || 0) === (me.group || 0)) { addPeer(r); peer = peers.get(from); } else return; }
     const pc = peer.pc;
     try {
       if (d.sdp) {
@@ -156,6 +176,15 @@
         if (pc.remoteDescription) await pc.addIceCandidate(d.candidate).catch(() => {}); else peer.pending.push(d.candidate);
       }
     } catch (e) {}
+  }
+  // video goes only between people in the same room (main room or a breakout room)
+  function syncGroup() {
+    const g = me ? me.group || 0 : 0;
+    for (const id of [...peers.keys()]) { const r = roster.get(id); if (!r || (r.group || 0) !== g) dropPeer(id); }
+    for (const r of roster.values()) if ((r.group || 0) === g && !peers.has(r.id)) { addPeer(r); if (me.id < r.id) call(r.id); }
+    $("boBanner").hidden = !g; $("boBannerText").textContent = g ? "You are in breakout room " + g + (me.role === "coach" ? " (visiting)." : ". The coach can come in, or bring everyone back.") : "";
+    $("boHelp").hidden = !g || isHost();
+    updateStage();
   }
   function dropPeer(id) { const p = peers.get(id); if (!p) return; try { p.pc.close(); } catch (e) {} p.el.remove(); peers.delete(id); }
   function eachVideoSender(track) { for (const p of peers.values()) { const t = p.pc.getTransceivers().find((x) => x.receiver.track.kind === "video"); if (t) t.sender.replaceTrack(track).catch(() => {}); } }
@@ -172,7 +201,7 @@
     const s = p.state, hasVideo = p.stream.getVideoTracks().some((t) => t.readyState === "live" && !t.muted);
     p.el.classList.toggle("nocam", !(s.cam || s.screen) || !hasVideo);
     p.el.classList.toggle("hand", !!s.hand);
-    p.el.querySelector(".cl-name").innerHTML = `${esc(p.name)}${p.role === "coach" ? " (coach)" : ""}${s.mic ? "" : ' <i class="cl-muted">Muted</i>'}${s.hand ? ' <i class="cl-handi">Hand up</i>' : ""}${s.screen ? ' <i class="cl-handi">Sharing screen</i>' : ""}`;
+    p.el.querySelector(".cl-name").innerHTML = `${esc(p.name)}${p.role === "coach" ? " (coach)" : p.cohost ? " (co-host)" : ""}${s.mic ? "" : ' <i class="cl-muted">Muted</i>'}${s.hand ? ' <i class="cl-handi">Hand up</i>' : ""}${s.screen ? ' <i class="cl-handi">Sharing screen</i>' : ""}`;
   }
 
   /* ---------- bottom bar ---------- */
@@ -230,25 +259,59 @@
     $("askYes").onclick = () => { $("askModal").hidden = true; what === "cam" ? setCam(true) : setMic(true); };
     $("askNo").onclick = () => ($("askModal").hidden = true);
   }
-  function drawPeople() {
-    if (!me || me.role !== "coach") return;
-    const list = [...peers.values()].filter((p) => p.role !== "coach");
-    $("peopleList").innerHTML = list.length ? list.map((p) => `<div class="cl-person"><b>${esc(p.name)}</b><small>${p.state.mic ? "Mic on" : "Muted"}, ${p.state.cam ? "camera on" : "camera off"}${p.state.hand ? ", hand up" : ""}</small>
-      <div class="cl-row">${p.state.mic ? `<button class="btn btn-ghost btn-sm" data-mute="${p.id}">Mute</button>` : `<button class="btn btn-ghost btn-sm" data-ask="mic" data-to="${p.id}">Ask to unmute</button>`}${p.state.cam ? "" : `<button class="btn btn-ghost btn-sm" data-ask="cam" data-to="${p.id}">Ask for camera</button>`}${p.state.cam ? `<button class="btn btn-ghost btn-sm" data-camoff="${p.id}">Stop video</button>` : ""}${p.state.hand ? `<button class="btn btn-ghost btn-sm" data-lower="${p.id}">Lower hand</button>` : ""}<button class="btn btn-ghost btn-sm" data-rename="${p.id}">Rename</button><button class="btn btn-ghost btn-sm cl-danger" data-remove="${p.id}">Remove</button></div></div>`).join("") : `<p class="muted">No students here yet.</p>`;
-    $("peopleList").querySelectorAll("[data-ask]").forEach((b) => (b.onclick = () => { send({ t: "ask", to: b.dataset.to, what: b.dataset.ask }); toast("Asked. They will see a popup."); }));
-    $("peopleList").querySelectorAll("[data-mute]").forEach((b) => (b.onclick = () => send({ t: "mute", to: b.dataset.mute })));
-    $("peopleList").querySelectorAll("[data-rename]").forEach((b) => (b.onclick = () => { const p = peers.get(b.dataset.rename); const n = (prompt("New name for " + (p ? p.name : "this student") + ":", p ? p.name : "") || "").trim().slice(0, 40); if (n) send({ t: "rename", to: b.dataset.rename, name: n }); }));
-    $("peopleList").querySelectorAll("[data-camoff]").forEach((b) => (b.onclick = () => send({ t: "camoff", to: b.dataset.camoff })));
-    $("peopleList").querySelectorAll("[data-remove]").forEach((b) => (b.onclick = () => { const p = peers.get(b.dataset.remove); if (confirm("Remove " + (p ? p.name : "this person") + " from the class? They can't come back to this class.")) send({ t: "remove", to: b.dataset.remove }); }));
-    $("peopleList").querySelectorAll("[data-lower]").forEach((b) => (b.onclick = () => send({ t: "lower", to: b.dataset.lower })));
+  function applyRole() {
+    const host = isHost(), coach = me.role === "coach";
+    $("coachPanel").hidden = !host;
+    document.querySelectorAll(".host-only").forEach((el) => (el.hidden = !coach));
+    $("endClass").hidden = !coach;
+    $("roleBadge").textContent = coach ? "Host" : me.cohost ? "Co-host" : "Student";
+    document.body.classList.toggle("role-coach", host); document.body.classList.toggle("role-student", !host);
+    $("rename").hidden = !host && namesLocked;
+    drawPeople(); drawBreakout(); drawPerm();
   }
+  function drawPeople() {
+    if (!isHost()) return;
+    const coach = me.role === "coach";
+    const list = [...roster.values()].filter((p) => p.role !== "coach");
+    $("peopleList").innerHTML = list.length ? list.map((p) => {
+      const s = p.state || {}, room = bo.open ? '<select data-move="' + p.id + '">' + Array.from({ length: bo.count + 1 }, (_, g) => '<option value="' + g + '"' + ((p.group || 0) === g ? " selected" : "") + ">" + (g ? "Room " + g : "Main room") + "</option>").join("") + "</select>" : "";
+      return '<div class="cl-person"><b>' + esc(p.name) + (p.cohost ? ' <i class="cl-handi">Co-host</i>' : "") + '</b><small>' + (s.mic ? "Mic on" : "Muted") + ", " + (s.cam ? "camera on" : "camera off") + (s.hand ? ", hand up" : "") + (p.group ? ", room " + p.group : "") + '</small><div class="cl-row">'
+        + (s.mic ? '<button class="btn btn-ghost btn-sm" data-mute="' + p.id + '">Mute</button>' : '<button class="btn btn-ghost btn-sm" data-ask="mic" data-to="' + p.id + '">Ask to unmute</button>')
+        + (s.cam ? '<button class="btn btn-ghost btn-sm" data-camoff="' + p.id + '">Stop video</button>' : '<button class="btn btn-ghost btn-sm" data-ask="cam" data-to="' + p.id + '">Ask for camera</button>')
+        + (s.hand ? '<button class="btn btn-ghost btn-sm" data-lower="' + p.id + '">Lower hand</button>' : "")
+        + '<button class="btn btn-ghost btn-sm" data-rename="' + p.id + '">Rename</button>'
+        + (coach ? '<button class="btn btn-ghost btn-sm" data-cohost="' + p.id + '" data-on="' + (p.cohost ? 0 : 1) + '">' + (p.cohost ? "Remove co-host" : "Make co-host") + "</button>" : "")
+        + '<button class="btn btn-ghost btn-sm cl-danger" data-remove="' + p.id + '">Remove</button>' + (coach ? room : "") + "</div></div>";
+    }).join("") : '<p class="muted">No students here yet.</p>';
+    const L = $("peopleList");
+    L.querySelectorAll("[data-ask]").forEach((b) => (b.onclick = () => { send({ t: "ask", to: b.dataset.to, what: b.dataset.ask }); toast("Asked. They will see a popup."); }));
+    L.querySelectorAll("[data-mute]").forEach((b) => (b.onclick = () => send({ t: "mute", to: b.dataset.mute })));
+    L.querySelectorAll("[data-camoff]").forEach((b) => (b.onclick = () => send({ t: "camoff", to: b.dataset.camoff })));
+    L.querySelectorAll("[data-lower]").forEach((b) => (b.onclick = () => send({ t: "lower", to: b.dataset.lower })));
+    L.querySelectorAll("[data-rename]").forEach((b) => (b.onclick = () => { const p = roster.get(b.dataset.rename); const n = (prompt("New name for " + (p ? p.name : "this student") + ":", p ? p.name : "") || "").trim().slice(0, 40); if (n) send({ t: "rename", to: b.dataset.rename, name: n }); }));
+    L.querySelectorAll("[data-cohost]").forEach((b) => (b.onclick = () => send({ t: "cohost", to: b.dataset.cohost, on: b.dataset.on === "1" })));
+    L.querySelectorAll("[data-remove]").forEach((b) => (b.onclick = () => { const p = roster.get(b.dataset.remove); if (confirm("Remove " + (p ? p.name : "this person") + " from the class? They can't come back to this class.")) send({ t: "remove", to: b.dataset.remove }); }));
+    L.querySelectorAll("[data-move]").forEach((s) => (s.onchange = () => send({ t: "breakout", move: s.dataset.move, group: +s.value })));
+  }
+  function drawBreakout() {
+    if (!me || me.role !== "coach") return;
+    $("boOpenRow").hidden = bo.open;
+    if (!bo.open) { $("boRooms").innerHTML = ""; return; }
+    const rooms = Array.from({ length: bo.count + 1 }, (_, g) => g);
+    $("boRooms").innerHTML = rooms.map((g) => { const who = [...roster.values()].filter((p) => p.role !== "coach" && (p.group || 0) === g).map((p) => esc(p.name)); return '<div class="cl-roomcard' + ((me.group || 0) === g ? " here" : "") + '"><b>' + (g ? "Room " + g : "Main room") + "</b><small>" + (who.length ? who.join(", ") : "Nobody") + "</small>" + ((me.group || 0) === g ? '<span class="muted">You are here</span>' : '<button class="btn btn-ghost btn-sm" data-visit="' + g + '">' + (g ? "Join room" : "Go back") + "</button>") + "</div>"; }).join("") + '<button class="btn btn-gold btn-sm" id="boClose" type="button">Close rooms: everyone back</button>';
+    $("boRooms").querySelectorAll("[data-visit]").forEach((b) => (b.onclick = () => send({ t: "visit", group: +b.dataset.visit })));
+    $("boClose").onclick = () => send({ t: "breakout-close" });
+  }
+  $("boOpen").onclick = () => { if (![...roster.values()].some((p) => p.role !== "coach")) return toast("No students here yet."); send({ t: "breakout", count: +$("boCount").value || 2 }); };
+  $("boHelp").onclick = () => { send({ t: "help" }); toast("The coach was told you need help."); };
   $("muteAll").onclick = () => { send({ t: "mute", to: "all" }); toast("Everyone was muted."); };
   $("endClass").onclick = () => { if (confirm("End the class for everyone?")) { send({ t: "end" }); setTimeout(() => showLeft("Class ended", "You ended the class for everyone."), 300); } };
 
   /* ---------- chat ---------- */
   function addChat(l) {
     const d = document.createElement("p"); d.className = "cl-msg" + (l.role === "coach" ? " coach" : "");
-    d.innerHTML = `<b>${esc(l.from)}${l.role === "coach" ? " (coach)" : ""}</b> ${esc(l.text)}`;
+    if (me && me.role !== "coach" && (l.group || 0) !== (me.group || 0)) return;
+    d.innerHTML = `${l.group && me && me.role === "coach" ? '<i class="cl-room-tag">Room ' + l.group + "</i> " : ""}<b>${esc(l.from)}${l.role === "coach" ? " (coach)" : ""}</b> ${esc(l.text)}`;
     $("chatLog").appendChild(d); $("chatLog").scrollTop = $("chatLog").scrollHeight;
   }
   $("chatForm").onsubmit = (e) => { e.preventDefault(); const v = $("chatIn").value.trim(); if (!v) return; send({ t: "chat", text: v }); $("chatIn").value = ""; };

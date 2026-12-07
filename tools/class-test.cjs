@@ -88,6 +88,33 @@ function sock(url, cookie) {
   ok((await S("/api/class/status?room=" + room)).live === false, "ending the class closes it");
   try { C.ws.close(); } catch (e) {}
 
+  // master class: co-hosts and breakout rooms
+  const A2 = client(), B2 = client(), e2 = "m1" + email, e3 = "m2" + email;
+  await A2("/api/signup", { name: "Ann Lee", email: e2, password: "password123", agree: true }); await B2("/api/signup", { name: "Ben Roy", email: e3, password: "password123", agree: true });
+  await admin("/api/admin/plan", { email: e2, plan: "master", months: 1 }); await admin("/api/admin/plan", { email: e3, plan: "master", months: 1 });
+  execSync('npx wrangler d1 execute royal-fork-coaching --local --command "INSERT INTO master_classes (title, date, time, len, status, created_at) VALUES (\'Test master\', \'' + date + "', '" + time + "', 60, 'planned', '2026-12-07')\"", { stdio: "ignore", cwd: __dirname + "/.." });
+  const mc = (await A2("/api/masterclasses")).classes.find((x) => x.title === "Test master" && x.date === date);
+  ok(mc && mc.joinable, "a master class happening now shows Join for Master members");
+  const mroom = mc.room, mt = await admin("/api/admin/class-token", { room: mroom }), mws = BASE.replace(/^http/, "ws") + "/api/class/ws?room=" + mroom;
+  const MC = sock(mws + "&t=" + mt.t + "&e=" + mt.e); await MC.ready; await sleep(300);
+  const MA = sock(mws, A2.cookie()); await MA.ready; const MB = sock(mws, B2.cookie()); await MB.ready; await sleep(500);
+  const aId = MA.last("welcome").you.id, bId = MB.last("welcome").you.id;
+  MC.send({ t: "cohost", to: aId, on: true }); await sleep(300);
+  ok(MA.last("cohost") && MA.last("cohost").on, "the coach makes Ann a co-host");
+  MA.send({ t: "mute", to: bId }); await sleep(300); ok(!!MB.last("muted"), "a co-host can mute a student");
+  MA.send({ t: "board", fen: "8/8/8/8/8/8/8/8 w - - 0 1" }); MA.send({ t: "breakout", count: 2 }); MA.send({ t: "end" }); await sleep(300);
+  ok(!MB.last("board") && !MB.last("groups") && MB.ws.readyState === 1, "a co-host can't move the board, open rooms or end the class");
+  MB.send({ t: "remove", to: aId }); await sleep(200); ok(MA.ws.readyState === 1, "students can't remove anyone");
+  MC.send({ t: "breakout", count: 2 }); await sleep(400);
+  const g = MA.last("groups"); ok(g && g.open && g.count === 2 && g.groups[aId] >= 1 && g.groups[bId] >= 1 && g.groups[aId] !== g.groups[bId], "breakout rooms split the two students into rooms 1 and 2");
+  MB.send({ t: "chat", text: "room chat" }); await sleep(300);
+  ok(!(MA.last("chat") && MA.last("chat").line.text === "room chat") && MC.last("chat").line.text === "room chat", "breakout chat stays in the room (the coach sees it)");
+  MB.send({ t: "help" }); await sleep(200); ok(MC.last("help") && MC.last("help").name === "Ben Roy", "a student can ask the coach for help from a room");
+  MC.send({ t: "visit", group: g.groups[bId] }); await sleep(300); ok(MB.last("groups").groups[MC.last("welcome").you.id] === g.groups[bId], "the coach can join a breakout room");
+  MC.send({ t: "breakout", move: aId, group: g.groups[bId] }); await sleep(300); ok(MB.last("groups").groups[aId] === g.groups[bId], "the coach can move someone to another room");
+  MC.send({ t: "breakout-close" }); await sleep(300); const g2 = MA.last("groups"); ok(!g2.open && Object.values(g2.groups).every((x) => x === 0), "closing rooms brings everyone back");
+  MC.send({ t: "end" }); await sleep(300); try { MC.ws.close(); } catch (e) {}
+
   // homework
   const as = await admin("/api/admin/assign", { email, title: "Forks practice", count: 3, rating: 900, note: "Take your time" });
   ok(as.ok && as.total === 3, "coach sends 3 homework puzzles");

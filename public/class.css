@@ -110,3 +110,14 @@
 .role-student .cl-videos { grid-template-columns: 1fr; }
 #rename .ico { background: #8a8178; }
 .cl-check { display: flex; gap: 8px; align-items: center; font-size: .86rem; margin: 6px 0 10px; }
+
+/* breakout rooms */
+.cl-banner { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 8px 14px; background: #2b241f; border-bottom: 1px solid var(--gold, #c9973f); font-weight: 600; flex-wrap: wrap; }
+.cl-rooms { display: grid; gap: 8px; margin: 6px 0 10px; }
+.cl-roomcard { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 9px 10px; border: 1px solid var(--line-dark, #3a322b); border-radius: 10px; }
+.cl-roomcard small { grid-column: 1; color: #9b9187; }
+.cl-roomcard > button, .cl-roomcard > span { grid-row: 1 / span 2; grid-column: 2; }
+.cl-roomcard.here { border-color: var(--gold, #c9973f); }
+.cl-person select { padding: 6px 8px; border-radius: 8px; border: 1.5px solid var(--line-dark, #3a322b); background: rgba(255, 255, 255, .04); color: var(--paper); }
+.cl-person select option { color: #111; }
+.cl-room-tag { font-style: normal; font-size: .72rem; font-weight: 700; color: var(--ink, #14110f); background: var(--gold, #c9973f); padding: 1px 6px; border-radius: 6px; }

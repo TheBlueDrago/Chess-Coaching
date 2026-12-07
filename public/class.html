@@ -43,6 +43,7 @@
       <span class="cl-role" id="roleBadge"></span><b id="roomTitle">Class</b><span class="cl-timer" id="roomTimer"></span>
       <span class="cl-net" id="netState">Connecting...</span>
     </header>
+    <div class="cl-banner" id="boBanner" hidden><span id="boBannerText"></span><button class="btn btn-ghost btn-sm" id="boHelp" type="button">Ask the coach for help</button></div>
     <div class="cl-main">
       <div class="cl-stage">
         <div class="cl-boardwrap">
@@ -83,7 +84,11 @@
           <h3>People</h3>
           <div id="peopleList" class="cl-people"></div>
           <div class="cl-row"><button class="btn btn-ghost btn-sm" id="muteAll" type="button">Mute everyone</button><button class="btn btn-ghost btn-sm cl-danger" id="endClass" type="button">End class</button></div>
+          <div class="host-only">
           <label class="cl-check"><input type="checkbox" id="lockNames"> Stop students from changing their names</label>
+          <h3>Breakout rooms</h3>
+          <div class="cl-row" id="boOpenRow"><label>Rooms <input id="boCount" type="number" min="1" max="10" value="2"></label><button class="btn btn-gold btn-sm" id="boOpen" type="button">Open breakout rooms</button></div>
+          <div id="boRooms" class="cl-rooms"></div>
           <h3>Quiz</h3>
           <div class="cl-row">
             <label>Puzzles <input id="qCount" type="number" min="1" max="20" value="5"></label>
@@ -93,6 +98,7 @@
           <div class="cl-row"><button class="btn btn-gold btn-sm" id="qStart" type="button">Start quiz</button><button class="btn btn-ghost btn-sm" id="qMine" type="button">Quiz from my board</button><button class="btn btn-ghost btn-sm" id="qEnd" type="button" hidden>End quiz</button></div>
           <p class="muted cl-small" id="qHelp"></p>
           <div id="scoreBoard" class="cl-scores"></div>
+          </div>
         </div>
         <div class="cl-panel cl-chat">
           <h3>Chat</h3>
