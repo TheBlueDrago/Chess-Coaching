@@ -139,3 +139,11 @@
   .cl-lobby-card { padding: 16px; }
   .class-pop { left: 12px; right: 12px; bottom: 12px; max-width: none; }
 }
+/* students on phones and tablets: the coach's video sits above the board, chat below */
+@media (max-width: 900px) {
+  .role-student .cl-main { display: flex; flex-direction: column; }
+  .role-student .cl-side { display: contents; }
+  .role-student .cl-videos { order: -1; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; }
+  .role-student #selfTile { width: 100%; }
+  .role-student .cl-side > :not(.cl-videos) { order: 1; }
+}

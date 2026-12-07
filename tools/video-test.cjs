@@ -13,12 +13,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); 
   ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && wait[m.id]) wait[m.id](m.result || m); };
   await new Promise((r) => (ws.onopen = r));
   const send = (method, params = {}, sessionId) => new Promise((r) => { wait[++id] = r; ws.send(JSON.stringify({ id, method, params, sessionId })); });
-  async function tab() { // its own cookie jar, like a different person
+  async function tab(w = 1366, h = 860) { // its own cookie jar, like a different person
     const { browserContextId } = await send("Target.createBrowserContext");
     await send("Browser.grantPermissions", { origin: BASE, browserContextId, permissions: ["videoCapture", "audioCapture"] });
     const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId });
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
-    await send("Emulation.setDeviceMetricsOverride", { width: 1366, height: 860, deviceScaleFactor: 1, mobile: false }, sessionId);
+    await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 }, sessionId);
     // a drawn, moving fake camera and a silent fake microphone, so the test never uses the real devices
     await send("Page.enable", {}, sessionId);
     await send("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
@@ -34,7 +34,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); 
     })();` }, sessionId);
     return { front: () => send("Page.bringToFront", {}, sessionId), go: (url) => send("Page.navigate", { url }, sessionId), js: async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId)).result?.value, shot: (o) => send("Page.captureScreenshot", { format: "png" }, sessionId).then((r) => require("fs").writeFileSync(o, Buffer.from(r.data, "base64"))) };
   }
-  const coach = await tab(), kid = await tab();
+  const coach = await tab(), kid = process.env.KIDW ? await tab(+process.env.KIDW, 844) : await tab();
   await coach.go(`${BASE}/class.html?room=${ROOM}&${COACHQ}`); await sleep(2500);
   await coach.front(); await coach.js(`document.getElementById("joinBtn").click()`); await sleep(2000);
   await kid.go(`${BASE}/login.html`); await sleep(1500);
