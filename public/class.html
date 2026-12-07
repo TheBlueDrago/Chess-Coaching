@@ -40,13 +40,25 @@
   <!-- the class -->
   <section id="room" class="cl-room" hidden>
     <header class="cl-top">
-      <b id="roomTitle">Class</b><span class="cl-timer" id="roomTimer"></span>
+      <span class="cl-role" id="roleBadge"></span><b id="roomTitle">Class</b><span class="cl-timer" id="roomTimer"></span>
       <span class="cl-net" id="netState">Connecting...</span>
     </header>
     <div class="cl-main">
       <div class="cl-stage">
         <div class="cl-boardwrap">
-          <div id="sharedBoard" class="board"></div>
+          <div class="cl-stageview" id="stageView">
+            <div id="sharedBoard" class="board"></div>
+            <video id="stageScreen" autoplay playsinline muted hidden></video>
+            <canvas id="drawLayer"></canvas>
+          </div>
+          <div class="cl-drawbar">
+            <button class="btn btn-ghost btn-sm" id="drawBtn" type="button" hidden>Draw</button>
+            <span class="cl-colors" id="drawColors" hidden><button data-c="#e0614e" class="on" aria-label="Red"></button><button data-c="#5ec27a" aria-label="Green"></button><button data-c="#4aa3ff" aria-label="Blue"></button><button data-c="#f2c94c" aria-label="Yellow"></button></span>
+            <button class="btn btn-ghost btn-sm" id="drawClear" type="button" hidden>Clear drawing</button>
+            <button class="btn btn-ghost btn-sm" id="stageSwap" type="button" hidden>Show the board</button>
+            <label class="cl-drawwho" id="drawWhoBox" hidden>Who can draw <select id="drawWho"><option value="coach">Only me</option><option value="all">Everyone</option><option value="none">No one</option></select></label>
+            <span class="muted cl-small" id="drawState"></span>
+          </div>
           <p class="cl-note" id="boardNote"></p>
           <div class="cl-coachbar" id="coachBoardTools" hidden>
             <button class="btn btn-ghost btn-sm" id="bStart" type="button">Start position</button>
@@ -71,6 +83,7 @@
           <h3>People</h3>
           <div id="peopleList" class="cl-people"></div>
           <div class="cl-row"><button class="btn btn-ghost btn-sm" id="muteAll" type="button">Mute everyone</button><button class="btn btn-ghost btn-sm cl-danger" id="endClass" type="button">End class</button></div>
+          <label class="cl-check"><input type="checkbox" id="lockNames"> Stop students from changing their names</label>
           <h3>Quiz</h3>
           <div class="cl-row">
             <label>Puzzles <input id="qCount" type="number" min="1" max="20" value="5"></label>
@@ -93,6 +106,7 @@
       <button class="cl-btn" id="cam" type="button"><span class="ico" aria-hidden="true"></span><span class="lbl">Stop video</span></button>
       <button class="cl-btn" id="share" type="button"><span class="ico" aria-hidden="true"></span><span class="lbl">Share screen</span></button>
       <button class="cl-btn" id="hand" type="button"><span class="ico" aria-hidden="true"></span><span class="lbl">Raise hand</span></button>
+      <button class="cl-btn" id="rename" type="button"><span class="ico" aria-hidden="true"></span><span class="lbl">Rename</span></button>
       <button class="cl-btn cl-leave" id="leave" type="button"><span class="lbl">Leave</span></button>
     </footer>
   </section>

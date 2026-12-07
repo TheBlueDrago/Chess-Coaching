@@ -9,8 +9,13 @@ export class ClassRoom {
   constructor(ctx, env) { this.ctx = ctx; this.env = env; }
 
   async fetch(req) {
+    const who = JSON.parse(req.headers.get("x-who") || "{}"), st0 = await this.state();
+    // like a waiting room: students get in only after the coach has started the class
+    if (new URL(req.url).pathname.endsWith("/status")) return Response.json({ live: !!st0.live, removed: !!(st0.removed || {})[who.uid] });
     if (req.headers.get("upgrade") !== "websocket") return new Response("Expected a websocket", { status: 426 });
-    const who = JSON.parse(req.headers.get("x-who") || "{}");
+    if (who.role !== "coach" && (st0.removed || {})[who.uid]) return new Response("The coach removed you from this class.", { status: 403 });
+    if (who.role !== "coach" && !st0.live) return new Response("The coach has not started the class yet.", { status: 403 });
+    if (who.role === "coach" && !st0.live) { st0.live = true; await this.save(); }
     if (this.ctx.getWebSockets().length >= MAX_PEOPLE) return new Response("This class is full.", { status: 403 });
     // one connection per person: a second tab replaces the first
     for (const ws of this.ctx.getWebSockets()) { const a = ws.deserializeAttachment() || {}; if (a.uid === who.uid) { try { ws.close(4000, "Opened in another tab"); } catch (e) {} } }
@@ -19,7 +24,7 @@ export class ClassRoom {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(me);
     const st = await this.state();
-    server.send(JSON.stringify({ t: "welcome", you: me, peers: this.people().filter((p) => p.id !== me.id), board: st.board, quiz: this.quizFor(st.quiz, me), chat: st.chat.slice(-50) }));
+    server.send(JSON.stringify({ t: "welcome", you: me, peers: this.people().filter((p) => p.id !== me.id), board: st.board, drawWho: st.drawWho || "coach", namesLocked: !!st.namesLocked, strokes: (st.strokes || []).slice(-300), quiz: this.quizFor(st.quiz, me), chat: st.chat.slice(-50) }));
     this.broadcast({ t: "join", peer: me }, me.id);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -84,6 +89,56 @@ export class ClassRoom {
         for (const w of targets) this.send(w, { t: "muted", by: me.name });
         break;
       }
+      case "draw": { // a pen stroke on the board or the shared screen
+        const who = st.drawWho || "coach";
+        if (!(coach || who === "all" || who === me.uid)) break;
+        const pts = (Array.isArray(m.pts) ? m.pts : []).slice(0, 400).map((p) => [Math.max(0, Math.min(1, +p[0] || 0)), Math.max(0, Math.min(1, +p[1] || 0))]);
+        if (pts.length < 2) break;
+        const stroke = { pts, c: /^#[0-9a-f]{6}$/i.test(m.c) ? m.c : "#e0614e" };
+        st.strokes = (st.strokes || []).concat([stroke]).slice(-300); await this.save();
+        this.broadcast({ t: "draw", stroke }, me.id);
+        break;
+      }
+      case "draw-clear": {
+        if (!coach) break;
+        st.strokes = []; await this.save(); this.broadcast({ t: "draw-clear" });
+        break;
+      }
+      case "draw-who": { // the coach decides: only the coach, everyone, no one, or one student
+        if (!coach) break;
+        st.drawWho = String(m.who || "coach").slice(0, 40); await this.save();
+        this.broadcast({ t: "draw-who", who: st.drawWho });
+        break;
+      }
+      case "rename": { // change the name the class sees; the coach can rename anyone and can stop students renaming
+        const name = String(m.name || "").replace(/\s+/g, " ").trim().slice(0, 40); if (!name) break;
+        let target = ws, who = me;
+        if (m.to && coach) { target = this.socketOf(String(m.to)); if (!target) break; who = target.deserializeAttachment(); }
+        else if (!coach && st.namesLocked) { this.send(ws, { t: "names", locked: true, refused: true, name: me.name }); break; }
+        who.name = name; target.serializeAttachment(who);
+        this.broadcast({ t: "rename", id: who.id, name });
+        break;
+      }
+      case "names": { // the coach turns name changes on or off for students
+        if (!coach) break;
+        st.namesLocked = !!m.locked; await this.save();
+        this.broadcast({ t: "names", locked: st.namesLocked });
+        break;
+      }
+      case "camoff": { // the coach can turn off someone's video
+        if (!coach) break;
+        const to = this.socketOf(String(m.to)); if (to) this.send(to, { t: "camoff", by: me.name });
+        break;
+      }
+      case "remove": { // the coach removes someone; they can't come back to this class
+        if (!coach) break;
+        const to = this.socketOf(String(m.to)); if (!to) break;
+        const a = to.deserializeAttachment() || {};
+        st.removed = st.removed || {}; st.removed[a.uid] = true; await this.save();
+        this.send(to, { t: "removed" }); try { to.close(4003, "Removed by the coach"); } catch (e) {}
+        this.broadcast({ t: "leave", id: a.id }, a.id);
+        break;
+      }
       case "lower": { if (!coach) break; const to = this.socketOf(String(m.to)); if (to) this.send(to, { t: "lower" }); break; }
       case "quiz-start": {
         if (!coach) break;
@@ -119,6 +174,7 @@ export class ClassRoom {
       }
       case "end": { // coach ends the class for everyone
         if (!coach) break;
+        st.live = false; await this.save(); // students wait again until the coach starts it again
         this.broadcast({ t: "ended" }, me.id);
         for (const w of this.ctx.getWebSockets()) if (w !== ws) { try { w.close(4001, "Class ended"); } catch (e) {} }
         break;

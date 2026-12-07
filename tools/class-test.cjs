@@ -41,7 +41,11 @@ function sock(url, cookie) {
   const ice = await S("/api/class/ice?room=" + room); ok(Array.isArray(ice.iceServers) && ice.iceServers.length >= 1, "video connection servers are listed");
 
   const wsBase = BASE.replace(/^http/, "ws") + "/api/class/ws?room=" + room;
+  ok((await S("/api/class/status?room=" + room)).live === false, "before the coach starts, the class is not live");
+  const early = new WebSocket(wsBase, { headers: { cookie: S.cookie() } }); const earlyRes = await new Promise((r) => { early.onopen = () => r("open"); early.onerror = () => r("refused"); });
+  ok(earlyRes === "refused", "students can't get in before the coach starts the class");
   const C = sock(`${wsBase}&t=${tk.t}&e=${tk.e}`); await C.ready; await sleep(400);
+  ok((await S("/api/class/status?room=" + room)).live === true, "the class is live once the coach is in");
   ok(C.last("welcome") && C.last("welcome").you.role === "coach", "coach joins the call");
   const St = sock(wsBase, S.cookie()); await St.ready; await sleep(500);
   const w = St.last("welcome"); ok(w && w.you.role === "student" && w.peers.length === 1, "student joins and sees the coach");
@@ -68,8 +72,20 @@ function sock(url, cookie) {
   ok(mine && mine.score === 1 && mine.done === 2, "coach sees the live score, and a puzzle can't be answered twice");
   C.send({ t: "quiz-end" }); await sleep(600);
   const saved = await S("/api/assignments"); ok(saved.quizzes.some((x) => x.title === "Test quiz" && x.score === 1 && x.total === 3), "the quiz score is kept on the student's dashboard");
+  C.send({ t: "camoff", to: w.you.id }); await sleep(300); ok(!!St.last("camoff"), "coach can turn off a student's video");
+  St.send({ t: "draw", pts: [[0.1, 0.1], [0.5, 0.5]], c: "#e0614e" }); await sleep(300); ok(!C.last("draw"), "students can't draw unless the coach allows it");
+  C.send({ t: "draw-who", who: "all" }); await sleep(200); St.send({ t: "draw", pts: [[0.1, 0.1], [0.5, 0.5]], c: "#e0614e" }); await sleep(300);
+  ok(C.last("draw") && St.last("draw-who").who === "all", "after the coach allows everyone, the student's drawing reaches the coach");
+  St.send({ t: "rename", name: "Kiddo" }); await sleep(300); ok(C.last("rename") && C.last("rename").name === "Kiddo", "students can change their name");
+  C.send({ t: "names", locked: true }); await sleep(200); St.send({ t: "rename", name: "Nope" }); await sleep(300);
+  ok(C.last("rename").name === "Kiddo" && St.last("names").refused, "the coach can stop name changes");
+  C.send({ t: "rename", to: w.you.id, name: "Sam" }); await sleep(300); ok(St.last("rename") && St.last("rename").name === "Sam", "the coach can rename a student");
+  C.send({ t: "remove", to: w.you.id }); await sleep(500);
+  ok(St.ws.readyState >= 2 && !!St.last("removed"), "the coach can remove a student");
+  const back = new WebSocket(wsBase, { headers: { cookie: S.cookie() } }); const backRes = await new Promise((r) => { back.onopen = () => r("open"); back.onerror = () => r("refused"); });
+  ok(backRes === "refused" && (await S("/api/class/status?room=" + room)).removed === true, "a removed student can't come back");
   C.send({ t: "end" }); await sleep(500);
-  ok(St.ws.readyState >= 2, "the coach can end the class for everyone");
+  ok((await S("/api/class/status?room=" + room)).live === false, "ending the class closes it");
   try { C.ws.close(); } catch (e) {}
 
   // homework

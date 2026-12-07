@@ -86,3 +86,27 @@
 .class-pop .btn-ghost { color: var(--ink, #14110f); border-color: #b9ab95; }
 .class-page h1, .class-page h2, .class-page h3 { color: var(--paper, #f4ead9); } .cl-modal-card, .cl-modal-card p { color: var(--ink, #14110f); }
 .class-page .btn-ghost { color: var(--paper, #f4ead9); border-color: #5a4f45; } .class-page .btn-ghost:hover { border-color: var(--gold, #c9973f); color: var(--gold-2, #e0b25c); } .class-page .cl-modal-card .btn-ghost { color: var(--ink, #14110f); border-color: #b9ab95; }
+
+/* stage + drawing */
+.cl-stageview { position: relative; }
+#stageScreen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; border-radius: 10px; }
+#drawLayer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; touch-action: none; }
+#drawLayer.on { pointer-events: auto; cursor: crosshair; }
+.cl-drawbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.cl-colors { display: inline-flex; gap: 6px; }
+.cl-colors button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+.cl-colors button.on { border-color: #fff; }
+.cl-drawwho { display: inline-flex; gap: 6px; align-items: center; font-size: .85rem; }
+.cl-drawwho select { padding: 7px 9px; border-radius: 9px; border: 1.5px solid var(--line-dark, #3a322b); background: rgba(255, 255, 255, .04); color: var(--paper); }
+.cl-drawwho select option { color: #111; }
+.btn.active { border-color: var(--gold, #c9973f) !important; color: var(--gold-2, #e0b25c) !important; }
+
+/* host and student views */
+.cl-role { font: 700 .72rem var(--sans, sans-serif); letter-spacing: .08em; text-transform: uppercase; padding: 4px 9px; border-radius: 999px; background: #2b241f; color: #c9bba6; }
+.role-coach .cl-role { background: var(--gold, #c9973f); color: var(--ink, #14110f); }
+.role-coach .cl-top { box-shadow: inset 0 -2px 0 var(--gold, #c9973f); }
+.role-coach #coachPanel { border-color: rgba(201, 151, 63, .55); }
+.role-student .cl-side { gap: 10px; }
+.role-student .cl-videos { grid-template-columns: 1fr; }
+#rename .ico { background: #8a8178; }
+.cl-check { display: flex; gap: 8px; align-items: center; font-size: .86rem; margin: 6px 0 10px; }

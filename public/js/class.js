@@ -63,6 +63,8 @@
       for (const id of [...peers.keys()]) dropPeer(id);
       if (leaving) return;
       if (e.code === 4001) return showLeft("The coach ended the class", "Thanks for coming!");
+      if (e.code === 4003) return showLeft("You were removed", "The coach removed you from this class.");
+      if (e.code === 1006 && me && me.role !== "coach" && !navigator.onLine) { /* offline: keep trying */ }
       if (e.code === 4000) return showLeft("Opened in another tab", "This class is open in another tab or device.");
       setTimeout(() => { if (!leaving) connect(); }, 2000);
     };
@@ -75,21 +77,34 @@
       case "welcome":
         me = m.you; sendState();
         $("coachPanel").hidden = me.role !== "coach"; $("coachBoardTools").hidden = me.role !== "coach"; $("hand").hidden = me.role === "coach";
+        // the coach hosts; students get a simpler view without the host controls
+        document.body.classList.toggle("role-coach", me.role === "coach"); document.body.classList.toggle("role-student", me.role !== "coach");
+        $("roleBadge").textContent = me.role === "coach" ? "Host" : "Student"; $("share").hidden = me.role !== "coach";
+        const savedName = localStorage.getItem("rf-class-name"); if (savedName && savedName !== me.name) { me.name = savedName; send({ t: "rename", name: savedName }); }
         selfTile();
         for (const p of m.peers) { addPeer(p); call(p.id); }
         if (m.board) showBoard(m.board); else if (me.role === "coach") pushBoard();
+        namesLocked = !!m.namesLocked; $("lockNames").checked = namesLocked; $("rename").hidden = me.role !== "coach" && namesLocked;
+        strokes = m.strokes || []; drawWho = m.drawWho || "coach"; drawPerm(); redraw();
         $("chatLog").innerHTML = ""; (m.chat || []).forEach(addChat);
         showQuiz(m.quiz);
         drawPeople();
         break;
-      case "join": addPeer(m.peer); drawPeople(); toast(m.peer.name + " joined", 2500); break;
-      case "leave": { const p = peers.get(m.id); if (p) toast(p.name + " left", 2500); dropPeer(m.id); drawPeople(); break; }
-      case "state": { const p = peers.get(m.id); if (p) { Object.assign(p.state, m); drawTile(p); drawPeople(); if (m.hand && me.role === "coach") toast(p.name + " raised their hand"); } break; }
+      case "join": addPeer(m.peer); drawPeople(); drawPerm(); toast(m.peer.name + " joined", 2500); break;
+      case "leave": { const p = peers.get(m.id); if (p) toast(p.name + " left", 2500); dropPeer(m.id); drawPeople(); drawPerm(); updateStage(); break; }
+      case "state": { const p = peers.get(m.id); if (p) { Object.assign(p.state, m); drawTile(p); drawPeople(); updateStage(); if (m.hand && me.role === "coach") toast(p.name + " raised their hand"); } break; }
       case "signal": onSignal(m.from, m.data); break;
       case "chat": addChat(m.line); break;
+      case "names": namesLocked = m.locked; if (me.role !== "coach") { $("rename").hidden = m.locked; if (m.refused) { me.name = m.name; selfTile(); toast("The coach turned off name changes."); } else toast(m.locked ? "The coach turned off name changes." : "You can change your name again."); } break;
+      case "rename": if (me && m.id === me.id) { if (m.name !== me.name) { me.name = m.name; localStorage.setItem("rf-class-name", m.name); selfTile(); toast("The coach changed your name to " + m.name); } break; } { const p = peers.get(m.id); if (p) { toast(p.name + " is now " + m.name, 2500); p.name = m.name; p.el.querySelector(".cl-off").textContent = initials(m.name); drawTile(p); drawPeople(); drawPerm(); } break; }
       case "board": showBoard(m.board); break;
+      case "draw": strokes.push(m.stroke); paint(m.stroke); break;
+      case "draw-clear": strokes = []; redraw(); break;
+      case "draw-who": drawWho = m.who; drawPerm(); break;
       case "ask": askPopup(m.what); break;
       case "muted": if (local.mic) { setMic(false); toast("The coach muted you. Unmute when you want to talk."); } break;
+      case "camoff": if (local.cam) { setCam(false); toast("The coach turned off your video. Turn it back on when you want."); } break;
+      case "removed": break;
       case "lower": if (local.hand) { local.hand = false; drawBar(); sendState(); } break;
       case "quiz": showQuiz(m.quiz); break;
       case "quiz-mine": if (quiz) { quiz.mine = m.mine; drawQuizHead(); } break;
@@ -103,7 +118,7 @@
     const el = document.createElement("div"); el.className = "cl-tile";
     el.innerHTML = `<video autoplay playsinline></video><span class="cl-off">${esc(initials(p.name))}</span><span class="cl-name"></span>`;
     $("videos").appendChild(el);
-    const peer = { id: p.id, name: p.name, role: p.role, el, stream: new MediaStream(), state: { mic: p.mic, cam: p.cam, hand: p.hand, screen: p.screen }, pending: [], pc: null };
+    const peer = { id: p.id, uid: p.uid, name: p.name, role: p.role, el, stream: new MediaStream(), state: { mic: p.mic, cam: p.cam, hand: p.hand, screen: p.screen }, pending: [], pc: null };
     el.querySelector("video").srcObject = peer.stream;
     peers.set(p.id, peer); makePc(peer); drawTile(peer);
   }
@@ -173,12 +188,12 @@
     drawBar(); sendState();
   }
   async function toggleShare() {
-    if (local.screen) { local.screen.stop(); local.screen = null; eachVideoSender(local.cam ? camTrack() : null); drawBar(); sendState(); return; }
+    if (local.screen) { local.screen.stop(); local.screen = null; eachVideoSender(local.cam ? camTrack() : null); drawBar(); sendState(); updateStage(); return; }
     try {
       const s = await navigator.mediaDevices.getDisplayMedia({ video: true });
       local.screen = s.getVideoTracks()[0];
       local.screen.onended = () => { if (local.screen) toggleShare(); };
-      eachVideoSender(local.screen); drawBar(); sendState();
+      eachVideoSender(local.screen); drawBar(); sendState(); showScreen = true; updateStage();
     } catch (e) { if (e && e.name !== "NotAllowedError") toast("Screen sharing is not available on this device."); }
   }
   function drawBar() {
@@ -188,6 +203,12 @@
     $("hand").classList.toggle("active", local.hand); $("hand").querySelector(".lbl").textContent = local.hand ? "Lower hand" : "Raise hand";
     selfTile();
   }
+  let namesLocked = false;
+  $("lockNames").onchange = () => send({ t: "names", locked: $("lockNames").checked });
+  $("rename").onclick = () => {
+    const n = (prompt("Your name in this class:", me ? me.name : "") || "").replace(/\s+/g, " ").trim().slice(0, 40); if (!n || !me) return;
+    me.name = n; localStorage.setItem("rf-class-name", n); send({ t: "rename", name: n }); selfTile(); toast("Your name is now " + n);
+  };
   $("mic").onclick = () => setMic(!local.mic);
   $("cam").onclick = () => setCam(!local.cam);
   $("share").onclick = toggleShare;
@@ -213,9 +234,12 @@
     if (!me || me.role !== "coach") return;
     const list = [...peers.values()].filter((p) => p.role !== "coach");
     $("peopleList").innerHTML = list.length ? list.map((p) => `<div class="cl-person"><b>${esc(p.name)}</b><small>${p.state.mic ? "Mic on" : "Muted"}, ${p.state.cam ? "camera on" : "camera off"}${p.state.hand ? ", hand up" : ""}</small>
-      <div class="cl-row">${p.state.mic ? `<button class="btn btn-ghost btn-sm" data-mute="${p.id}">Mute</button>` : `<button class="btn btn-ghost btn-sm" data-ask="mic" data-to="${p.id}">Ask to unmute</button>`}${p.state.cam ? "" : `<button class="btn btn-ghost btn-sm" data-ask="cam" data-to="${p.id}">Ask for camera</button>`}${p.state.hand ? `<button class="btn btn-ghost btn-sm" data-lower="${p.id}">Lower hand</button>` : ""}</div></div>`).join("") : `<p class="muted">No students here yet.</p>`;
+      <div class="cl-row">${p.state.mic ? `<button class="btn btn-ghost btn-sm" data-mute="${p.id}">Mute</button>` : `<button class="btn btn-ghost btn-sm" data-ask="mic" data-to="${p.id}">Ask to unmute</button>`}${p.state.cam ? "" : `<button class="btn btn-ghost btn-sm" data-ask="cam" data-to="${p.id}">Ask for camera</button>`}${p.state.cam ? `<button class="btn btn-ghost btn-sm" data-camoff="${p.id}">Stop video</button>` : ""}${p.state.hand ? `<button class="btn btn-ghost btn-sm" data-lower="${p.id}">Lower hand</button>` : ""}<button class="btn btn-ghost btn-sm" data-rename="${p.id}">Rename</button><button class="btn btn-ghost btn-sm cl-danger" data-remove="${p.id}">Remove</button></div></div>`).join("") : `<p class="muted">No students here yet.</p>`;
     $("peopleList").querySelectorAll("[data-ask]").forEach((b) => (b.onclick = () => { send({ t: "ask", to: b.dataset.to, what: b.dataset.ask }); toast("Asked. They will see a popup."); }));
     $("peopleList").querySelectorAll("[data-mute]").forEach((b) => (b.onclick = () => send({ t: "mute", to: b.dataset.mute })));
+    $("peopleList").querySelectorAll("[data-rename]").forEach((b) => (b.onclick = () => { const p = peers.get(b.dataset.rename); const n = (prompt("New name for " + (p ? p.name : "this student") + ":", p ? p.name : "") || "").trim().slice(0, 40); if (n) send({ t: "rename", to: b.dataset.rename, name: n }); }));
+    $("peopleList").querySelectorAll("[data-camoff]").forEach((b) => (b.onclick = () => send({ t: "camoff", to: b.dataset.camoff })));
+    $("peopleList").querySelectorAll("[data-remove]").forEach((b) => (b.onclick = () => { const p = peers.get(b.dataset.remove); if (confirm("Remove " + (p ? p.name : "this person") + " from the class? They can't come back to this class.")) send({ t: "remove", to: b.dataset.remove }); }));
     $("peopleList").querySelectorAll("[data-lower]").forEach((b) => (b.onclick = () => send({ t: "lower", to: b.dataset.lower })));
   }
   $("muteAll").onclick = () => { send({ t: "mute", to: "all" }); toast("Everyone was muted."); };
@@ -257,6 +281,53 @@
     try { const s = Chess.fromFEN(f.trim()); bHist.push({ s: bs, last: bLast }); bs = s; bLast = []; board.set(bs, { last: [] }); board.lock(false); pushBoard(); } catch (e) { toast("That position is not valid."); }
   };
   let noteT = null; $("bNote").oninput = () => { clearTimeout(noteT); noteT = setTimeout(pushBoard, 500); };
+
+  /* ---------- the stage: the board or a shared screen, and drawing on it ---------- */
+  let strokes = [], drawWho = "coach", drawing = false, pen = "#e0614e", showScreen = true, cur = null;
+  const cv = $("drawLayer"), cx = cv.getContext("2d");
+  function sharer() { if (local.screen) return { self: true }; for (const p of peers.values()) if (p.state.screen) return p; return null; }
+  function updateStage() {
+    const s = sharer(), v = $("stageScreen");
+    $("stageSwap").hidden = !s;
+    const onScreen = !!s && showScreen;
+    if (onScreen) { const src = s.self ? new MediaStream([local.screen]) : s.stream; if (v.srcObject !== src) v.srcObject = src; }
+    v.hidden = !onScreen; $("sharedBoard").style.visibility = onScreen ? "hidden" : "";
+    $("stageSwap").textContent = onScreen ? "Show the board" : "Show the shared screen";
+    setTimeout(sizeCanvas, 50);
+  }
+  $("stageSwap").onclick = () => { showScreen = !showScreen; updateStage(); };
+  function canDraw() { return me && (me.role === "coach" || drawWho === "all" || drawWho === me.uid); }
+  function drawPerm() {
+    const ok = canDraw();
+    $("drawBtn").hidden = !ok; $("drawColors").hidden = !ok || !drawing; $("drawClear").hidden = !(me && me.role === "coach");
+    if (!ok && drawing) setDrawing(false);
+    $("drawWhoBox").hidden = !(me && me.role === "coach");
+    if (me && me.role === "coach") {
+      const opts = [["coach", "Only me"], ["all", "Everyone"], ["none", "No one"], ...[...peers.values()].filter((p) => p.role !== "coach").map((p) => [p.uid || "", "Only " + p.name])].filter((o) => o[0]);
+      $("drawWho").innerHTML = opts.map(([v, t]) => '<option value="' + esc(v) + '"' + (v === drawWho ? " selected" : "") + ">" + esc(t) + "</option>").join("");
+    }
+    $("drawState").textContent = me && me.role !== "coach" ? (ok ? "The coach lets you draw." : "") : "";
+  }
+  $("drawWho").onchange = () => { drawWho = $("drawWho").value; send({ t: "draw-who", who: drawWho }); };
+  function setDrawing(on) { drawing = on; cv.classList.toggle("on", on); $("drawBtn").classList.toggle("active", on); $("drawBtn").textContent = on ? "Stop drawing" : "Draw"; $("drawColors").hidden = !on; }
+  $("drawBtn").onclick = () => setDrawing(!drawing);
+  $("drawColors").querySelectorAll("button").forEach((b) => { b.style.background = b.dataset.c; b.onclick = () => { pen = b.dataset.c; $("drawColors").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); }; });
+  $("drawClear").onclick = () => { strokes = []; redraw(); send({ t: "draw-clear" }); };
+  function sizeCanvas() { const r = $("stageView").getBoundingClientRect(); const dpr = window.devicePixelRatio || 1; cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); redraw(); }
+  function paint(s) {
+    if (!s || !s.pts || s.pts.length < 2) return;
+    cx.strokeStyle = s.c; cx.lineWidth = Math.max(3, cv.width / 160); cx.lineCap = "round"; cx.lineJoin = "round";
+    cx.beginPath(); cx.moveTo(s.pts[0][0] * cv.width, s.pts[0][1] * cv.height);
+    for (const p of s.pts.slice(1)) cx.lineTo(p[0] * cv.width, p[1] * cv.height);
+    cx.stroke();
+  }
+  function redraw() { cx.clearRect(0, 0, cv.width, cv.height); strokes.forEach(paint); }
+  const ptOf = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  cv.addEventListener("pointerdown", (e) => { if (!drawing || !canDraw()) return; cv.setPointerCapture(e.pointerId); cur = { pts: [ptOf(e)], c: pen }; e.preventDefault(); });
+  cv.addEventListener("pointermove", (e) => { if (!cur) return; cur.pts.push(ptOf(e)); if (cur.pts.length > 400) cur.pts.shift(); redraw(); paint(cur); });
+  const endStroke = () => { if (!cur) return; if (cur.pts.length > 1) { strokes.push(cur); send({ t: "draw", pts: cur.pts, c: cur.c }); } cur = null; redraw(); };
+  cv.addEventListener("pointerup", endStroke); cv.addEventListener("pointercancel", endStroke);
+  window.addEventListener("resize", sizeCanvas);
 
   /* ---------- quizzes ---------- */
   let quiz = null, qAt = 0, qPlayer = null;
@@ -334,10 +405,23 @@
   if (!room) { $("clTitle").textContent = "No class picked"; return; }
   if (await loadInfo()) await startMedia();
   else startMedia();
+  async function waitForCoach() {
+    if (info.role === "coach") return true;
+    for (;;) {
+      const r = await fetch("/api/class/status?room=" + encodeURIComponent(room) + auth).then((x) => x.json()).catch(() => ({}));
+      if (r.removed) { $("clMsg").hidden = false; $("clMsg").textContent = "The coach removed you from this class."; return false; }
+      if (r.live) return true;
+      if (r.error) { $("clMsg").hidden = false; $("clMsg").textContent = r.error; return false; }
+      $("clMsg").hidden = false; $("clMsg").textContent = "Waiting for the coach to start the class. You will go in by yourself as soon as it starts.";
+      $("joinBtn").textContent = "Waiting for the coach...";
+      await new Promise((ok) => setTimeout(ok, 4000));
+    }
+  }
   $("joinBtn").onclick = async () => {
     $("joinBtn").disabled = true;
+    if (!(await waitForCoach())) return;
     try { const r = await fetch("/api/class/ice?room=" + encodeURIComponent(room)).then((x) => x.json()); if (r.iceServers) iceServers = r.iceServers; } catch (e) {}
     $("lobby").hidden = true; $("room").hidden = false;
-    drawBar(); connect();
+    drawBar(); connect(); setTimeout(sizeCanvas, 300);
   };
 })();

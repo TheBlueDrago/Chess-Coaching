@@ -296,6 +296,13 @@ export default {
         const h = new Headers(req.headers); h.set("x-who", JSON.stringify(r.who));
         return stub.fetch(new Request(req.url, { headers: h }));
       }
+      if (route === "GET /api/class/status") { // is the class started (the coach is in)?
+        const r = await classWho(req, env, url, user);
+        if (r.error) return err(r.error, r.status);
+        const stub = env.ROOMS.get(env.ROOMS.idFromName(r.room));
+        const res = await stub.fetch(new Request("https://room/status", { headers: { "x-who": JSON.stringify(r.who) } }));
+        return json(await res.json());
+      }
       if (route === "GET /api/class/info") {
         const r = await classWho(req, env, url, user);
         if (r.error) return err(r.error, r.status, r.info ? { date: r.info.date, time: r.info.time, title: r.info.title } : {});
