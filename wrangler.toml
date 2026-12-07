@@ -34,3 +34,14 @@ crons = ["*/30 * * * *"]
 
 [observability]
 enabled = true
+
+# Online classroom: one Durable Object per class (free plan: SQLite-backed)
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "ClassRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ClassRoom"]
+# Optional, for students on strict networks: Cloudflare TURN key (owner sets)
+#   npx wrangler secret put TURN_KEY_ID ; npx wrangler secret put TURN_KEY_API_TOKEN

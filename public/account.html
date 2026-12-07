@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Your account | Royal Fork Chess Coaching</title>
-  <meta name="description" content="Your Royal Fork Chess Coaching account.">
+  <title>My dashboard | Royal Fork Chess Coaching</title>
+  <meta name="description" content="Your Royal Fork Chess Coaching dashboard.">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#14110f">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -29,16 +29,19 @@
   <main class="app-main">
 
     <div class="app-wrap" id="acct">
-      <div class="app-head"><h1 id="hello">Your account</h1><p id="helloSub">Loading...</p></div>
+      <div class="app-head"><h1 id="hello">My dashboard</h1><p id="helloSub">Loading...</p></div>
       <div id="flash"></div>
       <div class="acct-grid">
         <div>
+          <section class="panel" id="progPanel"><h2>Your progress</h2><div class="dash-stats" id="dashStats"></div></section>
+          <section class="panel" id="hwPanel"><h2>Homework from the coach</h2><div class="bk-list" id="hwList"><p class="muted">Loading...</p></div></section>
           <section class="panel" id="planPanel"><h2>Membership</h2><div id="planBody"></div></section>
           <section class="panel"><h2>Your lessons</h2><div class="bk-list" id="bkList"><p class="muted">Loading...</p></div><a class="btn btn-gold btn-sm" href="book.html" style="margin-top:16px">Book a lesson</a></section>
           <section class="panel" id="mcBox" hidden><h2>Master classes</h2><p class="muted">A complimentary group class for Master members. Tap "I'm coming" so the coach knows. If nobody signs up, it is canceled.</p><div class="bk-list" id="mcList"><p class="muted">Loading...</p></div></section>
         </div>
         <div>
           <section class="panel"><h2>Train</h2><div class="quick" id="quick"></div></section>
+          <section class="panel"><h2>Class quiz scores</h2><div class="bk-list" id="qzList"><p class="muted">Loading...</p></div></section>
           <section class="panel"><h2>Account</h2><p id="acctEmail" class="muted"></p><button class="btn btn-ghost btn-sm" id="logoutBtn">Log out</button></section>
         </div>
       </div>

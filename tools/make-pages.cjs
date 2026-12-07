@@ -16,7 +16,7 @@ function page({ file, title, desc, on, body, scripts = [], board = false }) {
   <meta name="description" content="${desc}">${["admin.html", "account.html"].includes(file) ? `
   <meta name="robots" content="noindex">` : ""}
   <meta name="theme-color" content="#14110f">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">${["book.html", "puzzles.html", "play.html", "courses.html"].includes(file) ? `
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">${["book.html", "puzzles.html", "play.html", "courses.html", "homework.html"].includes(file) ? `
   <style>.gate-wait body{visibility:hidden}</style><script src="js/gate.js"></script>` : ""}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,7 +24,7 @@ function page({ file, title, desc, on, body, scripts = [], board = false }) {
   <link rel="stylesheet" href="styles.css">
   ${board ? '<link rel="stylesheet" href="assess.css">\n  ' : ""}<link rel="stylesheet" href="pages.css">
 </head>
-<body class="app-page"${["book.html", "puzzles.html", "play.html", "courses.html"].includes(file) ? " data-need-login" : ""}>
+<body class="app-page"${["book.html", "puzzles.html", "play.html", "courses.html", "homework.html"].includes(file) ? " data-need-login" : ""}>
   <header class="nav">
     <a class="brand" href="index.html" aria-label="Royal Fork Chess Coaching home">${KNIGHT}<span>Royal Fork Chess Coaching</span></a>
     <button class="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
@@ -91,18 +91,21 @@ page({ file: "signup.html", title: "Sign up", desc: "Create a free Royal Fork Ch
     </div>` });
 
 /* ---------- account ---------- */
-page({ file: "account.html", title: "Your account", desc: "Your Royal Fork Chess Coaching account.", scripts: ["js/account.js"], body: `
+page({ file: "account.html", title: "My dashboard", desc: "Your Royal Fork Chess Coaching dashboard.", scripts: ["js/account.js"], body: `
     <div class="app-wrap" id="acct">
-      <div class="app-head"><h1 id="hello">Your account</h1><p id="helloSub">Loading...</p></div>
+      <div class="app-head"><h1 id="hello">My dashboard</h1><p id="helloSub">Loading...</p></div>
       <div id="flash"></div>
       <div class="acct-grid">
         <div>
+          <section class="panel" id="progPanel"><h2>Your progress</h2><div class="dash-stats" id="dashStats"></div></section>
+          <section class="panel" id="hwPanel"><h2>Homework from the coach</h2><div class="bk-list" id="hwList"><p class="muted">Loading...</p></div></section>
           <section class="panel" id="planPanel"><h2>Membership</h2><div id="planBody"></div></section>
           <section class="panel"><h2>Your lessons</h2><div class="bk-list" id="bkList"><p class="muted">Loading...</p></div><a class="btn btn-gold btn-sm" href="book.html" style="margin-top:16px">Book a lesson</a></section>
           <section class="panel" id="mcBox" hidden><h2>Master classes</h2><p class="muted">A complimentary group class for Master members. Tap "I'm coming" so the coach knows. If nobody signs up, it is canceled.</p><div class="bk-list" id="mcList"><p class="muted">Loading...</p></div></section>
         </div>
         <div>
           <section class="panel"><h2>Train</h2><div class="quick" id="quick"></div></section>
+          <section class="panel"><h2>Class quiz scores</h2><div class="bk-list" id="qzList"><p class="muted">Loading...</p></div></section>
           <section class="panel"><h2>Account</h2><p id="acctEmail" class="muted"></p><button class="btn btn-ghost btn-sm" id="logoutBtn">Log out</button></section>
         </div>
       </div>
@@ -240,6 +243,10 @@ page({ file: "admin.html", title: "Coach dashboard", desc: "Coach dashboard.", s
             <form class="inline-form" id="creditForm"><input name="email" type="email" placeholder="Student email" required><select name="len"><option value="30">30 min</option><option value="60">1 hour</option></select><input name="n" type="number" value="1" min="-10" max="10" style="width:70px" aria-label="How many"><button class="btn btn-gold btn-sm">Add make-up</button></form>
             <form class="inline-form" id="courseForm" style="margin-top:10px"><input name="email" type="email" placeholder="Student email" required><select name="course"><option value="tactics">Tactics Toolkit</option><option value="openings">Openings Made Simple</option><option value="endgames">Endgame Essentials</option></select><button class="btn btn-gold btn-sm">Give course</button></form></section>
         </div>
+        <section class="panel"><h2>Homework and quizzes</h2><p>Send a student puzzles to practice. They see it on their dashboard, and you see the score here. In an online class, use the Quiz box to quiz everyone live.</p>
+          <form class="inline-form" id="hwForm"><input name="email" type="email" placeholder="Student email" required><input name="title" placeholder="Title, like Forks practice" maxlength="80"><input name="count" type="number" min="1" max="20" value="5" title="Number of puzzles"><input name="rating" type="number" min="400" max="2400" step="50" placeholder="Rating (blank: theirs)"><select name="kind"><option value="all">Both kinds</option><option value="mate">Checkmates</option><option value="win">Win material</option></select><input name="note" placeholder="Note for the student" maxlength="300"><button class="btn btn-gold btn-sm">Send homework</button></form>
+          <div class="table-wrap"><table class="admin-table" id="hwTable"></table></div>
+          <div class="table-wrap" style="margin-top:14px"><table class="admin-table" id="qzTable"></table></div></section>
         <section class="panel"><h2>Students</h2><div class="table-wrap"><table class="admin-table" id="userTable"></table></div></section>
         <p class="form-err" id="adminMsg"></p>
       </div>
@@ -337,3 +344,18 @@ page({ file: "404.html", title: "Page not found", desc: "This page does not exis
       <p class="muted">The page you were looking for is not here. Maybe it moved, or the link has a typo.</p>
       <p style="margin-top:22px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><a class="btn btn-gold" href="index.html">Home</a><a class="btn btn-ghost" href="book.html">Book a lesson</a><a class="btn btn-ghost" href="puzzles.html">Puzzles</a></p>
     </section>` });
+
+page({ file: "homework.html", title: "Homework", desc: "Puzzles your coach assigned.", board: true, scripts: ["js/engine.js", "js/board.js", "js/homework.js"], body: `
+    <div class="trainer" id="trainer">
+      <div class="board-col"><div id="hwBoard"></div></div>
+      <aside class="side">
+        <p class="side-meta" id="hwCount">Homework</p>
+        <h2 class="side-title" id="hwTitle">Loading...</h2>
+        <p class="muted" id="hwNote"></p>
+        <p class="task"><b>Your turn:</b> <span id="hwTask"></span></p>
+        <div class="pz-msg" id="hwMsg" role="status" aria-live="polite"></div>
+        <div class="side-btns"><button class="btn btn-ghost btn-sm" id="hwSkip">Show the answer</button><button class="btn btn-gold btn-sm" id="hwNext" hidden>Next puzzle</button></div>
+        <p class="muted small-note" style="margin-top:12px">Each puzzle counts once, and your answers are saved as you go, so you can stop and come back.</p>
+        <a class="btn btn-ghost btn-sm" href="account.html" style="margin-top:10px">Back to my dashboard</a>
+      </aside>
+    </div>` });

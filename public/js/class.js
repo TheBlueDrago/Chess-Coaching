@@ -1,0 +1,343 @@
+// The online classroom: video call (person to person, WebRTC), the coach's shared board, chat,
+// raise hand, screen share, the coach's "please unmute / show your camera" requests, and quizzes.
+(async function () {
+  const qs = new URLSearchParams(location.search), room = qs.get("room") || "";
+  const auth = qs.get("t") ? "&t=" + encodeURIComponent(qs.get("t")) + "&e=" + encodeURIComponent(qs.get("e") || "") : "";
+  const $ = (id) => document.getElementById(id);
+  const fmtT = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+  const fmtD = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+  let info = null, me = null, ws = null, iceServers = [{ urls: "stun:stun.cloudflare.com:3478" }], leaving = false;
+  let local = { stream: new MediaStream(), mic: true, cam: true, screen: null, hand: false };
+  const peers = new Map(); // id -> { pc, name, role, el, stream, state, pending: [] }
+
+  function toast(t, ms = 4000) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), ms); }
+
+  /* ---------- lobby ---------- */
+  async function loadInfo() {
+    const r = await fetch("/api/class/info?room=" + encodeURIComponent(room) + auth, { credentials: "same-origin" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      $("clTitle").textContent = j.title || "Online class";
+      if (j.date) $("clWhen").textContent = `${fmtD(j.date)}, ${fmtT(j.time)} CT`;
+      const m = $("clMsg"); m.hidden = false; m.textContent = j.error || "This class can't be opened.";
+      if (/opens 15 minutes/.test(j.error || "")) setTimeout(loadInfo, 30000); // check again until it opens
+      return false;
+    }
+    info = j; $("clMsg").hidden = true;
+    $("clTitle").textContent = j.title; $("clWhen").textContent = `${fmtD(j.date)}, ${fmtT(j.time)} CT, ${j.len} minutes`;
+    $("roomTitle").textContent = j.title;
+    $("joinBtn").disabled = false;
+    return true;
+  }
+  async function startMedia() {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: { width: { ideal: 640 }, height: { ideal: 480 } } });
+      s.getTracks().forEach((t) => local.stream.addTrack(t));
+    } catch (e) {
+      try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach((t) => local.stream.addTrack(t)); local.cam = false; toast("No camera found, or it is blocked. You can still join with sound."); }
+      catch (e2) { local.mic = false; local.cam = false; toast("Your camera and microphone are blocked. You can still watch, chat and do quizzes."); }
+    }
+    $("preview").srcObject = local.stream; drawLobby();
+  }
+  const audioTrack = () => local.stream.getAudioTracks()[0] || null;
+  const camTrack = () => local.stream.getVideoTracks()[0] || null;
+  function drawLobby() {
+    $("lobMic").classList.toggle("on", local.mic); $("lobMic").textContent = local.mic ? "Microphone on" : "Microphone off";
+    $("lobCam").classList.toggle("on", local.cam); $("lobCam").textContent = local.cam ? "Camera on" : "Camera off";
+    $("previewOff").hidden = local.cam && !!camTrack();
+    if (audioTrack()) audioTrack().enabled = local.mic;
+    if (camTrack()) camTrack().enabled = local.cam;
+  }
+  $("lobMic").onclick = () => { if (!audioTrack()) return toast("No microphone found."); local.mic = !local.mic; drawLobby(); };
+  $("lobCam").onclick = () => { if (!camTrack()) return toast("No camera found."); local.cam = !local.cam; drawLobby(); };
+
+  /* ---------- the call ---------- */
+  function connect() {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    ws = new WebSocket(`${proto}//${location.host}/api/class/ws?room=${encodeURIComponent(room)}${auth}`);
+    $("netState").textContent = "Connecting...";
+    ws.onopen = () => { $("netState").textContent = "Connected"; };
+    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } onMsg(m); };
+    ws.onclose = (e) => {
+      $("netState").textContent = "Reconnecting...";
+      for (const id of [...peers.keys()]) dropPeer(id);
+      if (leaving) return;
+      if (e.code === 4001) return showLeft("The coach ended the class", "Thanks for coming!");
+      if (e.code === 4000) return showLeft("Opened in another tab", "This class is open in another tab or device.");
+      setTimeout(() => { if (!leaving) connect(); }, 2000);
+    };
+  }
+  const send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+  const sendState = () => send({ t: "state", mic: local.mic, cam: local.cam, hand: local.hand, screen: !!local.screen });
+
+  function onMsg(m) {
+    switch (m.t) {
+      case "welcome":
+        me = m.you; sendState();
+        $("coachPanel").hidden = me.role !== "coach"; $("coachBoardTools").hidden = me.role !== "coach"; $("hand").hidden = me.role === "coach";
+        selfTile();
+        for (const p of m.peers) { addPeer(p); call(p.id); }
+        if (m.board) showBoard(m.board); else if (me.role === "coach") pushBoard();
+        $("chatLog").innerHTML = ""; (m.chat || []).forEach(addChat);
+        showQuiz(m.quiz);
+        drawPeople();
+        break;
+      case "join": addPeer(m.peer); drawPeople(); toast(m.peer.name + " joined", 2500); break;
+      case "leave": { const p = peers.get(m.id); if (p) toast(p.name + " left", 2500); dropPeer(m.id); drawPeople(); break; }
+      case "state": { const p = peers.get(m.id); if (p) { Object.assign(p.state, m); drawTile(p); drawPeople(); if (m.hand && me.role === "coach") toast(p.name + " raised their hand"); } break; }
+      case "signal": onSignal(m.from, m.data); break;
+      case "chat": addChat(m.line); break;
+      case "board": showBoard(m.board); break;
+      case "ask": askPopup(m.what); break;
+      case "muted": if (local.mic) { setMic(false); toast("The coach muted you. Unmute when you want to talk."); } break;
+      case "lower": if (local.hand) { local.hand = false; drawBar(); sendState(); } break;
+      case "quiz": showQuiz(m.quiz); break;
+      case "quiz-mine": if (quiz) { quiz.mine = m.mine; drawQuizHead(); } break;
+      case "quiz-scores": if (quiz) { quiz.scores = m.scores; drawScores(); } break;
+      case "ended": break;
+    }
+  }
+
+  function addPeer(p) {
+    if (peers.has(p.id)) return;
+    const el = document.createElement("div"); el.className = "cl-tile";
+    el.innerHTML = `<video autoplay playsinline></video><span class="cl-off">${esc(initials(p.name))}</span><span class="cl-name"></span>`;
+    $("videos").appendChild(el);
+    const peer = { id: p.id, name: p.name, role: p.role, el, stream: new MediaStream(), state: { mic: p.mic, cam: p.cam, hand: p.hand, screen: p.screen }, pending: [], pc: null };
+    el.querySelector("video").srcObject = peer.stream;
+    peers.set(p.id, peer); makePc(peer); drawTile(peer);
+  }
+  const initials = (n) => String(n || "?").split(" ").map((x) => x[0]).join("").slice(0, 2).toUpperCase();
+  function makePc(peer) {
+    const pc = new RTCPeerConnection({ iceServers });
+    peer.pc = pc;
+    pc.onicecandidate = (e) => { if (e.candidate) send({ t: "signal", to: peer.id, data: { candidate: e.candidate } }); };
+    pc.ontrack = (e) => { peer.stream.addTrack(e.track); e.track.onunmute = () => drawTile(peer); drawTile(peer); };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === "failed") { try { pc.restartIce(); } catch (e) {} } };
+  }
+  // one audio and one video line per person; turning things on and off swaps the track, no new call needed
+  function attachLocal(pc) {
+    const tr = pc.getTransceivers();
+    const a = tr.find((t) => t.receiver.track.kind === "audio"), v = tr.find((t) => t.receiver.track.kind === "video");
+    if (a) { a.direction = "sendrecv"; a.sender.replaceTrack(audioTrack()); }
+    if (v) { v.direction = "sendrecv"; v.sender.replaceTrack(local.screen || (local.cam ? camTrack() : null)); }
+  }
+  async function call(id) { // the newcomer calls everyone already in the class
+    const peer = peers.get(id); if (!peer) return;
+    peer.pc.addTransceiver("audio", { direction: "sendrecv" }); peer.pc.addTransceiver("video", { direction: "sendrecv" });
+    attachLocal(peer.pc);
+    await peer.pc.setLocalDescription(await peer.pc.createOffer());
+    send({ t: "signal", to: id, data: { sdp: peer.pc.localDescription } });
+  }
+  async function onSignal(from, d) {
+    let peer = peers.get(from); if (!peer) return;
+    const pc = peer.pc;
+    try {
+      if (d.sdp) {
+        await pc.setRemoteDescription(d.sdp);
+        if (d.sdp.type === "offer") { attachLocal(pc); await pc.setLocalDescription(await pc.createAnswer()); send({ t: "signal", to: from, data: { sdp: pc.localDescription } }); }
+        for (const c of peer.pending.splice(0)) await pc.addIceCandidate(c).catch(() => {});
+      } else if (d.candidate) {
+        if (pc.remoteDescription) await pc.addIceCandidate(d.candidate).catch(() => {}); else peer.pending.push(d.candidate);
+      }
+    } catch (e) {}
+  }
+  function dropPeer(id) { const p = peers.get(id); if (!p) return; try { p.pc.close(); } catch (e) {} p.el.remove(); peers.delete(id); }
+  function eachVideoSender(track) { for (const p of peers.values()) { const t = p.pc.getTransceivers().find((x) => x.receiver.track.kind === "video"); if (t) t.sender.replaceTrack(track).catch(() => {}); } }
+
+  function selfTile() {
+    let el = $("selfTile");
+    if (!el) { el = document.createElement("div"); el.id = "selfTile"; el.className = "cl-tile self"; el.innerHTML = `<video autoplay playsinline muted></video><span class="cl-off"></span><span class="cl-name"></span>`; $("videos").prepend(el); }
+    el.querySelector("video").srcObject = local.screen ? new MediaStream([local.screen]) : local.stream;
+    el.querySelector(".cl-off").textContent = initials(me ? me.name : "You");
+    el.classList.toggle("nocam", !(local.screen || (local.cam && camTrack())));
+    el.querySelector(".cl-name").innerHTML = `${esc(me ? me.name : "You")} (you)${local.mic ? "" : ' <i class="cl-muted">Muted</i>'}${local.hand ? ' <i class="cl-handi">Hand up</i>' : ""}`;
+  }
+  function drawTile(p) {
+    const s = p.state, hasVideo = p.stream.getVideoTracks().some((t) => t.readyState === "live" && !t.muted);
+    p.el.classList.toggle("nocam", !(s.cam || s.screen) || !hasVideo);
+    p.el.classList.toggle("hand", !!s.hand);
+    p.el.querySelector(".cl-name").innerHTML = `${esc(p.name)}${p.role === "coach" ? " (coach)" : ""}${s.mic ? "" : ' <i class="cl-muted">Muted</i>'}${s.hand ? ' <i class="cl-handi">Hand up</i>' : ""}${s.screen ? ' <i class="cl-handi">Sharing screen</i>' : ""}`;
+  }
+
+  /* ---------- bottom bar ---------- */
+  function setMic(on) { if (on && !audioTrack()) return toast("No microphone found, or it is blocked."); local.mic = on; if (audioTrack()) audioTrack().enabled = on; drawBar(); sendState(); }
+  async function setCam(on) {
+    if (on && !camTrack()) {
+      try { const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } } }); local.stream.addTrack(s.getVideoTracks()[0]); }
+      catch (e) { return toast("Your camera is blocked or missing."); }
+    }
+    local.cam = on;
+    if (camTrack()) camTrack().enabled = on;
+    if (!local.screen) eachVideoSender(on ? camTrack() : null);
+    drawBar(); sendState();
+  }
+  async function toggleShare() {
+    if (local.screen) { local.screen.stop(); local.screen = null; eachVideoSender(local.cam ? camTrack() : null); drawBar(); sendState(); return; }
+    try {
+      const s = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      local.screen = s.getVideoTracks()[0];
+      local.screen.onended = () => { if (local.screen) toggleShare(); };
+      eachVideoSender(local.screen); drawBar(); sendState();
+    } catch (e) { if (e && e.name !== "NotAllowedError") toast("Screen sharing is not available on this device."); }
+  }
+  function drawBar() {
+    const set = (id, on, a, b) => { $(id).classList.toggle("off", !on); $(id).querySelector(".lbl").textContent = on ? a : b; };
+    set("mic", local.mic, "Mute", "Unmute"); set("cam", local.cam, "Stop video", "Start video");
+    $("share").classList.toggle("active", !!local.screen); $("share").querySelector(".lbl").textContent = local.screen ? "Stop sharing" : "Share screen";
+    $("hand").classList.toggle("active", local.hand); $("hand").querySelector(".lbl").textContent = local.hand ? "Lower hand" : "Raise hand";
+    selfTile();
+  }
+  $("mic").onclick = () => setMic(!local.mic);
+  $("cam").onclick = () => setCam(!local.cam);
+  $("share").onclick = toggleShare;
+  $("hand").onclick = () => { local.hand = !local.hand; drawBar(); sendState(); };
+  $("leave").onclick = () => { if (me && me.role === "coach") { if (!confirm("Leave the class? (End class closes it for everyone.)")) return; } showLeft("You left the class", "You can rejoin while the class is on."); };
+  function showLeft(title, msg) {
+    leaving = true; try { ws && ws.close(); } catch (e) {}
+    for (const id of [...peers.keys()]) dropPeer(id);
+    local.stream.getTracks().forEach((t) => t.stop()); local.stream = new MediaStream();
+    if (local.screen) { local.screen.stop(); local.screen = null; }
+    $("room").hidden = true; $("left").hidden = false; $("leftTitle").textContent = title; $("leftMsg").textContent = msg;
+  }
+  $("rejoin").onclick = () => location.reload();
+
+  /* ---------- the coach's requests ---------- */
+  function askPopup(what) {
+    $("askText").textContent = what === "cam" ? "The coach is asking you to turn on your camera." : "The coach is asking you to unmute your microphone.";
+    $("askModal").hidden = false;
+    $("askYes").onclick = () => { $("askModal").hidden = true; what === "cam" ? setCam(true) : setMic(true); };
+    $("askNo").onclick = () => ($("askModal").hidden = true);
+  }
+  function drawPeople() {
+    if (!me || me.role !== "coach") return;
+    const list = [...peers.values()].filter((p) => p.role !== "coach");
+    $("peopleList").innerHTML = list.length ? list.map((p) => `<div class="cl-person"><b>${esc(p.name)}</b><small>${p.state.mic ? "Mic on" : "Muted"}, ${p.state.cam ? "camera on" : "camera off"}${p.state.hand ? ", hand up" : ""}</small>
+      <div class="cl-row">${p.state.mic ? `<button class="btn btn-ghost btn-sm" data-mute="${p.id}">Mute</button>` : `<button class="btn btn-ghost btn-sm" data-ask="mic" data-to="${p.id}">Ask to unmute</button>`}${p.state.cam ? "" : `<button class="btn btn-ghost btn-sm" data-ask="cam" data-to="${p.id}">Ask for camera</button>`}${p.state.hand ? `<button class="btn btn-ghost btn-sm" data-lower="${p.id}">Lower hand</button>` : ""}</div></div>`).join("") : `<p class="muted">No students here yet.</p>`;
+    $("peopleList").querySelectorAll("[data-ask]").forEach((b) => (b.onclick = () => { send({ t: "ask", to: b.dataset.to, what: b.dataset.ask }); toast("Asked. They will see a popup."); }));
+    $("peopleList").querySelectorAll("[data-mute]").forEach((b) => (b.onclick = () => send({ t: "mute", to: b.dataset.mute })));
+    $("peopleList").querySelectorAll("[data-lower]").forEach((b) => (b.onclick = () => send({ t: "lower", to: b.dataset.lower })));
+  }
+  $("muteAll").onclick = () => { send({ t: "mute", to: "all" }); toast("Everyone was muted."); };
+  $("endClass").onclick = () => { if (confirm("End the class for everyone?")) { send({ t: "end" }); setTimeout(() => showLeft("Class ended", "You ended the class for everyone."), 300); } };
+
+  /* ---------- chat ---------- */
+  function addChat(l) {
+    const d = document.createElement("p"); d.className = "cl-msg" + (l.role === "coach" ? " coach" : "");
+    d.innerHTML = `<b>${esc(l.from)}${l.role === "coach" ? " (coach)" : ""}</b> ${esc(l.text)}`;
+    $("chatLog").appendChild(d); $("chatLog").scrollTop = $("chatLog").scrollHeight;
+  }
+  $("chatForm").onsubmit = (e) => { e.preventDefault(); const v = $("chatIn").value.trim(); if (!v) return; send({ t: "chat", text: v }); $("chatIn").value = ""; };
+
+  /* ---------- the shared board (the coach moves, everyone sees) ---------- */
+  const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  let bs = Chess.fromFEN(START), bHist = [], bLast = [], bFlip = false, answerMode = null;
+  const board = Board($("sharedBoard"), { side: () => bs.turn, onMove: (m) => coachMove(m) });
+  board.set(bs, { last: [], flip: false }); board.lock(true);
+  function pushBoard() { if (me && me.role === "coach") send({ t: "board", fen: Chess.toFEN(bs), last: bLast, flip: bFlip, note: $("bNote").value }); }
+  function coachMove(m) {
+    if (answerMode) return finishQuizFromBoard(m);
+    bHist.push({ s: bs, last: bLast }); bs = Chess.make(bs, m); bLast = [Chess.name(m.from), Chess.name(m.to)];
+    board.set(bs, { last: [m.from, m.to] }); board.lock(false); pushBoard();
+  }
+  function showBoard(b) {
+    try { bs = Chess.fromFEN(b.fen); } catch (e) { return; }
+    bFlip = !!b.flip;
+    const sq = (n) => "abcdefgh".indexOf(n[0]) + (8 - +n[1]) * 8;
+    board.set(bs, { last: (b.last || []).length === 2 ? b.last.map(sq) : [], flip: bFlip });
+    board.lock(!(me && me.role === "coach"));
+    $("boardNote").textContent = b.note || "";
+    if (me && me.role === "coach") $("bNote").value = b.note || "";
+  }
+  $("bStart").onclick = () => { bHist.push({ s: bs, last: bLast }); bs = Chess.fromFEN(START); bLast = []; board.set(bs, { last: [] }); board.lock(false); pushBoard(); };
+  $("bUndo").onclick = () => { const h = bHist.pop(); if (!h) return; bs = h.s; bLast = h.last; board.set(bs, { last: [] }); board.lock(false); pushBoard(); };
+  $("bFlip").onclick = () => { bFlip = !bFlip; board.set(bs, { flip: bFlip }); board.lock(false); pushBoard(); };
+  $("bFen").onclick = () => {
+    const f = prompt("Paste a position (FEN):", Chess.toFEN(bs)); if (!f) return;
+    try { const s = Chess.fromFEN(f.trim()); bHist.push({ s: bs, last: bLast }); bs = s; bLast = []; board.set(bs, { last: [] }); board.lock(false); pushBoard(); } catch (e) { toast("That position is not valid."); }
+  };
+  let noteT = null; $("bNote").oninput = () => { clearTimeout(noteT); noteT = setTimeout(pushBoard, 500); };
+
+  /* ---------- quizzes ---------- */
+  let quiz = null, qAt = 0, qPlayer = null;
+  function showQuiz(q) {
+    quiz = q;
+    const coach = me && me.role === "coach";
+    $("qEnd").hidden = !(coach && q && q.open);
+    $("qStart").hidden = $("qMine").hidden = !!(coach && q && q.open);
+    if (coach) { drawScores(); $("quizBox").hidden = true; return; }
+    if (!q) { $("quizBox").hidden = true; return; }
+    $("quizBox").hidden = false; $("quizTitle").textContent = q.title;
+    const answered = q.mine ? Object.keys(q.mine.answers).map(Number) : [];
+    qAt = 0; while (answered.includes(qAt)) qAt++;
+    if (!q.open || qAt >= q.items.length) return quizDone();
+    startItem();
+  }
+  function drawQuizHead() { if (!quiz) return; const m = quiz.mine; $("quizCount").textContent = `Puzzle ${Math.min(qAt + 1, quiz.items.length)} of ${quiz.items.length}` + (m ? `, score ${m.score}` : ""); }
+  function startItem() {
+    const P = quiz.items[qAt]; drawQuizHead();
+    $("quizTask").textContent = P.task; $("quizMsg").textContent = ""; $("quizMsg").className = "pz-msg"; $("quizNext").hidden = true;
+    if (qPlayer) qPlayer.kill(); $("quizBoard").innerHTML = "";
+    qPlayer = PuzzlePlayer($("quizBoard"), P, {
+      progress: (t) => { $("quizMsg").textContent = t; $("quizMsg").className = "pz-msg info"; },
+      done: (ok, i) => {
+        send({ t: "quiz-answer", quiz: quiz.id, i: qAt, ok });
+        $("quizMsg").innerHTML = ok ? "Correct!" : `Not quite. The best move ${i.later ? "there " : ""}was <b>${esc(i.best || "")}</b>.`; $("quizMsg").className = "pz-msg " + (ok ? "good" : "bad");
+        if (qAt < quiz.items.length - 1) { $("quizNext").hidden = false; $("quizNext").onclick = () => { qAt++; startItem(); }; }
+        else setTimeout(quizDone, 1500);
+      },
+    });
+  }
+  function quizDone() {
+    if (qPlayer) { qPlayer.kill(); qPlayer = null; }
+    $("quizBoard").innerHTML = ""; $("quizNext").hidden = true;
+    const m = quiz.mine, total = quiz.items.length;
+    $("quizTask").textContent = quiz.open ? "All done. Waiting for the coach to finish the quiz." : "The quiz is over.";
+    $("quizMsg").innerHTML = m ? `Your score: <b>${m.score} of ${total}</b>` : "You did not answer this quiz.";
+    $("quizMsg").className = "pz-msg good"; $("quizCount").textContent = "";
+    if (!quiz.open) setTimeout(() => { if (quiz && !quiz.open) $("quizBox").hidden = true; }, 8000);
+  }
+  function drawScores() {
+    if (!quiz) { $("scoreBoard").innerHTML = ""; return; }
+    const rows = Object.values(quiz.scores || {}).sort((a, b) => b.score - a.score);
+    $("scoreBoard").innerHTML = `<p><b>${esc(quiz.title)}</b> ${quiz.open ? "(running)" : "(finished)"}</p>` + (rows.length ? `<table><tr><th>Student</th><th>Score</th><th>Answered</th></tr>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${r.score} / ${quiz.items.length}</td><td>${r.done} / ${quiz.items.length}</td></tr>`).join("")}</table>` : `<p class="muted">No answers yet.</p>`);
+  }
+  $("qStart").onclick = async () => {
+    try {
+      const r = await fetch(`/api/class/puzzles?room=${encodeURIComponent(room)}${auth}&count=${+$("qCount").value || 5}&rating=${+$("qRating").value || 1000}&kind=${$("qKind").value}`).then((x) => x.json());
+      if (!r.items) throw new Error(r.error);
+      send({ t: "quiz-start", title: `${r.items.length} puzzles around ${+$("qRating").value || 1000}`, items: r.items });
+      toast("Quiz started. Students see it on their screen.");
+    } catch (e) { toast("Could not start the quiz."); }
+  };
+  $("qMine").onclick = () => { answerMode = { fen: Chess.toFEN(bs), s: bs }; $("qHelp").textContent = "Now play the right move on your board. That move becomes the answer."; board.lock(false); };
+  function finishQuizFromBoard(m) {
+    const a = answerMode; answerMode = null; $("qHelp").textContent = "";
+    const side = a.s.turn === "w" ? "White" : "Black", u = Chess.name(m.from) + Chess.name(m.to) + (m.promo ? m.promo.toLowerCase() : "");
+    send({ t: "quiz-start", title: "Find the best move", items: [{ fen: a.fen, task: side + " to move. Find the best move.", answers: [u], line: [u], mate: 0 }] });
+    board.set(a.s, { last: [] }); board.lock(false);
+    toast("Quiz sent: students must find " + Chess.san(a.s, m) + ".");
+  }
+  $("qEnd").onclick = () => send({ t: "quiz-end" });
+
+  /* ---------- class timer ---------- */
+  setInterval(() => {
+    if (!info) return;
+    const [y, mo, d] = info.date.split("-").map(Number), [h, mi] = info.time.split(":").map(Number), guess = Date.UTC(y, mo - 1, d, h, mi);
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+    const start = guess + (guess - Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute)), now = Date.now();
+    const mm = (x) => `${Math.floor(x / 60000)}:${String(Math.floor((x % 60000) / 1000)).padStart(2, "0")}`;
+    $("roomTimer").textContent = now < start ? `Starts in ${mm(start - now)}` : now < start + info.len * 60000 ? `${mm(start + info.len * 60000 - now)} left` : "Overtime";
+  }, 1000);
+
+  /* ---------- go ---------- */
+  if (!room) { $("clTitle").textContent = "No class picked"; return; }
+  if (await loadInfo()) await startMedia();
+  else startMedia();
+  $("joinBtn").onclick = async () => {
+    $("joinBtn").disabled = true;
+    try { const r = await fetch("/api/class/ice?room=" + encodeURIComponent(room)).then((x) => x.json()); if (r.iceServers) iceServers = r.iceServers; } catch (e) {}
+    $("lobby").hidden = true; $("room").hidden = false;
+    drawBar(); connect();
+  };
+})();

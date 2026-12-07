@@ -60,6 +60,10 @@
             <form class="inline-form" id="creditForm"><input name="email" type="email" placeholder="Student email" required><select name="len"><option value="30">30 min</option><option value="60">1 hour</option></select><input name="n" type="number" value="1" min="-10" max="10" style="width:70px" aria-label="How many"><button class="btn btn-gold btn-sm">Add make-up</button></form>
             <form class="inline-form" id="courseForm" style="margin-top:10px"><input name="email" type="email" placeholder="Student email" required><select name="course"><option value="tactics">Tactics Toolkit</option><option value="openings">Openings Made Simple</option><option value="endgames">Endgame Essentials</option></select><button class="btn btn-gold btn-sm">Give course</button></form></section>
         </div>
+        <section class="panel"><h2>Homework and quizzes</h2><p>Send a student puzzles to practice. They see it on their dashboard, and you see the score here. In an online class, use the Quiz box to quiz everyone live.</p>
+          <form class="inline-form" id="hwForm"><input name="email" type="email" placeholder="Student email" required><input name="title" placeholder="Title, like Forks practice" maxlength="80"><input name="count" type="number" min="1" max="20" value="5" title="Number of puzzles"><input name="rating" type="number" min="400" max="2400" step="50" placeholder="Rating (blank: theirs)"><select name="kind"><option value="all">Both kinds</option><option value="mate">Checkmates</option><option value="win">Win material</option></select><input name="note" placeholder="Note for the student" maxlength="300"><button class="btn btn-gold btn-sm">Send homework</button></form>
+          <div class="table-wrap"><table class="admin-table" id="hwTable"></table></div>
+          <div class="table-wrap" style="margin-top:14px"><table class="admin-table" id="qzTable"></table></div></section>
         <section class="panel"><h2>Students</h2><div class="table-wrap"><table class="admin-table" id="userTable"></table></div></section>
         <p class="form-err" id="adminMsg"></p>
       </div>

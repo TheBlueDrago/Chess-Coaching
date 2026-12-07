@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Class | Royal Fork Chess Coaching</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <style>.gate-wait body{visibility:hidden}</style><script src="js/gate.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assess.css">
+  <link rel="stylesheet" href="pages.css">
+  <link rel="stylesheet" href="class.css">
+</head>
+<body class="class-page">
+  <!-- lobby: check camera and microphone before joining -->
+  <section id="lobby" class="cl-lobby">
+    <a class="cl-brand" href="account.html">Royal Fork Chess Coaching</a>
+    <div class="cl-lobby-card">
+      <div class="cl-preview"><video id="preview" autoplay playsinline muted></video><span id="previewOff">Camera is off</span></div>
+      <div class="cl-lobby-side">
+        <p class="eyebrow">Online class</p>
+        <h1 id="clTitle">Loading your class...</h1>
+        <p class="muted" id="clWhen"></p>
+        <p class="note" id="clMsg" hidden></p>
+        <div class="cl-toggles">
+          <button class="cl-tog on" id="lobMic" type="button">Microphone on</button>
+          <button class="cl-tog on" id="lobCam" type="button">Camera on</button>
+        </div>
+        <p class="muted cl-small">You can turn either one off at any time. The coach may ask you to unmute or show your camera, and you choose.</p>
+        <button class="btn btn-gold btn-lg" id="joinBtn" disabled>Join class</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- the class -->
+  <section id="room" class="cl-room" hidden>
+    <header class="cl-top">
+      <b id="roomTitle">Class</b><span class="cl-timer" id="roomTimer"></span>
+      <span class="cl-net" id="netState">Connecting...</span>
+    </header>
+    <div class="cl-main">
+      <div class="cl-stage">
+        <div class="cl-boardwrap">
+          <div id="sharedBoard" class="board"></div>
+          <p class="cl-note" id="boardNote"></p>
+          <div class="cl-coachbar" id="coachBoardTools" hidden>
+            <button class="btn btn-ghost btn-sm" id="bStart" type="button">Start position</button>
+            <button class="btn btn-ghost btn-sm" id="bUndo" type="button">Undo</button>
+            <button class="btn btn-ghost btn-sm" id="bFlip" type="button">Flip</button>
+            <button class="btn btn-ghost btn-sm" id="bFen" type="button">Set position</button>
+            <input id="bNote" placeholder="Note for the class (shows under the board)" maxlength="200">
+          </div>
+        </div>
+        <!-- quiz: students solve on their own board, the coach sees the scores -->
+        <div class="cl-quiz" id="quizBox" hidden>
+          <div class="cl-quiz-head"><b id="quizTitle">Quiz</b><span id="quizCount"></span></div>
+          <p class="cl-quiz-task" id="quizTask"></p>
+          <div id="quizBoard" class="board"></div>
+          <div class="pz-msg" id="quizMsg"></div>
+          <button class="btn btn-gold btn-sm" id="quizNext" hidden>Next puzzle</button>
+        </div>
+      </div>
+      <aside class="cl-side">
+        <div class="cl-videos" id="videos"></div>
+        <div class="cl-panel" id="coachPanel" hidden>
+          <h3>People</h3>
+          <div id="peopleList" class="cl-people"></div>
+          <div class="cl-row"><button class="btn btn-ghost btn-sm" id="muteAll" type="button">Mute everyone</button><button class="btn btn-ghost btn-sm cl-danger" id="endClass" type="button">End class</button></div>
+          <h3>Quiz</h3>
+          <div class="cl-row">
+            <label>Puzzles <input id="qCount" type="number" min="1" max="20" value="5"></label>
+            <label>Around rating <input id="qRating" type="number" min="400" max="2400" step="50" value="1000"></label>
+            <select id="qKind"><option value="all">Both kinds</option><option value="mate">Checkmates</option><option value="win">Win material</option></select>
+          </div>
+          <div class="cl-row"><button class="btn btn-gold btn-sm" id="qStart" type="button">Start quiz</button><button class="btn btn-ghost btn-sm" id="qMine" type="button">Quiz from my board</button><button class="btn btn-ghost btn-sm" id="qEnd" type="button" hidden>End quiz</button></div>
+          <p class="muted cl-small" id="qHelp"></p>
+          <div id="scoreBoard" class="cl-scores"></div>
+        </div>
+        <div class="cl-panel cl-chat">
+          <h3>Chat</h3>
+          <div id="chatLog" class="cl-chatlog"></div>
+          <form id="chatForm" class="cl-chatform"><input id="chatIn" placeholder="Message everyone" maxlength="500" autocomplete="off"><button class="btn btn-gold btn-sm">Send</button></form>
+        </div>
+      </aside>
+    </div>
+    <footer class="cl-bar">
+      <button class="cl-btn" id="mic" type="button"><span class="ico" aria-hidden="true"></span><span class="lbl">Mute</span></button>
+      <button class="cl-btn" id="cam" type="button"><span class="ico" aria-hidden="true"></span><span class="lbl">Stop video</span></button>
+      <button class="cl-btn" id="share" type="button"><span class="ico" aria-hidden="true"></span><span class="lbl">Share screen</span></button>
+      <button class="cl-btn" id="hand" type="button"><span class="ico" aria-hidden="true"></span><span class="lbl">Raise hand</span></button>
+      <button class="cl-btn cl-leave" id="leave" type="button"><span class="lbl">Leave</span></button>
+    </footer>
+  </section>
+
+  <section id="left" class="cl-lobby" hidden>
+    <div class="cl-lobby-card cl-left"><h1 id="leftTitle">You left the class</h1><p class="muted" id="leftMsg"></p><div class="cl-row"><button class="btn btn-gold" id="rejoin">Rejoin</button><a class="btn btn-ghost" href="account.html">My dashboard</a></div></div>
+  </section>
+
+  <!-- the coach's requests pop up here -->
+  <div class="cl-modal" id="askModal" hidden><div class="cl-modal-card"><p id="askText"></p><div class="cl-row"><button class="btn btn-gold" id="askYes">Yes</button><button class="btn btn-ghost" id="askNo">Not now</button></div></div></div>
+  <div class="cl-toast" id="toast" hidden></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/site.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/class.js"></script>
+</body>
+</html>

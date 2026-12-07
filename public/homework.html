@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Homework | Royal Fork Chess Coaching</title>
+  <meta name="description" content="Puzzles your coach assigned.">
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <style>.gate-wait body{visibility:hidden}</style><script src="js/gate.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assess.css">
+  <link rel="stylesheet" href="pages.css">
+</head>
+<body class="app-page" data-need-login>
+  <header class="nav">
+    <a class="brand" href="index.html" aria-label="Royal Fork Chess Coaching home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 28h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg><span>Royal Fork Chess Coaching</span></a>
+    <button class="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
+    <nav class="nav-links">
+      <a href="book.html">Book</a>
+      <a href="puzzles.html">Puzzles</a>
+      <a href="play.html">Bots</a>
+      <a href="courses.html">Courses</a>
+      <span class="nav-account" data-account></span>
+    </nav>
+  </header>
+  <main class="app-main">
+
+    <div class="trainer" id="trainer">
+      <div class="board-col"><div id="hwBoard"></div></div>
+      <aside class="side">
+        <p class="side-meta" id="hwCount">Homework</p>
+        <h2 class="side-title" id="hwTitle">Loading...</h2>
+        <p class="muted" id="hwNote"></p>
+        <p class="task"><b>Your turn:</b> <span id="hwTask"></span></p>
+        <div class="pz-msg" id="hwMsg" role="status" aria-live="polite"></div>
+        <div class="side-btns"><button class="btn btn-ghost btn-sm" id="hwSkip">Show the answer</button><button class="btn btn-gold btn-sm" id="hwNext" hidden>Next puzzle</button></div>
+        <p class="muted small-note" style="margin-top:12px">Each puzzle counts once, and your answers are saved as you go, so you can stop and come back.</p>
+        <a class="btn btn-ghost btn-sm" href="account.html" style="margin-top:10px">Back to my dashboard</a>
+      </aside>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <a class="brand" href="index.html"><svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 24h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg><span>Royal Fork Chess Coaching</span></a>
+      <nav><a href="index.html">Home</a><a href="assessment.html">Assessment</a><a href="book.html">Book</a><a href="terms.html">Terms of Service</a></nav>
+      <small>&copy; <span data-year></span> Royal Fork Chess Coaching</small>
+    </div>
+  </footer>
+  <script src="js/config.js"></script>
+  <script src="js/site.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/homework.js"></script>
+</body>
+</html>

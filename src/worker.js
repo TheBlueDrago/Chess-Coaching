@@ -1,6 +1,8 @@
 // Royal Fork Chess Coaching: accounts, bookings, memberships, master classes, puzzles, courses, payments and coach tools.
 import { COURSES } from "./courses.js";
 import PUZZLES from "./puzzles.json";
+import { ClassRoom } from "./classroom.js";
+export { ClassRoom };
 
 /* ---------------- prices and plans (server side, the only source of truth) ---------------- */
 const LESSON_PRICES = { online: { 30: 1500, 60: 2500 }, offline: { 30: 2500, 60: 4500 } };
@@ -226,6 +228,51 @@ async function googleCallback(req, env, url) {
 }
 
 /* ---------------- router ---------------- */
+/* ---------- online classroom ---------- */
+// students can join from 15 minutes before the start until 30 minutes after the end
+const joinWindow = (date, time, len) => { const m = minutesUntil(date, time); return { open: m <= 15 && m >= -(len + 30), mins: m }; };
+async function coachToken(env, room, exp) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(env.ADMIN_KEY || ""), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, enc.encode("coach|" + room + "|" + exp)));
+}
+async function classInfo(env, room) {
+  const mb = /^b(\d+)$/.exec(room), mm = /^m(\d+)$/.exec(room);
+  if (mb) {
+    const b = await env.DB.prepare("SELECT b.*, u.name FROM bookings b JOIN users u ON u.id = b.user_id WHERE b.id = ?").bind(+mb[1]).first();
+    if (!b) return null;
+    return { kind: "lesson", title: (b.len === 60 ? "1 hour" : "30 minute") + " lesson with " + b.name.split(" ")[0], date: b.date, time: b.time, len: b.len, owner: b.user_id, ok: ["confirmed", "paid"].includes(b.status), status: b.status, booking: b.id };
+  }
+  if (mm) {
+    const c = await env.DB.prepare("SELECT * FROM master_classes WHERE id = ?").bind(+mm[1]).first();
+    if (!c) return null;
+    return { kind: "master", title: "Master class: " + c.title, date: c.date, time: c.time, len: c.len, owner: null, ok: c.status === "planned", status: c.status };
+  }
+  return null;
+}
+// who may enter: the coach (with a signed coach link), the student of that lesson, Master members for a master class
+async function classWho(req, env, url, user) {
+  const room = String(url.searchParams.get("room") || ""), info = await classInfo(env, room);
+  if (!info) return { error: "This class does not exist.", status: 404 };
+  const t = url.searchParams.get("t") || "", e = +url.searchParams.get("e") || 0;
+  if (t && env.ADMIN_KEY && e > Date.now() && safeEqual(t, await coachToken(env, room, e))) return { room, info, who: { uid: "coach", name: "Coach", role: "coach", room } };
+  if (!user) return { error: "Please log in first.", status: 401 };
+  if (!info.ok) return { error: info.status === "requested" ? "The coach has not accepted this lesson yet." : "This class is not happening.", status: 403 };
+  if (info.kind === "lesson" && info.owner !== user.id) return { error: "This is not your class.", status: 403 };
+  if (info.kind === "master" && !(planActive(user) && user.plan === "master")) return { error: "Master classes are for Master members.", status: 403 };
+  const w = joinWindow(info.date, info.time, info.len);
+  if (!w.open) return { error: w.mins > 15 ? "The class opens 15 minutes before it starts." : "This class has finished.", status: 403, info };
+  return { room, info, who: { uid: String(user.id), name: user.name, role: "student", room, booking: info.booking || null } };
+}
+// pick puzzles near a rating, for quizzes and homework
+function pickPuzzles(count, rating, kind) {
+  const all = PUZZLES.map((x, i) => [x, i]).filter(([x]) => (kind === "mate" ? x.mate : kind === "win" ? x.win : true));
+  let pool = [];
+  for (const w of [150, 300, 500, 5000]) { pool = all.filter(([x]) => Math.abs((x.r || 1200) - rating) <= w); if (pool.length >= count * 2 || w === 5000) break; }
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  return pool.slice(0, count).sort((a, b) => (a[0].r || 0) - (b[0].r || 0)).map(([, i]) => i);
+}
+const puzzleItem = (i) => { const x = PUZZLES[i], side = x.fen.split(" ")[1] === "w" ? "White" : "Black"; return { fen: x.fen, line: x.line, mate: x.mate || 0, answers: x.answers || [], task: x.mate ? side + " to move. Checkmate in " + ["one", "two", "three", "four"][x.mate - 1] + "." : side + " to move and win material." }; };
+
 export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(sweep(env)); },
   async fetch(req, env) {
@@ -241,6 +288,63 @@ export default {
       const user = await currentUser(req, env);
       const need = () => { if (!user) throw Object.assign(new Error("Please log in first."), { status: 401 }); return user; };
       const route = `${req.method} ${p}`;
+      /* ----- classroom ----- */
+      if (route === "GET /api/class/ws") {
+        const r = await classWho(req, env, url, user);
+        if (r.error) return new Response(r.error, { status: r.status });
+        const stub = env.ROOMS.get(env.ROOMS.idFromName(r.room));
+        const h = new Headers(req.headers); h.set("x-who", JSON.stringify(r.who));
+        return stub.fetch(new Request(req.url, { headers: h }));
+      }
+      if (route === "GET /api/class/info") {
+        const r = await classWho(req, env, url, user);
+        if (r.error) return err(r.error, r.status, r.info ? { date: r.info.date, time: r.info.time, title: r.info.title } : {});
+        return json({ room: r.room, role: r.who.role, name: r.who.name, title: r.info.title, date: r.info.date, time: r.info.time, len: r.info.len });
+      }
+      if (route === "GET /api/class/puzzles") { // the coach picks quiz puzzles from inside the class
+        const r = await classWho(req, env, url, user);
+        if (r.error || r.who.role !== "coach") return err("Coach only.", 403);
+        const ids = pickPuzzles(Math.max(1, Math.min(20, +url.searchParams.get("count") || 5)), +url.searchParams.get("rating") || 1000, url.searchParams.get("kind"));
+        return json({ items: ids.map(puzzleItem) });
+      }
+      if (route === "GET /api/class/ice") {
+        // STUN always; TURN (for strict networks) when the owner adds a Cloudflare TURN key
+        const ice = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }];
+        if (env.TURN_KEY_ID && env.TURN_KEY_API_TOKEN) {
+          try {
+            const tr = await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/" + env.TURN_KEY_ID + "/credentials/generate-ice-servers", { method: "POST", headers: { authorization: "Bearer " + env.TURN_KEY_API_TOKEN, "content-type": "application/json" }, body: JSON.stringify({ ttl: 14400 }) });
+            const tj = await tr.json(); const list = Array.isArray(tj.iceServers) ? tj.iceServers : tj.iceServers ? [tj.iceServers] : [];
+            ice.push(...list.filter((x) => x && x.urls));
+          } catch (e) {}
+        }
+        return json({ iceServers: ice });
+      }
+      /* ----- homework the coach assigns ----- */
+      if (route === "GET /api/assignments") {
+        const u = need();
+        const rows = (await env.DB.prepare("SELECT id, title, note, total, score, done_at, due, created_at, progress FROM assignments WHERE user_id = ? ORDER BY id DESC LIMIT 30").bind(u.id).all()).results;
+        const quizzes = (await env.DB.prepare("SELECT title, score, total, at FROM quiz_results WHERE user_id = ? ORDER BY id DESC LIMIT 10").bind(u.id).all()).results;
+        return json({ assignments: rows.map((r) => { let p = {}; try { p = JSON.parse(r.progress || "{}"); } catch (e) {} return { id: r.id, title: r.title, note: r.note, total: r.total, score: r.score, done: !!r.done_at, due: r.due, answered: Object.keys(p).length }; }), quizzes });
+      }
+      const am = /^\/api\/assignment\/(\d+)$/.exec(p);
+      if (am && req.method === "GET") {
+        const u = need(), a = await env.DB.prepare("SELECT * FROM assignments WHERE id = ? AND user_id = ?").bind(+am[1], u.id).first();
+        if (!a) return err("Homework not found.", 404);
+        let ids = [], prog = {}; try { ids = JSON.parse(a.items); prog = JSON.parse(a.progress || "{}"); } catch (e) {}
+        return json({ id: a.id, title: a.title, note: a.note, items: ids.map(puzzleItem), progress: prog, score: a.score, done: !!a.done_at });
+      }
+      if (am && req.method === "POST") {
+        const u = need(), a = await env.DB.prepare("SELECT * FROM assignments WHERE id = ? AND user_id = ?").bind(+am[1], u.id).first();
+        if (!a) return err("Homework not found.", 404);
+        let ids = [], prog = {}; try { ids = JSON.parse(a.items); prog = JSON.parse(a.progress || "{}"); } catch (e) {}
+        const i = +body.i; if (!(i >= 0 && i < ids.length)) return err("Unknown puzzle.");
+        if (i in prog) return json({ ok: false, progress: prog }); // one answer per puzzle
+        prog[i] = body.ok === true;
+        const answered = Object.keys(prog).length, score = Object.values(prog).filter(Boolean).length, done = answered >= ids.length;
+        await env.DB.prepare("UPDATE assignments SET progress = ?, score = ?, done_at = ? WHERE id = ?").bind(JSON.stringify(prog), score, done ? nowISO() : null, a.id).run();
+        return json({ ok: true, progress: prog, score, done });
+      }
+
       // everything except the home page needs an account: lesson times and courses too
       if (route === "GET /api/slots" || route === "GET /api/courses" || route.startsWith("GET /api/course/")) need();
 
@@ -320,7 +424,7 @@ export default {
       if (route === "GET /api/bookings") {
         const u = need();
         const rows = (await env.DB.prepare("SELECT id, date, time, len, mode, kind, price_cents, status, reason, level FROM bookings WHERE user_id = ? AND date >= ? ORDER BY date, time").bind(u.id, addDays(nowCT().date, -60)).all()).results;
-        return json({ bookings: rows.map((b) => ({ ...b, payBy: b.kind === "single" ? payBy(b.date, b.time) : null, canPay: b.kind === "single" && b.status === "confirmed" && minutesUntil(b.date, b.time) > PAY_BY_HOURS * 60 })) });
+        return json({ bookings: rows.map((b) => ({ ...b, payBy: b.kind === "single" ? payBy(b.date, b.time) : null, canPay: b.kind === "single" && b.status === "confirmed" && minutesUntil(b.date, b.time) > PAY_BY_HOURS * 60, joinable: ["confirmed", "paid"].includes(b.status) && joinWindow(b.date, b.time, b.len).open, room: "b" + b.id })) });
       }
       if (route === "POST /api/bookings/cancel") {
         const u = need();
@@ -335,7 +439,7 @@ export default {
         const u = need();
         if (!(planActive(u) && u.plan === "master")) return json({ classes: [] });
         const rows = (await env.DB.prepare("SELECT m.id, m.title, m.date, m.time, m.len, m.details, m.status, (SELECT COUNT(*) FROM master_rsvps r WHERE r.class_id = m.id) AS going, EXISTS(SELECT 1 FROM master_rsvps r WHERE r.class_id = m.id AND r.user_id = ?) AS me FROM master_classes m WHERE m.date >= ? ORDER BY m.date, m.time").bind(u.id, addDays(nowCT().date, -1)).all()).results;
-        return json({ classes: rows });
+        return json({ classes: rows.map((m) => ({ ...m, joinable: m.status === "planned" && joinWindow(m.date, m.time, m.len).open, room: "m" + m.id })) });
       }
       if (route === "POST /api/masterclasses/rsvp") {
         const u = need();
@@ -501,14 +605,35 @@ export default {
       /* ----- coach tools ----- */
       if (p.startsWith("/api/admin/")) {
         if (!env.ADMIN_KEY || !safeEqual(req.headers.get("x-admin-key"), env.ADMIN_KEY)) return err("Wrong coach key.", 401);
+        if (route === "POST /api/admin/class-token") {
+          const room = String(body.room || ""); if (!/^[bm]\d+$/.test(room) || !(await classInfo(env, room))) return err("Unknown class.");
+          const e = Date.now() + 6 * 3600e3;
+          return json({ room, e, t: await coachToken(env, room, e) });
+        }
+        if (route === "POST /api/admin/assign") {
+          const em = cleanEmail(body.email), u = await env.DB.prepare("SELECT id, name, puzzle_rating FROM users WHERE email = ?").bind(em).first();
+          if (!u) return err("No student with that email.");
+          const count = Math.max(1, Math.min(20, +body.count || 5)), rating = +body.rating || u.puzzle_rating || 800;
+          const ids = pickPuzzles(count, rating, body.kind);
+          const title = String(body.title || "").trim().slice(0, 80) || count + " puzzles";
+          const r = await env.DB.prepare("INSERT INTO assignments (user_id, title, note, items, total, score, progress, due, created_at) VALUES (?, ?, ?, ?, ?, 0, '{}', ?, ?)")
+            .bind(u.id, title, String(body.note || "").slice(0, 300), JSON.stringify(ids), ids.length, /^\d{4}-\d{2}-\d{2}$/.test(body.due || "") ? body.due : null, nowISO()).run();
+          return json({ ok: true, id: r.meta.last_row_id, name: u.name, total: ids.length });
+        }
+        if (route === "POST /api/admin/quiz-puzzles") {
+          const ids = pickPuzzles(Math.max(1, Math.min(20, +body.count || 5)), +body.rating || 1000, body.kind);
+          return json({ items: ids.map(puzzleItem) });
+        }
         if (route === "GET /api/admin/overview") {
           const from = addDays(nowCT().date, -14);
+          const homework = (await env.DB.prepare("SELECT a.id, a.title, a.total, a.score, a.done_at, a.created_at, a.progress, u.name, u.email FROM assignments a JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 40").all()).results.map((a) => { let p = {}; try { p = JSON.parse(a.progress || "{}"); } catch (e) {} return { id: a.id, title: a.title, total: a.total, score: a.score, done: !!a.done_at, answered: Object.keys(p).length, name: a.name, email: a.email, created: a.created_at }; });
+          const quizzes = (await env.DB.prepare("SELECT q.title, q.score, q.total, q.at, u.name FROM quiz_results q JOIN users u ON u.id = q.user_id ORDER BY q.id DESC LIMIT 40").all()).results;
           const bookings = (await env.DB.prepare("SELECT b.*, u.name, u.email FROM bookings b JOIN users u ON u.id = b.user_id WHERE b.date >= ? ORDER BY b.date, b.time").bind(from).all()).results
             .map((b) => ({ ...b, payBy: b.kind === "single" ? payBy(b.date, b.time) : null }));
           const users = (await env.DB.prepare("SELECT id, name, email, plan, plan_until, makeup30, makeup60, created_at, stripe_sub FROM users ORDER BY id DESC LIMIT 500").all()).results;
           const blocked = (await env.DB.prepare("SELECT * FROM blocked_days WHERE date >= ? ORDER BY date").bind(nowCT().date).all()).results;
           const masters = (await env.DB.prepare("SELECT m.*, (SELECT COUNT(*) FROM master_rsvps r WHERE r.class_id = m.id) AS going, (SELECT GROUP_CONCAT(u.name, ', ') FROM master_rsvps r JOIN users u ON u.id = r.user_id WHERE r.class_id = m.id) AS who FROM master_classes m WHERE m.date >= ? ORDER BY m.date, m.time").bind(from).all()).results;
-          return json({ bookings, users, blocked, masters, hours: env.HOURS || "10:00-18:00", stripe: !!env.STRIPE_SECRET_KEY, email: !!(env.RESEND_API_KEY && env.COACH_EMAIL) });
+          return json({ bookings, users, blocked, masters, homework, quizzes, hours: env.HOURS || "10:00-18:00", stripe: !!env.STRIPE_SECRET_KEY, email: !!(env.RESEND_API_KEY && env.COACH_EMAIL) });
         }
         if (route === "POST /api/admin/booking") {
           const b = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(+body.id).first();

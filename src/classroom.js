@@ -1,0 +1,131 @@
+// The online classroom: one Durable Object per class (a booking "b12" or a master class "m3").
+// It only relays messages between the people in the class: video call setup (WebRTC, the video itself
+// goes person to person), the coach's board, chat, "please unmute" requests and quiz answers.
+// The coach is the only one who can move the shared board, ask people to unmute, mute them or run a quiz.
+
+const MAX_PEOPLE = 12;
+
+export class ClassRoom {
+  constructor(ctx, env) { this.ctx = ctx; this.env = env; }
+
+  async fetch(req) {
+    if (req.headers.get("upgrade") !== "websocket") return new Response("Expected a websocket", { status: 426 });
+    const who = JSON.parse(req.headers.get("x-who") || "{}");
+    if (this.ctx.getWebSockets().length >= MAX_PEOPLE) return new Response("This class is full.", { status: 403 });
+    // one connection per person: a second tab replaces the first
+    for (const ws of this.ctx.getWebSockets()) { const a = ws.deserializeAttachment() || {}; if (a.uid === who.uid) { try { ws.close(4000, "Opened in another tab"); } catch (e) {} } }
+    const pair = new WebSocketPair(), [client, server] = Object.values(pair);
+    const me = { id: crypto.randomUUID().slice(0, 8), uid: who.uid, name: who.name, role: who.role, room: who.room, booking: who.booking || null, mic: false, cam: false, hand: false };
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment(me);
+    const st = await this.state();
+    server.send(JSON.stringify({ t: "welcome", you: me, peers: this.people().filter((p) => p.id !== me.id), board: st.board, quiz: this.quizFor(st.quiz, me), chat: st.chat.slice(-50) }));
+    this.broadcast({ t: "join", peer: me }, me.id);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async state() {
+    if (!this.st) this.st = (await this.ctx.storage.get("st")) || { board: null, quiz: null, chat: [] };
+    return this.st;
+  }
+  async save() { await this.ctx.storage.put("st", this.st); }
+  people() { return this.ctx.getWebSockets().map((ws) => ws.deserializeAttachment()).filter(Boolean); }
+  socketOf(id) { return this.ctx.getWebSockets().find((ws) => (ws.deserializeAttachment() || {}).id === id); }
+  send(ws, msg) { try { ws.send(JSON.stringify(msg)); } catch (e) {} }
+  broadcast(msg, except) { for (const ws of this.ctx.getWebSockets()) if ((ws.deserializeAttachment() || {}).id !== except) this.send(ws, msg); }
+  toCoach(msg) { for (const ws of this.ctx.getWebSockets()) if ((ws.deserializeAttachment() || {}).role === "coach") this.send(ws, msg); }
+  // students see the puzzles and their own answers; the coach sees everyone's score
+  quizFor(q, me) {
+    if (!q) return null;
+    const base = { id: q.id, title: q.title, items: q.items, open: q.open };
+    if (me.role === "coach") return { ...base, scores: q.scores };
+    return { ...base, mine: q.scores[me.uid] || null };
+  }
+
+  async webSocketMessage(ws, raw) {
+    let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    if (typeof raw === "string" && raw.length > 60000) return;
+    const me = ws.deserializeAttachment(); if (!me) return;
+    const coach = me.role === "coach", st = await this.state();
+    switch (m.t) {
+      case "signal": { // WebRTC offer / answer / ice candidate, to one person
+        const to = this.socketOf(String(m.to)); if (to) this.send(to, { t: "signal", from: me.id, data: m.data });
+        break;
+      }
+      case "state": { // my mic / camera / raised hand
+        me.mic = !!m.mic; me.cam = !!m.cam; me.hand = !!m.hand; me.screen = !!m.screen; ws.serializeAttachment(me);
+        this.broadcast({ t: "state", id: me.id, mic: me.mic, cam: me.cam, hand: me.hand, screen: me.screen }, me.id);
+        break;
+      }
+      case "chat": {
+        const text = String(m.text || "").trim().slice(0, 500); if (!text) break;
+        const line = { from: me.name, role: me.role, text, at: Date.now() };
+        st.chat.push(line); if (st.chat.length > 200) st.chat = st.chat.slice(-200); await this.save();
+        this.broadcast({ t: "chat", line });
+        break;
+      }
+      case "react": this.broadcast({ t: "react", id: me.id, emoji: "" + (m.kind === "clap" ? "clap" : m.kind === "thumbs" ? "thumbs" : "star") }); break;
+      // ----- coach only -----
+      case "board": {
+        if (!coach) break;
+        st.board = { fen: String(m.fen || "").slice(0, 120), last: Array.isArray(m.last) ? m.last.slice(0, 2) : [], flip: !!m.flip, arrows: Array.isArray(m.arrows) ? m.arrows.slice(0, 12) : [], note: String(m.note || "").slice(0, 200) };
+        await this.save();
+        this.broadcast({ t: "board", board: st.board }, me.id);
+        break;
+      }
+      case "ask": { // ask someone to unmute or turn on their camera (they decide)
+        if (!coach) break;
+        const to = this.socketOf(String(m.to)); if (to) this.send(to, { t: "ask", what: m.what === "cam" ? "cam" : "mic", from: me.name });
+        break;
+      }
+      case "mute": { // the coach can mute someone (not unmute them)
+        if (!coach) break;
+        const targets = m.to === "all" ? this.ctx.getWebSockets().filter((w) => (w.deserializeAttachment() || {}).role !== "coach") : [this.socketOf(String(m.to))].filter(Boolean);
+        for (const w of targets) this.send(w, { t: "muted", by: me.name });
+        break;
+      }
+      case "lower": { if (!coach) break; const to = this.socketOf(String(m.to)); if (to) this.send(to, { t: "lower" }); break; }
+      case "quiz-start": {
+        if (!coach) break;
+        const items = (Array.isArray(m.items) ? m.items : []).slice(0, 20).map((x) => ({ fen: String(x.fen || "").slice(0, 120), task: String(x.task || "").slice(0, 120), line: (x.line || []).slice(0, 12).map(String), answers: (x.answers || []).slice(0, 10).map(String), mate: +x.mate || 0 }));
+        if (!items.length) break;
+        st.quiz = { id: Date.now(), title: String(m.title || "Quiz").slice(0, 80), items, open: true, scores: {} };
+        await this.save();
+        for (const w of this.ctx.getWebSockets()) { const a = w.deserializeAttachment(); if (a) this.send(w, { t: "quiz", quiz: this.quizFor(st.quiz, a) }); }
+        break;
+      }
+      case "quiz-answer": {
+        const q = st.quiz; if (!q || !q.open || coach || +m.quiz !== q.id) break;
+        const i = +m.i; if (!(i >= 0 && i < q.items.length)) break;
+        const sc = q.scores[me.uid] || (q.scores[me.uid] = { name: me.name, answers: {}, score: 0, done: 0 });
+        if (i in sc.answers) break; // one answer per puzzle: no retrying
+        sc.answers[i] = !!m.ok; sc.done++; if (m.ok) sc.score++;
+        await this.save();
+        this.send(ws, { t: "quiz-mine", mine: sc });
+        this.toCoach({ t: "quiz-scores", scores: q.scores });
+        break;
+      }
+      case "quiz-end": {
+        if (!coach || !st.quiz) break;
+        const q = st.quiz; q.open = false; await this.save();
+        // keep the scores with each student's account
+        try {
+          for (const [uid, sc] of Object.entries(q.scores)) {
+            await this.env.DB.prepare("INSERT INTO quiz_results (user_id, room, title, score, total, at) VALUES (?, ?, ?, ?, ?, ?)").bind(+uid, me.room, q.title, sc.score, q.items.length, new Date().toISOString()).run();
+          }
+        } catch (e) {}
+        for (const w of this.ctx.getWebSockets()) { const a = w.deserializeAttachment(); if (a) this.send(w, { t: "quiz", quiz: this.quizFor(q, a) }); }
+        break;
+      }
+      case "end": { // coach ends the class for everyone
+        if (!coach) break;
+        this.broadcast({ t: "ended" }, me.id);
+        for (const w of this.ctx.getWebSockets()) if (w !== ws) { try { w.close(4001, "Class ended"); } catch (e) {} }
+        break;
+      }
+    }
+  }
+
+  async webSocketClose(ws) { const me = ws.deserializeAttachment(); if (me) this.broadcast({ t: "leave", id: me.id }, me.id); }
+  async webSocketError(ws) { const me = ws.deserializeAttachment(); if (me) this.broadcast({ t: "leave", id: me.id }, me.id); }
+}

@@ -92,3 +92,6 @@ CREATE TABLE IF NOT EXISTS assessments (user_id INTEGER NOT NULL, month TEXT NOT
 -- course progress kept with the account (JSON: lesson index -> solved puzzle numbers, plus the current lesson)
 CREATE TABLE IF NOT EXISTS course_progress (user_id INTEGER NOT NULL, course TEXT NOT NULL, data TEXT, updated_at TEXT, PRIMARY KEY (user_id, course));
 -- bookings.level: the level the student booked at (added 2026-12-07)
+-- classroom quiz scores, and homework the coach assigns (items = puzzle numbers, progress = {index: true/false})
+CREATE TABLE IF NOT EXISTS quiz_results (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, room TEXT, title TEXT, score INTEGER, total INTEGER, at TEXT);
+CREATE TABLE IF NOT EXISTS assignments (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, title TEXT, note TEXT, items TEXT, total INTEGER, score INTEGER DEFAULT 0, progress TEXT, due TEXT, done_at TEXT, created_at TEXT);

@@ -63,6 +63,8 @@
       let extra = "";
       if (b.kind === "single" && b.status === "requested") extra = `<small class="pay-due">After the coach accepts, pay by ${fmt(b.payBy.date)}, ${fmtT(b.payBy.time)} CT.</small>`;
       if (b.canPay) extra = `<small class="pay-due">Pay by ${fmt(b.payBy.date)}, ${fmtT(b.payBy.time)} CT or the lesson is canceled.</small><button class="btn btn-gold btn-sm" data-pay="${b.id}">Pay ${money(b.price_cents)}</button>`;
+      if (b.joinable) extra += `<a class="btn btn-gold btn-sm" href="class.html?room=${b.room}">Join class now</a>`;
+      else if (["confirmed", "paid"].includes(b.status)) extra += `<small class="muted">The Join class button shows here 15 minutes before the start. The class happens right on this website.</small>`;
       const ready = b.status === "paid" || (b.status === "confirmed" && b.kind !== "single");
       if (ready && b.date >= new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date())) extra += `<button class="link-btn" data-ics="${b.id}">Add to calendar</button>`;
       return `<div class="bk"><b>${fmt(b.date)}, ${time} CT</b><span class="tag ${b.status}">${label[b.status] || b.status}</span>
@@ -105,12 +107,25 @@
     const fmtT = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
     L.innerHTML = classes.map((m) => `<div class="bk"><b>${esc(m.title)}</b><span class="tag ${m.status === "planned" ? (m.me ? "paid" : "requested") : "canceled"}">${m.status === "planned" ? (m.me ? "You're coming" : "Open") : m.status === "canceled" ? "Canceled" : "Done"}</span>
       <small>${fmt(m.date)}, ${fmtT(m.time)} CT, ${m.len} min. ${m.going} going.${m.details ? " " + esc(m.details) : ""}</small>
-      ${m.status === "planned" ? `<button class="${m.me ? "link-btn" : "btn btn-gold btn-sm"}" data-rsvp="${m.id}" data-go="${m.me ? 0 : 1}">${m.me ? "I can't come" : "I'm coming"}</button>` : ""}</div>`).join("");
+      ${m.joinable ? `<a class="btn btn-gold btn-sm" href="class.html?room=${m.room}">Join master class</a>` : ""}${m.status === "planned" ? `<button class="${m.me ? "link-btn" : "btn btn-gold btn-sm"}" data-rsvp="${m.id}" data-go="${m.me ? 0 : 1}">${m.me ? "I can't come" : "I'm coming"}</button>` : ""}</div>`).join("");
     L.querySelectorAll("[data-rsvp]").forEach((b) => (b.onclick = async () => {
       try { await api("/api/masterclasses/rsvp", { id: +b.dataset.rsvp, going: b.dataset.go === "1" }); loadMasters(); } catch (e) { flash(esc(e.message), "bad"); }
     }));
   }
   loadMasters().catch(() => {});
+
+  /* progress, homework and class quiz scores */
+  async function loadDash() {
+    const ps = u.puzzles || {};
+    let lvl = "Not taken yet", next = "";
+    try { const as = await api("/api/assessment"); lvl = as.level || as.last || (as.state && !as.done ? "In progress" : "Not taken yet"); if (as.done) next = "Next one opens " + new Date(as.retakeOn + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); } catch (e) {}
+    byId("dashStats").innerHTML = [["Level", esc(lvl), next || '<a href="assessment.html">Take the assessment</a>'], ["Puzzle rating", ps.rating || 800, (ps.solved || 0) + " solved"], ["Best streak", ps.best || 0, "puzzles in a row"]]
+      .map(([k, v, s]) => '<div><span>' + k + '</span><b>' + v + '</b><small>' + s + '</small></div>').join("");
+    const hw = await api("/api/assignments");
+    byId("hwList").innerHTML = hw.assignments.length ? hw.assignments.map((x) => '<div class="bk"><b>' + esc(x.title) + '</b><span class="tag ' + (x.done ? "paid" : "requested") + '">' + (x.done ? "Done: " + x.score + " of " + x.total : x.answered + " of " + x.total + " done") + '</span>' + (x.note ? '<small>' + esc(x.note) + '</small>' : "") + (x.done ? "" : '<a class="btn btn-gold btn-sm" href="homework.html?a=' + x.id + '">' + (x.answered ? "Keep going" : "Start") + '</a>') + '</div>').join("") : '<p class="muted">No homework right now. The coach can send you puzzles to practice.</p>';
+    byId("qzList").innerHTML = hw.quizzes.length ? hw.quizzes.map((q) => '<div class="bk"><b>' + esc(q.title) + '</b><span class="tag paid">' + q.score + " of " + q.total + '</span><small>' + new Date(q.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) + '</small></div>').join("") : '<p class="muted">Quizzes from your online classes show up here.</p>';
+  }
+  loadDash().catch(() => {});
 
   byId("logoutBtn").onclick = async () => { await api("/api/logout", {}).catch(() => {}); location.href = "index.html"; };
 })();
