@@ -93,7 +93,7 @@ function sock(url, cookie) {
   await A2("/api/signup", { name: "Ann Lee", email: e2, password: "password123", agree: true }); await B2("/api/signup", { name: "Ben Roy", email: e3, password: "password123", agree: true });
   await admin("/api/admin/plan", { email: e2, plan: "master", months: 1 }); await admin("/api/admin/plan", { email: e3, plan: "master", months: 1 });
   execSync('npx wrangler d1 execute royal-fork-coaching --local --command "INSERT INTO master_classes (title, date, time, len, status, created_at) VALUES (\'Test master\', \'' + date + "', '" + time + "', 60, 'planned', '2026-12-07')\"", { stdio: "ignore", cwd: __dirname + "/.." });
-  const mc = (await A2("/api/masterclasses")).classes.find((x) => x.title === "Test master" && x.date === date);
+  const mc = (await A2("/api/masterclasses")).classes.find((x) => x.title === "Test master" && x.date === date && x.time === time);
   ok(mc && mc.joinable, "a master class happening now shows Join for Master members");
   const mroom = mc.room, mt = await admin("/api/admin/class-token", { room: mroom }), mws = BASE.replace(/^http/, "ws") + "/api/class/ws?room=" + mroom;
   const MC = sock(mws + "&t=" + mt.t + "&e=" + mt.e); await MC.ready; await sleep(300);
