@@ -264,3 +264,4 @@
 .pz-stats b i.up { color: #8fd09f; } .pz-stats b i.down { color: #ef8a78; }
 .pz-stats span { font-size: .72rem; color: var(--muted-light); }
 .tz-note { grid-column: 1 / -1; margin: 8px 0 0; font-size: .86rem; }
+.csv-btn { float: right; margin-top: -4px; }

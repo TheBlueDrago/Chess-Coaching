@@ -10,6 +10,13 @@
   const say = (t) => (byId("adminMsg").textContent = t);
   const fmtT = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
   let D = null, calMonth = null;
+  byId("csvBtn").onclick = () => {
+    if (!D) return;
+    const q = (v) => { v = v == null ? "" : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }; // also blocks spreadsheet formulas
+    const rows = [["Date", "Time (CT)", "Student", "Email", "Length (min)", "Mode", "Type", "Status", "Price", "Notes"]].concat(D.bookings.map((b) => [b.date, b.time, b.name, b.email, b.len, b.mode === "offline" ? "in person" : "online", b.kind, b.status, b.price_cents ? (b.price_cents / 100).toFixed(2) : "0", b.notes || ""]));
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(q).join(",")).join("\r\n")], { type: "text/csv" }));
+    a.download = "royal-fork-lessons-" + new Date().toISOString().slice(0, 10) + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
   const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
   const longDay = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
   const kindTxt = (b) => b.kind === "member" ? "Membership class" : b.kind === "makeup" ? "Make-up class" : "Single lesson, " + money(b.price_cents);
