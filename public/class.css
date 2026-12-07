@@ -147,3 +147,9 @@
   .role-student #selfTile { width: 100%; }
   .role-student .cl-side > :not(.cl-videos) { order: 1; }
 }
+/* computers: the board and its tool rows fit on one screen without scrolling */
+@media (min-width: 901px) {
+  .cl-boardwrap { width: min(100%, max(300px, calc(100vh - 300px))); }
+  .cl-stage:has(.cl-quiz:not([hidden])) .cl-boardwrap { width: min(100%, max(280px, calc(100vh - 300px))); }
+}
+@media (min-width: 901px) { .cl-coachbar input { flex: 1 1 100px; min-width: 0; } .cl-note:empty { display: none; } .cl-drawbar, .cl-coachbar { margin-top: 8px; } .cl-note { margin-top: 6px; } }
