@@ -486,3 +486,4 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .coach-toast { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 20px); max-width: min(92vw, 520px); margin: 0; padding: 12px 18px; border-radius: 12px; background: var(--paper, #f6efe2); color: var(--ink, #15110d); font-weight: 600; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; z-index: 60; }
 .coach-toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .last-plan { margin: 10px 0 12px; }
+.bk-past-h { margin: 14px 0 2px; font-size: .95rem; color: var(--muted-light); font-family: var(--sans); font-weight: 700; letter-spacing: .02em; }
