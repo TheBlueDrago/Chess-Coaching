@@ -66,7 +66,7 @@ const mailHTML = (html) => `<div style="background:#efe8dc;padding:24px 12px;fon
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;border-collapse:collapse">
 <tr><td style="background:#14110f;border-radius:14px 14px 0 0;padding:16px 22px"><a href="${SITE}" style="text-decoration:none"><img src="${SITE}/email-logo.png" width="40" height="40" alt="" style="vertical-align:middle;border:0"><span style="color:#f7f2ea;font:bold 18px Georgia,serif;vertical-align:middle;margin-left:10px">Royal Fork Chess Coaching</span></a></td></tr>
 <tr><td style="background:#ffffff;padding:24px 22px;font-size:15px;line-height:1.6;color:#2b2420">${html}</td></tr>
-<tr><td style="background:#f7f2ea;border-radius:0 0 14px 14px;padding:12px 22px;font-size:12px;color:#8a7d70">Royal Fork Chess Coaching &middot; <a href="${SITE}" style="color:#8a5f1d">royalfork</a></td></tr>
+<tr><td style="background:#f7f2ea;border-radius:0 0 14px 14px;padding:12px 22px;font-size:12px;color:#8a7d70">Royal Fork Chess Coaching &middot; <a href="${SITE}" style="color:#8a5f1d">Visit the website</a></td></tr>
 </table></div>`;
 async function mail(env, to, subject, html) {
   if (!env.RESEND_API_KEY || !to) return false;
