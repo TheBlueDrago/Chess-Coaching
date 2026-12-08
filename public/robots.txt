@@ -2,4 +2,4 @@ User-agent: *
 Disallow: /admin
 Disallow: /account
 Disallow: /api/
-Sitemap: https://royalefork.thebluedragonstriker.workers.dev/sitemap.xml
+Sitemap: https://royalfork.thebluedragonstriker.workers.dev/sitemap.xml
