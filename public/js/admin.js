@@ -14,7 +14,7 @@
   byId("csvBtn").onclick = () => {
     if (!D) return;
     const q = (v) => { v = v == null ? "" : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }; // also blocks spreadsheet formulas
-    const rows = [["Date", "Time (CT)", "Student", "Age", "Parent", "Parent phone", "Email", "Level", "Length (min)", "Mode", "Type", "Status", "Price", "Notes"]].concat(D.bookings.map((b) => [b.date, b.time, b.student_name || b.name, b.student_age || "", b.parent_name || "", b.parent_phone || "", b.email, b.level || "", b.len, b.mode === "offline" ? "in person" : "online", b.kind, b.status, b.price_cents ? (b.price_cents / 100).toFixed(2) : "0", b.notes || ""]));
+    const rows = [["Date", "Time (CT)", "Student", "Age", "Parent", "Parent phone", "Email", "Level", "Length (min)", "Mode", "Type", "Status", "Price", "Notes", "Practice plan"]].concat(D.bookings.map((b) => [b.date, b.time, b.student_name || b.name, b.student_age || "", b.parent_name || "", b.parent_phone || "", b.email, b.level || "", b.len, b.mode === "offline" ? "in person" : "online", b.kind, b.status, b.price_cents ? (b.price_cents / 100).toFixed(2) : "0", b.notes || "", b.plan || ""]));
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(q).join(",")).join("\r\n")], { type: "text/csv" }));
     a.download = "royal-fork-lessons-" + new Date().toISOString().slice(0, 10) + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
