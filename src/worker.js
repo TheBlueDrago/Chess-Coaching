@@ -230,6 +230,14 @@ async function sweep(env) {
     await cancelBooking(env, b, b.status === "requested" ? "The coach could not confirm it in time" : "It was not paid 24 hours before the lesson", false);
     n++;
   }
+  // a reminder to the family about 3 hours before each lesson that is going ahead
+  const soon = (await env.DB.prepare("SELECT b.*, u.email, u.name AS uname, t.name AS tname FROM bookings b JOIN users u ON u.id = b.user_id LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE COALESCE(b.reminded, 0) = 0 AND b.date >= ? AND b.date <= ? AND (b.status = 'paid' OR (b.kind != 'single' AND b.status = 'confirmed'))").bind(date, addDays(date, 1)).all().catch(() => ({ results: [] }))).results;
+  for (const b of soon) {
+    const left = minutesUntil(b.date, b.time);
+    if (left > 180 || left < 0) continue;
+    await env.DB.prepare("UPDATE bookings SET reminded = 1 WHERE id = ?").bind(b.id).run();
+    await mail(env, b.email, `Lesson today at ${niceTime(b.time)}`, `<p>Hi ${escHTML(b.parent_name || b.uname)},</p><p>A reminder: ${b.student_name ? `<b>${escHTML(b.student_name)}</b> has a` : "you have a"} ${lessonText(b)}${b.tname ? ` with ${escHTML(b.tname)}` : ""}.</p>${b.mode === "online" ? `<p>A few minutes before the start, open your account page and press <b>Join class now</b>. A computer or tablet with a camera works best.</p>` : "<p>The place is shared in the WhatsApp chat.</p>"}<p><a href="${SITE}/account" style="color:#8a5f1d;font-weight:bold">Open your account</a></p>`);
+  }
   await env.DB.prepare("UPDATE master_classes SET status = 'canceled' WHERE status = 'proposed' AND date < ?").bind(addDays(date, 1)).run().catch(() => {});
   const mcs = (await env.DB.prepare("SELECT m.*, (SELECT COUNT(*) FROM master_rsvps r WHERE r.class_id = m.id) AS going FROM master_classes m WHERE m.status = 'planned' AND m.date <= ?").bind(addDays(date, 1)).all()).results;
   for (const m of mcs) {
