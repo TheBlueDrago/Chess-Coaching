@@ -18,7 +18,7 @@
   byId("bots").querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { bot = +b.dataset.i; localStorage.setItem("rf-bot", bot); byId("bots").querySelectorAll(".bot").forEach((x) => x.classList.toggle("on", x === b)); }));
   byId("colorSeg").querySelectorAll("button").forEach((b) => (b.onclick = () => { color = b.dataset.c; byId("colorSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); }));
 
-  const board = Board(byId("gameBoard"), { side: () => G.you, onMove: (m) => playerMove(m) });
+  const board = Board(byId("gameBoard"), { side: () => G.you, onMove: (m) => playerMove(m), premove: () => !!(G && !G.over) });
   byId("playBtn").onclick = () => start(color === "r" ? (Math.random() < 0.5 ? "w" : "b") : color);
   byId("newBtn").onclick = () => { byId("gameView").hidden = true; byId("pickBot").hidden = false; };
 

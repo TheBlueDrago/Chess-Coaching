@@ -31,7 +31,7 @@ const AS = { done: false, retakeOn: null, month: null };
 function asSave(phase, extra = {}) {
   if (TEST || AS.done) return;
   const state = { phase, results: R.results, times: R.times, cur: pz ? pz.i : 0,
-    game: G ? { you: G.you, moves: G.moves || [], losses: G.losses, res: G.res, over: !!G.over, resigned: !!G.resigned } : null };
+    game: G ? { you: G.you, bot: G.bot, moves: G.moves || [], losses: G.losses, res: G.res, over: !!G.over, resigned: !!G.resigned } : null };
   fetch("/api/assessment", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ state, ...extra }) })
     .then((r) => r.json()).then((j) => { if (j && j.error && phase !== "done") { AS.done = true; location.reload(); } }).catch(() => {});
 }
@@ -133,16 +133,15 @@ $("#pzNext").onclick = () => {
    Game against the bot
    ========================================================= */
 let G = null;
-const gameBoard = Board($("#gameBoard"), { side: () => G.you, onMove: (m) => playerMove(m) });
+const gameBoard = Board($("#gameBoard"), { side: () => G.you, onMove: (m) => playerMove(m), premove: () => !!(G && !G.over) });
 const MAX_PLIES = 160;
 
-$$(".color-btn").forEach((b) => (b.onclick = () => {
-  let c = b.dataset.color; if (c === "r") c = Math.random() < 0.5 ? "w" : "b";
-  startGame(c);
-}));
+// the bot is matched to the puzzle result: 200 (new players) up to 1800 (very strong solvers)
+const botFor = (results) => Math.max(200, Math.min(1800, Math.round((200 + ((puzzleScore(results) - 450) * 1600) / 1700) / 50) * 50));
+$("#startGameBtn").onclick = () => { if (G && !G.over) return; startGame(Math.random() < 0.5 ? "w" : "b"); };
 
-function startGame(you, resume) {
-  G = { you, s: Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"), hist: [], sans: [], moves: [], losses: [], over: null, last: [] };
+function startGame(you, resume, bot) {
+  G = { you, bot: bot || botFor(R.results), s: Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"), hist: [], sans: [], moves: [], losses: [], over: null, last: [] };
   G.hist.push(Chess.posKey(G.s));
   show("game");
   $("#toResult").hidden = true; $("#resignBtn").hidden = false;
@@ -205,7 +204,7 @@ function playerMove(m) {
 
 function botTurn() {
   if (G.over) return;
-  const t0 = Date.now(), m = Chess.botMove(G.s);
+  const t0 = Date.now(), m = Chess.ratedMove(G.s, G.bot || 1000);
   const wait = TEST ? 0 : Math.max(0, 450 + Math.random() * 500 - (Date.now() - t0));
   setTimeout(() => {
     if (G.over) return;
@@ -245,13 +244,15 @@ function puzzleScore(results) {
   }
   return best;
 }
-function gameScore(res, losses) {
+// the game score: mostly how well each move was played (how much it lost against the best move),
+// plus the result against a bot of known strength
+function gameScore(res, losses, bot = 1000) {
   const n = losses.length, acpl = n ? losses.reduce((a, b) => a + b, 0) / n : 200;
-  const byResult = 1000 + (res - 0.5) * 700;
+  const byResult = bot + (res - 0.5) * 600;
   if (n < 8) return { score: byResult - 150, acpl, n };            // very short game: mostly the result
-  let score = 0.55 * (2500 * Math.exp(-acpl / 85)) + 0.45 * byResult;
-  if (res === 0) score = Math.min(score, 1250);
-  if (res === 1) score = Math.max(score, 1050);
+  let score = 0.6 * (2500 * Math.exp(-acpl / 85)) + 0.4 * byResult;
+  if (res === 0) score = Math.min(score, bot + 350);
+  if (res === 1) score = Math.max(score, bot + 50);
   return { score, acpl, n };
 }
 const BANDS = [450, 650, 850, 1000, 1150, 1300, 1450, 1600, 1750, 1900, 2050];
@@ -274,7 +275,7 @@ const FOCUS = [
 
 function showResult() {
   const solved = R.results.filter(Boolean).length;
-  const ps = puzzleScore(R.results), gs = gameScore(G.res, G.losses);
+  const ps = puzzleScore(R.results), gs = gameScore(G.res, G.losses, G.bot || 1000);
   const score = 0.6 * ps + 0.4 * gs.score, idx = levelIndex(score), level = LEVELS[idx];
   const tier = level.split(" ")[0];
   const acc = gs.n >= 4 ? Math.round(Math.max(0, Math.min(100, 100 * Math.exp(-gs.acpl / 150)))) + "%" : "-";
@@ -301,13 +302,13 @@ function showResult() {
 $("#retakeBtn").onclick = () => show("intro");
 
 // for automated checks
-if (TEST) window.__as = { R, get G() { return G; }, PUZZLES, puzzleScore, gameScore, levelIndex, showResult, loadPuzzle, startGame, endGame };
+if (TEST) window.__as = { R, get G() { return G; }, PUZZLES, puzzleScore, gameScore, botFor, levelIndex, showResult, loadPuzzle, startGame, endGame };
 
 /* =========================================================
    Pick up where you left off (saved on the server)
    ========================================================= */
 function resumeGame(g) {
-  startGame(g.you, true);
+  startGame(g.you, true, g.bot);
   for (const u of g.moves || []) {
     const m = Chess.legal(G.s).find((x) => uci(x) === u); if (!m) break;
     G.sans.push(Chess.san(G.s, m)); G.s = Chess.make(G.s, m); G.hist.push(Chess.posKey(G.s)); G.moves.push(u); G.last = [m.from, m.to];
@@ -326,7 +327,7 @@ if (!TEST) fetch("/api/assessment", { credentials: "same-origin" }).then((r) => 
   const st = j.state; if (!st) return;
   R.results = st.results || []; R.times = st.times || [];
   if (j.done || st.phase === "done") {
-    G = { you: st.game ? st.game.you : "w", res: st.game ? st.game.res : 0, losses: st.game ? st.game.losses || [] : [] };
+    G = { you: st.game ? st.game.you : "w", bot: st.game ? st.game.bot : 1000, res: st.game ? st.game.res : 0, losses: st.game ? st.game.losses || [] : [] };
     AS.done = false; showResult(); return; // showResult marks it done again and shows the next date (the server refuses changes)
   }
   if (st.phase === "puzzles") {

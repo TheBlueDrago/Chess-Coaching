@@ -138,3 +138,11 @@
 .caps em { color: var(--ink-3) !important; font-weight: 700; }
 .res-start { margin: 14px 0 0; line-height: 1.55; } .res-start a { color: #7d5a1c; font-weight: 600; text-decoration: underline; }
 .sol-line { display: block; margin-top: 6px; } .retake-note { margin-top: 12px; color: var(--muted, #8a8178); font-size: .92rem; }
+/* dragging pieces and pre-moves */
+.sq.mine { touch-action: none; cursor: grab; }
+.sq.mine:active { cursor: grabbing; }
+.sq.dragging .pc { opacity: .3; }
+.sq.over { box-shadow: inset 0 0 0 4px rgba(255, 255, 255, .75); }
+.sq.pre::after { content: ""; position: absolute; inset: 0; background: rgba(214, 72, 60, .55); }
+.drag-ghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; display: grid; place-items: center; line-height: 1; will-change: transform; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .45)); }
+.drag-ghost .pc { font-size: 1.3em; line-height: 1; }

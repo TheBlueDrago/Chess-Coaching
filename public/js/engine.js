@@ -240,6 +240,23 @@
     return pool[0].m;
   }
 
+  // a bot of a given rating (200 to 1800): weaker bots look less deep, choose among more moves and add
+  // more noise; the weakest also play a random move now and then
+  function ratedMove(s, rating, rnd = Math.random) {
+    const t = Math.max(0, Math.min(1, (rating - 200) / 1600));
+    const moves = legal(s); if (!moves.length) return null;
+    if (rnd() < Math.max(0, 0.4 * (1 - t / 0.35))) return moves[Math.floor(rnd() * moves.length)];
+    const L = { shallow: Math.max(0, 1 - 1.25 * t), noQ: Math.max(0, 0.9 - 1.1 * t), noise: 10 + 520 * (1 - t) ** 2, temp: 8 + 320 * (1 - t) ** 2, pool: Math.round(24 - 21 * t), depth: 2 };
+    const shallow = rnd() < L.shallow;
+    const scored = scoreMoves(s, shallow ? 1 : L.depth, { noQ: shallow && rnd() < L.noQ });
+    const best = scored[0].v;
+    if (best > MATE / 2 && rnd() < 0.5 + t / 2) return scored[0].m; // stronger bots never miss a mate they see
+    const pool = scored.slice(0, L.pool).map((x) => ({ m: x.m, w: Math.exp(-Math.max(0, best - x.v + (rnd() - 0.5) * L.noise) / L.temp) }));
+    let w = pool.reduce((a, x) => a + x.w, 0) * rnd();
+    for (const x of pool) { w -= x.w; if (w <= 0) return x.m; }
+    return pool[0].m;
+  }
+
   // ---------- mate finder for puzzles ----------
   // can the side to move force mate within n of its own moves?
   function mateIn(s, n) {
@@ -266,6 +283,6 @@
     return best;
   }
 
-  const api = { fromFEN, toFEN, legal, make, status, inCheck, san, evaluate, scoreMoves, bestMove, botMove, mateIn, mates, toughestReply, posKey, sq, name, isW, MATE };
+  const api = { fromFEN, toFEN, legal, make, status, inCheck, san, evaluate, scoreMoves, bestMove, botMove, ratedMove, mateIn, mates, toughestReply, posKey, sq, name, isW, MATE };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Chess = api;
 })(typeof window !== "undefined" ? window : globalThis);
