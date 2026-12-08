@@ -480,3 +480,4 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
   .seg { display: flex; flex-wrap: nowrap; max-width: 100%; }
   .seg button { flex: 1 1 auto; padding: 10px 10px; font-size: .88rem; white-space: nowrap; }
 }
+.trainer.hw-missing .pz-msg, .trainer.hw-missing .small-note { display: none; }
