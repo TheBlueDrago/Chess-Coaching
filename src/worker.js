@@ -11,6 +11,7 @@ const PLANS = {
   starter: { name: "Starter", price: 4000, total: 3, max60: 0, offline: 0, puzzlesPerDay: 25, courseDiscount: 0.5 },
   master: { name: "Master", price: 7000, total: 3, max60: 2, offline: 1, puzzlesPerDay: Infinity, courseDiscount: 1 },
 };
+const FREE_PUZZLES = 5, FREE_BOTS = 2; // free accounts: 5 puzzles a day, Pawn and Knight bots
 const coursePrice = (env) => +(env.COURSE_PRICE_CENTS || 2000);
 const TZ = "America/Chicago";
 const SESSION_DAYS = 30;
@@ -68,6 +69,45 @@ async function mail(env, to, subject, html) {
   } catch (e) { return false; }
 }
 const lessonText = (b) => `${b.len === 60 ? "1 hour" : "30 minute"} ${b.mode === "offline" ? "in-person" : "online"} lesson on ${niceDay(b.date)} at ${niceTime(b.time)} (Central Time)`;
+
+
+/* ---------------- emailed sign-in codes ----------------
+   Sign up, log in and teacher log in all need a 6 digit code sent to the email.
+   First call (no code): checks everything, emails a code and answers { needCode: true }.
+   Second call (with code): checks the code, then signs in. Codes last 10 minutes, 5 tries.
+   Until RESEND_API_KEY is set the code step is off, so nobody is locked out.
+   TEST_EMAIL_CODE (only in .dev.vars for local tests) skips the email and uses that code. */
+const sha = async (t) => hex(await crypto.subtle.digest("SHA-256", enc.encode(t)));
+async function needCode(env, email, purpose, given) {
+  // the code step switches itself on once email works (RESEND_API_KEY is set)
+  if (!env.RESEND_API_KEY && !env.TEST_EMAIL_CODE) return null;
+  const now = Date.now();
+  given = String(given || "").replace(/D/g, "");
+  if (!given) {
+    const recent = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(CASE WHEN purpose = ? AND used = 0 THEN sent_at END) AS last FROM email_codes WHERE email = ? AND sent_at > ?").bind(purpose, email, now - 3600000).first();
+    if (recent.last && now - recent.last < 45000) return json({ needCode: true, sentTo: email, again: true });
+    if (recent.n >= 6) return err("Too many codes asked for. Please wait an hour and try again.", 429);
+    const code = env.TEST_EMAIL_CODE ? String(env.TEST_EMAIL_CODE) : String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+    if (!env.TEST_EMAIL_CODE) {
+      const sent = await mail(env, email, `Your Royal Fork code: ${code}`,
+        `<p>Your Royal Fork Chess Coaching code is:</p><p style="font-size:30px;font-weight:bold;letter-spacing:6px;margin:10px 0">${code}</p><p>Type it on the page to ${purpose === "signup" ? "finish making your account" : "log in"}. It works for 10 minutes.</p><p style="color:#8a7d70">Did not ask for this? You can ignore this email. Nobody can get in without the code.</p>`);
+      if (!sent) return err("We could not send the code email right now. Please try again in a few minutes.", 503);
+    }
+    await env.DB.prepare("DELETE FROM email_codes WHERE email = ? AND purpose = ? AND used = 0").bind(email, purpose).run();
+    await env.DB.prepare("INSERT INTO email_codes (email, purpose, code_hash, expires, tries, sent_at, used) VALUES (?, ?, ?, ?, 0, ?, 0)").bind(email, purpose, await sha(email + ":" + code), now + 600000, now).run();
+    await env.DB.prepare("DELETE FROM email_codes WHERE sent_at < ?").bind(now - 86400000).run();
+    return json({ needCode: true, sentTo: email });
+  }
+  const row = await env.DB.prepare("SELECT rowid AS id, * FROM email_codes WHERE email = ? AND purpose = ? AND used = 0 ORDER BY sent_at DESC LIMIT 1").bind(email, purpose).first();
+  if (!row || row.expires < now) return err("That code has run out. Ask for a new one.", 401, { needCode: true });
+  if (row.tries >= 5) return err("Too many wrong codes. Ask for a new one.", 401, { needCode: true });
+  if (!safeEqual(await sha(email + ":" + given), row.code_hash)) {
+    await env.DB.prepare("UPDATE email_codes SET tries = tries + 1 WHERE rowid = ?").bind(row.id).run();
+    return err(row.tries >= 4 ? "Too many wrong codes. Ask for a new one." : "That code is not right. Check the email and try again.", 401, { needCode: true });
+  }
+  await env.DB.prepare("UPDATE email_codes SET used = 1 WHERE email = ? AND purpose = ?").bind(email, purpose).run();
+  return null;
+}
 
 /* ---------------- sessions ---------------- */
 function cookie(req, name) {
@@ -400,7 +440,7 @@ export default {
         if (!user) return json({ user: null, stripe: !!env.STRIPE_SECRET_KEY, google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) });
         const day = nowCT().date, log = await env.DB.prepare("SELECT count FROM puzzle_log WHERE user_id = ? AND day = ?").bind(user.id, day).first();
         const owned = (await env.DB.prepare("SELECT course FROM courses_owned WHERE user_id = ?").bind(user.id).all()).results.map((r) => r.course);
-        const pu = publicUser(user), lim = pu.plan !== "none" ? PLANS[pu.plan].puzzlesPerDay : 0;
+        const pu = publicUser(user), lim = planActive(user) ? PLANS[user.plan].puzzlesPerDay : FREE_PUZZLES;
         const tch = await teacherOf(env, user);
         return json({ user: pu, teacher: tch ? { name: tch.name, title: tch.title } : null, stripe: !!env.STRIPE_SECRET_KEY, google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), puzzlesToday: log ? log.count : 0, puzzleLimit: lim === Infinity ? null : lim, courses: owned });
       }
@@ -415,6 +455,7 @@ export default {
         if (pass.length < 8) return err("Your password needs at least 8 characters.");
         if (!body.agree) return err("Please agree to the Terms of Service.");
         if (await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first()) return err("An account with that email already exists. Try logging in.");
+        { const c = await needCode(env, email, "signup", body.code); if (c) return c; }
         const salt = randHex(16), hash = await hashPass(pass, salt);
         const r = await env.DB.prepare("INSERT INTO users (email, name, pass_hash, salt, created_at, age) VALUES (?, ?, ?, ?, ?, ?)").bind(email, name, hash, salt, nowISO(), age).run();
         return json({ ok: true }, 200, { "set-cookie": await startSession(env, r.meta.last_row_id) });
@@ -428,6 +469,7 @@ export default {
         const ok = u && safeEqual(await hashPass(pass, u.salt), u.pass_hash);
         if (!ok) { await env.DB.prepare("INSERT INTO login_fails (email, ts) VALUES (?, ?)").bind(email, Date.now()).run(); return err("That email and password do not match.", 401); }
         await env.DB.prepare("DELETE FROM login_fails WHERE email = ?").bind(email).run();
+        { const c = await needCode(env, email, "login", body.code); if (c) return c; }
         return json({ ok: true }, 200, { "set-cookie": await startSession(env, u.id) });
       }
       if (route === "POST /api/teacher/login") {
@@ -441,6 +483,7 @@ export default {
         else if (T && !T.start_pw && u.pass_hash && u.salt) ok = safeEqual(await hashPass(pass, u.salt), u.pass_hash);
         if (!ok) { await env.DB.prepare("INSERT INTO login_fails (email, ts) VALUES (?, ?)").bind(key, Date.now()).run(); return err(T && T.start_pw && !env.TEACHER_START_PASSWORD ? "Teacher sign-in is not switched on yet: the starting password has not been set." : "That email and password do not match a teacher account.", 401); }
         await env.DB.prepare("DELETE FROM login_fails WHERE email = ?").bind(key).run();
+        { const c = await needCode(env, email, "teacher", body.code); if (c) return c; }
         return json({ ok: true, startPw: !!T.start_pw }, 200, { "set-cookie": await startSession(env, u.id) });
       }
       if (route === "POST /api/logout") {
@@ -591,7 +634,7 @@ export default {
         return json({ ok: true });
       }
 
-      /* ----- puzzles and bots (members only) ----- */
+      /* ----- puzzles and bots: free accounts get FREE_PUZZLES a day and the first FREE_BOTS bots; members get more ----- */
       // puzzle of the day: the same one for everyone today, free with any account
       if (route === "GET /api/daily") {
         need();
@@ -602,11 +645,10 @@ export default {
       }
       if (route === "GET /api/puzzle") {
         const u = need();
-        if (!planActive(u)) return err("Puzzles are for members. Join Starter or Master to unlock them.", 403, { members: true });
-        const P = PLANS[u.plan], day = nowCT().date;
+        const P = planActive(u) ? PLANS[u.plan] : { puzzlesPerDay: FREE_PUZZLES }, free = !planActive(u), day = nowCT().date;
         const log = await env.DB.prepare("SELECT count FROM puzzle_log WHERE user_id = ? AND day = ?").bind(u.id, day).first(), used = log ? log.count : 0;
         if (Number.isInteger(u.last_puzzle) && PUZZLES[u.last_puzzle]) return json({ id: u.last_puzzle, puzzle: PUZZLES[u.last_puzzle], used, limit: P.puzzlesPerDay === Infinity ? null : P.puzzlesPerDay, stats: puzzleStats(u), resumed: true });
-        if (used >= P.puzzlesPerDay) return err(`You have used all ${P.puzzlesPerDay} puzzles for today. Come back tomorrow, or upgrade to Master for unlimited puzzles.`, 429, { limit: true });
+        if (used >= P.puzzlesPerDay) return err(free ? `You have used your ${P.puzzlesPerDay} free puzzles for today. Come back tomorrow, or join Starter for 25 a day.` : `You have used all ${P.puzzlesPerDay} puzzles for today. Come back tomorrow, or upgrade to Master for unlimited puzzles.`, 429, { limit: true, free });
         await env.DB.prepare("INSERT INTO puzzle_log (user_id, day, count) VALUES (?, ?, 1) ON CONFLICT(user_id, day) DO UPDATE SET count = count + 1").bind(u.id, day).run();
         // pick a puzzle near the member's puzzle rating, of the kind they asked for
         const kind = url.searchParams.get("kind"), R = u.puzzle_rating || 800;
@@ -632,8 +674,7 @@ export default {
       }
       if (route === "GET /api/bots") {
         const u = need();
-        if (!planActive(u)) return err("Bots are for members. Join Starter or Master to unlock them.", 403, { members: true });
-        return json({ ok: true });
+        return json({ ok: true, allowed: planActive(u) ? 5 : FREE_BOTS });
       }
 
       /* ----- assessment: saved on the server, once per calendar month ----- */

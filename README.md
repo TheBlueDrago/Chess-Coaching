@@ -61,7 +61,7 @@ Until Stripe is set up:
 - Students cannot pay online; mark single lessons paid by hand in the coach tools.
 - You switch memberships on by hand in the coach tools.
 
-Until Resend is set up, no emails go out: check the coach tools for new requests.
+Until Resend is set up, no emails go out: check the coach tools for new requests. Once RESEND_API_KEY is set, sign up, log in and teacher log in also need a 6 digit code sent to the email (set MAIL_FROM on a domain verified in Resend, or codes only reach the Resend account's own email).
 
 Other settings in `public/js/config.js`:
 
@@ -73,6 +73,7 @@ Other settings in `public/js/config.js`:
 - `npx wrangler dev`: runs the site locally.
 - `node tools/api-test.cjs http://localhost:8787 <ADMIN_KEY>`: end-to-end checks, including saving.
 - `node tools/coaches-test.cjs http://localhost:8787`: two coaches (teacher password sign-in, own classes, own times and days off, student + parent details, master classes both coaches agree on). Needs TEACHER_START_PASSWORD=local-start-pass-123 in .dev.vars.
+- `node tools/code-test.cjs http://localhost:8798`: emailed sign-in codes for sign up, log in and teacher log in. Start the server with `npx wrangler dev --port 8798 --var TEST_EMAIL_CODE:246810` (never set TEST_EMAIL_CODE on the live site).
 - `node tools/class-test.cjs http://localhost:8787 <ADMIN_KEY>`: classroom, co-hosts, breakout rooms, quizzes and homework.
 - `node tools/video-test.cjs ...`: real video between two headless browsers (muted, fake cameras).
 - `node tools/make-pages.cjs`: rebuilds the app pages.

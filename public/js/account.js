@@ -41,8 +41,8 @@
   const member = u.plan !== "none";
   let lastLevel = ""; try { const a = JSON.parse(localStorage.getItem("cc-assessment") || "null"); if (a && a.level) lastLevel = "Last: " + a.level; } catch (e) {}
   byId("quick").innerHTML = [
-    ["puzzles.html", "Puzzles", member ? (me.puzzleLimit ? `${Math.max(0, me.puzzleLimit - me.puzzlesToday)} left today` : "Unlimited") : "Members"],
-    ["play.html", "Play the bots", member ? "5 bots" : "Members"],
+    ["puzzles.html", "Puzzles", me.puzzleLimit ? `${Math.max(0, me.puzzleLimit - me.puzzlesToday)} left today` : "Unlimited"],
+    ["play.html", "Play the bots", member ? "5 bots" : "Pawn and Knight"],
     ["courses.html", "Courses", u.plan === "master" ? "All included" : me.courses.length ? `${me.courses.length} owned` : u.plan === "starter" ? "Half price" : "Buy a course"],
     ["assessment.html", "Skill assessment", lastLevel || "Free"],
   ].map(([h, t, s]) => `<a href="${h}" class="${s === "Members" ? "lock" : ""}">${t}<small>${s}</small></a>`).join("");

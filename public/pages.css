@@ -393,3 +393,33 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .goals li.ok .tick { background: var(--gold); border-color: var(--gold); box-shadow: inset 0 0 0 3px #1d1915; }
 .goals .all-done { color: var(--gold); font-weight: 700; }
 .coach-profiles > .panel, .today-grid > *, .grid2 > .panel { margin-top: 0; }
+
+/* emailed code step (log in, sign up, teacher log in) */
+.code-step { display: grid; gap: 10px; }
+.code-step .code-note { margin: 0; color: var(--muted); line-height: 1.5; }
+.code-step input[name=code] { font: 700 1.6rem var(--sans); letter-spacing: .4em; text-align: center; }
+.code-step .code-links { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0; }
+.form [hidden] { display: none !important; }
+/* bots a free account can't play yet */
+.bot.locked { text-decoration: none; opacity: .5; border-style: dashed; }
+.bot.locked:hover { opacity: .8; background: rgba(255, 255, 255, .03); }
+.bot.locked small { color: var(--gold-2); }
+.bot-free-note { margin: 12px 0 0; color: var(--muted-light); font-size: .95rem; }
+.bot-free-note a { color: var(--gold-2); font-weight: 600; }
+.ladder li.locked { opacity: .4; border-style: dashed; } .ladder li.locked small { color: var(--muted-light); }
+/* puzzle of the day: pieces sized to the small board, not the window */
+.ch-puzzle { gap: 10px; }
+.ch-board { max-width: 360px; container-type: inline-size; }
+.ch-board.board, .ch-board .board { box-shadow: 0 14px 30px rgba(0, 0, 0, .4), 0 0 0 4px var(--ink-3); border-radius: 8px; }
+.ch-board .sq { font-size: 11cqw; }
+.ch-board .sq .cr, .ch-board .sq .cf { font-size: max(8px, 2.4cqw); }
+.ch-task { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.side-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; border: 2px solid var(--gold); }
+.side-dot.w { background: #f4ecdf; } .side-dot.b { background: #1b1714; }
+.ch-puzzle .pz-msg { padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); font-size: .95rem; }
+.ch-puzzle .pz-msg:empty { display: none; }
+.ch-puzzle .pz-msg.good { background: rgba(95, 174, 118, .16); color: #a6e0b4; }
+.ch-puzzle .pz-msg.bad { background: rgba(220, 90, 70, .14); color: #f0b1a4; }
+.ch-more { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .9rem; color: var(--muted-light); }
+.ch-more a { color: var(--gold-2); font-weight: 600; }
+.code-step input[name=code]::placeholder { letter-spacing: normal; font-size: 1rem; font-weight: 500; }

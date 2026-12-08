@@ -121,3 +121,15 @@ CREATE TABLE IF NOT EXISTS teacher_days_off (teacher_id INTEGER NOT NULL, date T
 -- ALTER TABLE bookings ADD COLUMN student_name TEXT; student_age INTEGER; parent_name TEXT; parent_phone TEXT;
 -- ALTER TABLE users ADD COLUMN age INTEGER;  ALTER TABLE assignments ADD COLUMN teacher_id INTEGER;  (applied 2026-12-07)
 -- ALTER TABLE master_classes ADD COLUMN agreed TEXT; ADD COLUMN proposed_by INTEGER;  status can be 'proposed' until every coach agrees (applied 2026-12-07)
+
+-- emailed 6 digit sign-in codes (sign up, log in, teacher log in)
+CREATE TABLE IF NOT EXISTS email_codes (
+  email TEXT NOT NULL,
+  purpose TEXT NOT NULL,
+  code_hash TEXT NOT NULL,
+  expires INTEGER NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0,
+  sent_at INTEGER NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS email_codes_email ON email_codes (email, purpose);

@@ -2,7 +2,7 @@
 // today's goals and a streak. Kept on this device (no server writes needed).
 (async function () {
   const me = await meReady; if (!me.user) return;
-  const u = me.user, member = u.plan !== "none";
+  const u = me.user, member = u.plan !== "none", canPlay = member ? 5 : 2; // free accounts: Pawn and Knight bots
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
   const yesterday = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date(Date.now() - 864e5));
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
@@ -21,7 +21,10 @@
   async function puzzle() {
     let d; try { d = await api("/api/daily"); } catch (e) { byId("dTask").textContent = e.message; return; }
     const done = daily.res[d.date];
-    byId("dTask").textContent = d.puzzle.task;
+    const side = d.puzzle.fen.split(" ")[1];
+    byId("dTask").innerHTML = `<span class="side-dot ${side}" aria-hidden="true"></span>${esc(d.puzzle.task)}`;
+    const left = me.puzzleLimit === null || me.puzzleLimit === undefined ? null : Math.max(0, me.puzzleLimit - (me.puzzlesToday || 0));
+    byId("dBoard").insertAdjacentHTML("afterend", `<p class="ch-more"><span>${left === null ? "Unlimited puzzles with Master" : left + " more puzzle" + (left === 1 ? "" : "s") + " left today"}</span><a href="puzzles.html">More puzzles</a></p>`);
     const finish = (ok, info) => {
       const m = byId("dMsg");
       m.innerHTML = ok ? "Solved! Come back tomorrow for a new one." : `Not this time. The best move was <b>${esc((info && info.best) || "")}</b>. A new puzzle comes tomorrow.`;
@@ -44,10 +47,10 @@
 
   /* bot ladder: beat each bot to unlock the next challenge */
   function bots() {
-    const beaten = load("rf-beaten", []), next = BOTS.findIndex((b, i) => !beaten.includes(i));
+    const beaten = load("rf-beaten", []), first = BOTS.findIndex((b, i) => !beaten.includes(i)), next = first >= canPlay ? -2 : first;
     const box = byId("botLadder");
-    const rungs = BOTS.map(([n], i) => `<li class="${beaten.includes(i) ? "won" : i === next ? "next" : ""}"><span class="rung-p">${typeof pieceHTML === "function" ? pieceHTML(PIECE[n]) : n[0]}</span>${n}${beaten.includes(i) ? "<small>Beaten</small>" : i === next ? "<small>Your challenge</small>" : ""}</li>`).join("");
-    if (!member) { box.innerHTML = `<ul class="ladder">${rungs}</ul><p class="muted">Five bots from easy to tough. Members can play them any time.</p><a class="btn btn-ghost btn-sm" href="account.html?join=starter">See memberships</a>`; return; }
+    const rungs = BOTS.map(([n], i) => `<li class="${beaten.includes(i) ? "won" : i === next ? "next" : i >= canPlay ? "locked" : ""}"><span class="rung-p">${typeof pieceHTML === "function" ? pieceHTML(PIECE[n]) : n[0]}</span>${n}${beaten.includes(i) ? "<small>Beaten</small>" : i === next ? "<small>Your challenge</small>" : i >= canPlay ? "<small>Members</small>" : ""}</li>`).join("");
+    if (next === -2) { box.innerHTML = `<ul class="ladder">${rungs}</ul><p><b>You beat the Pawn and Knight bots!</b> Members can take on the Bishop, Rook and Queen bots.</p><a class="btn btn-gold btn-sm" href="account.html?join=starter">See memberships</a> <a class="btn btn-ghost btn-sm" href="play.html?bot=1">Play the Knight bot again</a>`; return; }
     box.innerHTML = next < 0
       ? `<ul class="ladder">${rungs}</ul><p><b>You beat every bot!</b> Try the Queen bot again as Black.</p><a class="btn btn-gold btn-sm" href="play.html?bot=4">Play the Queen bot</a>`
       : `<ul class="ladder">${rungs}</ul><p>Beat the <b>${BOTS[next][0]} bot</b> (${BOTS[next][1].toLowerCase()}) to climb the ladder.</p><a class="btn btn-gold btn-sm" href="play.html?bot=${next}">Play the ${BOTS[next][0]} bot</a>`;
@@ -57,8 +60,8 @@
   function goals() {
     const list = [
       [daily.res[today] !== undefined, "Try the puzzle of the day", "#today"],
-      member && [me.puzzlesToday >= 3, `Do 3 puzzles (${Math.min(3, me.puzzlesToday || 0)} of 3)`, "puzzles.html"],
-      member && [load("rf-botday", "") === today, "Play a game against a bot", "play.html"],
+      [me.puzzlesToday >= 3, `Do 3 puzzles (${Math.min(3, me.puzzlesToday || 0)} of 3)`, "puzzles.html"],
+      [load("rf-botday", "") === today, "Play a game against a bot", "play.html"],
       homeworkLeft > 0 && [false, `Work on your homework (${homeworkLeft} left)`, "#hwPanel"],
       !member && [false, "Book a lesson with a coach", "book.html"],
     ].filter(Boolean);

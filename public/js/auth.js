@@ -9,6 +9,8 @@
   const target = next && /^[a-z0-9-]+.html([?#].*)?$/i.test(next) ? "/" + next : "/account";
   byId("googleBtn").href = "/api/auth/google?next=" + encodeURIComponent(target);
   meReady.then((me) => { if (me.user) return go(); byId("googleBox").hidden = !me.google; });
+  const label = isSignup ? "Create account" : "Log in", step = codeStep(form, byId("formErr"));
+  form._send = (d) => api(isSignup ? "/api/signup" : "/api/login", d);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = new FormData(form), data = Object.fromEntries(f.entries()), err = byId("formErr"), btn = form.querySelector("button[type=submit]");
@@ -17,9 +19,14 @@
     if (isSignup && !(+data.age >= 1)) return (err.textContent = "Please enter the student's age.");
     if (isSignup && +data.age < 6) return (err.textContent = "Students need to be 6 years old or older.");
     if (isSignup && !data.agree) return (err.textContent = "Please agree to the Terms of Service.");
-    btn.disabled = true; btn.textContent = isSignup ? "Creating your account..." : "Logging in...";
-    try { await api(isSignup ? "/api/signup" : "/api/login", data); go(); }
-    catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = isSignup ? "Create account" : "Log in"; }
+    if (!step.check()) return;
+    if (!step.active()) delete data.code;
+    btn.disabled = true; btn.textContent = step.active() ? "Checking the code..." : isSignup ? "Creating your account..." : "Logging in...";
+    try {
+      const r = await form._send(data);
+      if (step.handle(r, data.email)) { btn.disabled = false; btn.textContent = isSignup ? "Finish making my account" : "Log in"; return; }
+      go();
+    } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = step.active() ? (isSignup ? "Finish making my account" : "Log in") : label; }
   });
   // keep the "next" page when switching between log in and sign up
   if (next) form.querySelectorAll(".alt a").forEach((a) => (a.href += "?next=" + encodeURIComponent(next) + (qs.get("need") ? "&need=1" : "")));

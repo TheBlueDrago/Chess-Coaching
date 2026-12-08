@@ -12,11 +12,16 @@
     return false;
   };
   meReady.then((me) => { if (me.user) check(); });
+  const step = codeStep(form, err);
+  form._send = (d) => api("/api/teacher/login", d);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(form).entries()), btn = form.querySelector("button[type=submit]");
-    err.textContent = ""; btn.disabled = true; btn.textContent = "Signing in...";
-    try { await api("/api/teacher/login", data); location.replace("/admin"); return; }
+    err.textContent = "";
+    if (!step.check()) return;
+    if (!step.active()) delete data.code;
+    btn.disabled = true; btn.textContent = step.active() ? "Checking the code..." : "Signing in...";
+    try { const r = await form._send(data); if (!step.handle(r, data.email)) { location.replace("/admin"); return; } }
     catch (x) { err.textContent = x.message; }
     btn.disabled = false; btn.textContent = "Log in";
   });

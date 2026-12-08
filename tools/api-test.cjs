@@ -21,8 +21,14 @@ function client() {
   ok((await A("/api/signup", { name: "Test Kid", email, password: "password123", agree: true, age: 10 })).ok, "sign up");
   ok((await A("/api/signup", { name: "Again", email, password: "password123", agree: true, age: 10 })).status === 400, "duplicate email refused");
   let me = await A("/api/me"); ok(me.user && me.user.plan === "none", "logged in, no plan");
-  ok((await A("/api/puzzle")).status === 403, "puzzles locked without membership");
-  ok((await A("/api/bots")).status === 403, "bots locked without membership");
+  ok(me.puzzleLimit === 5, "a free account gets 5 puzzles a day");
+  { // free account (its own, so the member puzzle counts below stay the same)
+    const F = client(); await F("/api/signup", { name: "Free Kid", email: "f" + email, password: "password123", agree: true, age: 10 });
+    ok((await F("/api/bots")).allowed === 2, "a free account plays the Pawn and Knight bots");
+    let n = 0, last; for (let i = 0; i < 8; i++) { last = await F("/api/puzzle"); if (last.puzzle) { n++; ok(last.limit === 5 || n > 1, "free puzzle shows a limit of 5"); await F("/api/puzzle/result", { id: last.id, ok: true }); } else break; }
+    ok(n === 5 && last.status === 429 && last.free, "a free account stops at 5 puzzles a day (got " + n + ")");
+  }
+  ok(!(await client()("/api/bots")).allowed, "logged out: no bots");
   const slots = await A("/api/slots?len=60");
   ok(slots.days.length === 18 && slots.days.every((d) => [0, 6].includes(new Date(d.date + "T00:00:00Z").getUTCDay())), "18 weekend days offered");
   const open = slots.days.filter((d) => d.times.length >= 6 && !d.closed);

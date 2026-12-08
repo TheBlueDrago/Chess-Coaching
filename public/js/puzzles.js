@@ -1,9 +1,8 @@
-// Members' puzzle trainer: Starter gets 25 a day, Master unlimited (counted by the server).
+// Puzzle trainer: free accounts get 5 a day, Starter 25, Master unlimited (counted by the server).
 (async function () {
   const me = await meReady, gate = byId("gate");
   const lockScreen = (title, text, btns) => (gate.innerHTML = `<div class="panel lockbox"><h2>${title}</h2><p>${text}</p>${btns}</div>`);
-  if (!me.user) return lockScreen("Puzzles are for members", "Log in to your account to train with puzzles every day.", `<a class="btn btn-gold" href="login.html?next=puzzles.html">Log in</a><a class="btn btn-ghost" href="signup.html?next=puzzles.html">Sign up</a>`);
-  if (me.user.plan === "none") return lockScreen("Puzzles are for members", "Starter gives you 25 puzzles a day, and Master gives you unlimited puzzles, plus weekly classes and the bots.", `<a class="btn btn-gold" href="account.html?join=starter">See memberships</a>`);
+  if (!me.user) return lockScreen("Log in to play puzzles", "A free account gets 5 puzzles every day. Starter members get 25, and Master members get unlimited puzzles.", `<a class="btn btn-gold" href="login.html?next=puzzles.html">Log in</a><a class="btn btn-ghost" href="signup.html?next=puzzles.html">Sign up</a>`);
   byId("trainer").hidden = false;
   let player = null, level = "all", streak = 0, solvedCount = 0, curId = null;
   const drawStats = (s, change) => { if (!s) return; byId("pzStats").innerHTML = `<div><b>${s.rating}${change ? `<i class="${change > 0 ? "up" : "down"}">${change > 0 ? "+" : ""}${change}</i>` : ""}</b><span>Puzzle rating</span></div><div><b>${s.solved}</b><span>Solved</span></div><div><b>${s.streak}</b><span>Streak</span></div><div><b>${s.best}</b><span>Best streak</span></div>`; };
@@ -17,7 +16,7 @@
     try { r = await api("/api/puzzle?kind=" + level); }
     catch (e) {
       byId("pzTask").textContent = e.data && e.data.limit ? "That's all for today" : "Puzzles";
-      msg(esc(e.message) + (e.data && e.data.limit ? ` <a href="account.html" style="color:var(--gold-2)">Upgrade to Master</a>` : ""), "bad");
+      msg(esc(e.message) + (e.data && e.data.limit ? ` <a href="account.html" style="color:var(--gold-2)">${e.data.free ? "See memberships" : "Upgrade to Master"}</a>` : ""), "bad");
       byId("pzSkip").hidden = true; return;
     }
     const P = r.puzzle, side = P.fen.split(" ")[1] === "w" ? "White" : "Black"; curId = r.id; drawStats(r.stats);

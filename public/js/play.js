@@ -1,9 +1,10 @@
-// Members play five bots of rising strength.
+// Five bots of rising strength: free accounts play Pawn and Knight, members play all five.
 (async function () {
   const me = await meReady, gate = byId("gate");
   const lockScreen = (title, text, btns) => (gate.innerHTML = `<div class="panel lockbox"><h2>${title}</h2><p>${text}</p>${btns}</div>`);
-  if (!me.user) return lockScreen("The bots are for members", "Log in to play the bots any time.", `<a class="btn btn-gold" href="login.html?next=play.html">Log in</a><a class="btn btn-ghost" href="signup.html?next=play.html">Sign up</a>`);
-  if (me.user.plan === "none") return lockScreen("The bots are for members", "Starter and Master members can play all five bots, any time.", `<a class="btn btn-gold" href="account.html?join=starter">See memberships</a>`);
+  if (!me.user) return lockScreen("Log in to play the bots", "A free account plays the Pawn and Knight bots. Starter and Master members play all five.", `<a class="btn btn-gold" href="login.html?next=play.html">Log in</a><a class="btn btn-ghost" href="signup.html?next=play.html">Sign up</a>`);
+  let allowed = me.user.plan === "none" ? 2 : 5;
+  try { allowed = (await api("/api/bots")).allowed || allowed; } catch (e) {}
 
   const BOTS = [
     { name: "Pawn", piece: "P", note: "Just learning" },
@@ -13,9 +14,14 @@
     { name: "Queen", piece: "Q", note: "Toughest" },
   ];
   const askBot = new URLSearchParams(location.search).get("bot");
-  let bot = askBot !== null && +askBot >= 0 && +askBot <= 4 ? +askBot : +(localStorage.getItem("rf-bot") || 1), color = "w", G = null;
+  let bot = askBot !== null && +askBot >= 0 && +askBot <= 4 ? +askBot : +(localStorage.getItem("rf-bot") || 1);
+  if (!(bot < allowed)) bot = allowed - 1;
+  let color = "w", G = null;
   byId("pickBot").hidden = false;
-  byId("bots").innerHTML = BOTS.map((b, i) => `<button class="bot${i === bot ? " on" : ""}" data-i="${i}">${pieceHTML(b.piece)}${b.name} bot<small>${b.note}</small></button>`).join("");
+  byId("bots").innerHTML = BOTS.map((b, i) => i < allowed
+    ? `<button class="bot${i === bot ? " on" : ""}" data-i="${i}">${pieceHTML(b.piece)}${b.name} bot<small>${b.note}</small></button>`
+    : `<a class="bot locked" href="account.html?join=starter" title="Members only">${pieceHTML(b.piece)}${b.name} bot<small>Members only</small></a>`).join("");
+  if (allowed < 5) byId("bots").insertAdjacentHTML("afterend", `<p class="bot-free-note">Free account: you can play the Pawn and Knight bots. <a href="account.html?join=starter">Join Starter or Master</a> to play the Bishop, Rook and Queen bots.</p>`);
   byId("bots").querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { bot = +b.dataset.i; localStorage.setItem("rf-bot", bot); byId("bots").querySelectorAll(".bot").forEach((x) => x.classList.toggle("on", x === b)); }));
   byId("colorSeg").querySelectorAll("button").forEach((b) => (b.onclick = () => { color = b.dataset.c; byId("colorSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); }));
 
