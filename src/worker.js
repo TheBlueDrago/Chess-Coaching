@@ -362,6 +362,8 @@ export default {
       if (route === "GET /api/slots" || route === "GET /api/courses" || route.startsWith("GET /api/course/")) need();
 
       /* ----- Google sign-in (Royal Fork's own Google app and accounts) ----- */
+      // Google only knows the royalfork address, so sign-in always starts there
+      if (url.hostname === "royalefork.thebluedragonstriker.workers.dev" && route.startsWith("GET /api/auth/google")) return Response.redirect("https://royalfork.thebluedragonstriker.workers.dev" + url.pathname + url.search, 302);
       if (route === "GET /api/auth/google") return googleStart(req, env, url);
       if (route === "GET /api/auth/google/callback") return googleCallback(req, env, url);
 
