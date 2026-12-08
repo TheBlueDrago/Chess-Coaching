@@ -37,6 +37,7 @@
   // open the online classroom as the coach (a signed link, good for 6 hours)
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-class]"); if (!b) return;
+    if (!KEY) { window.open("class.html?room=" + encodeURIComponent(b.dataset.class), "_blank"); return; } // teacher account: the classroom knows you
     const w = window.open("about:blank", "_blank");
     try { const r = await call("/api/admin/class-token", { room: b.dataset.class }); const url = "class.html?room=" + r.room + "&t=" + r.t + "&e=" + r.e; if (w) w.location = url; else location.href = url; }
     catch (x) { if (w) w.close(); say(x.message); }
@@ -114,16 +115,17 @@
   }
   byId("ccPrev").onclick = () => { const [y, m] = calMonth.split("-").map(Number), d = new Date(Date.UTC(y, m - 2, 1)); calMonth = d.toISOString().slice(0, 7); drawCal(); };
   byId("ccNext").onclick = () => { const [y, m] = calMonth.split("-").map(Number), d = new Date(Date.UTC(y, m, 1)); calMonth = d.toISOString().slice(0, 7); drawCal(); };
-  async function load() {
+  async function load(quiet) {
     let d;
-    try { d = await call("/api/admin/overview"); } catch (e) { byId("keyErr").textContent = e.message; byId("adminBody").hidden = true; byId("keyPanel").hidden = false; return; }
-    sessionStorage.setItem("rf-admin", KEY);
+    try { d = await call("/api/admin/overview"); } catch (e) { if (!quiet) byId("keyErr").textContent = e.message; byId("adminBody").hidden = true; byId("keyPanel").hidden = false; return; }
+    if (KEY) sessionStorage.setItem("rf-admin", KEY);
+    if (!byId("whoBar")) call("/api/admin/whoami").then((w) => { if (!w.teacher) return; const p = document.createElement("p"); p.id = "whoBar"; p.className = "who-bar"; p.innerHTML = `Signed in as <b>${esc(w.teacher.name)}</b>${w.teacher.title ? " (" + esc(w.teacher.title) + ")" : ""}`; document.querySelector(".app-head").appendChild(p); }).catch(() => {});
     byId("keyPanel").hidden = true; byId("adminBody").hidden = false;
     if (!LV) loadVideos();
     D = d; drawDash(); drawHomework(d);
     const live = d.bookings.filter((b) => b.status !== "canceled");
     byId("bkTable").innerHTML = `<tr><th>When (CT)</th><th>Student</th><th>Lesson</th><th>Status</th><th></th></tr>` + (live.length ? live.map((b) => `<tr>
-      <td>${esc(b.date)}<br><small>${fmtT(b.time)}</small></td><td>${esc(b.name)}<br><small>${esc(b.email)}</small>${b.level ? `<br><small class="lvl-chip">${esc(b.level)}</small>` : ""}</td>
+      <td>${esc(b.date)}<br><small>${fmtT(b.time)}</small></td><td>${esc(b.name)}<br><small>${esc(b.email)}</small>${b.level ? `<br><small class="lvl-chip">${esc(b.level)}</small>` : ""}${b.teacher ? `<br><small>Teacher: ${esc(b.teacher)}</small>` : ""}</td>
       <td>${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}<br><small>${b.kind}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.notes ? ": " + esc(b.notes) : ""}</small></td>
       <td>${esc({ requested: "new request", confirmed: b.kind === "single" ? "accepted, not paid" : "accepted" }[b.status] || b.status)}${b.payBy && ["requested", "confirmed"].includes(b.status) ? `<br><small>pay by ${esc(b.payBy.date)} ${fmtT(b.payBy.time)}</small>` : ""}</td><td><div class="inline-form">
         ${b.status === "requested" ? `<button class="btn btn-gold btn-sm" data-act="accept" data-id="${b.id}">Accept</button><button class="btn btn-ghost btn-sm" data-act="decline" data-id="${b.id}">Decline</button>` : ""}
@@ -157,5 +159,5 @@
   form("creditForm", "/api/admin/credit");
   form("courseForm", "/api/admin/course");
   byId("keyForm").addEventListener("submit", (e) => { e.preventDefault(); KEY = byId("keyIn").value.trim(); byId("keyErr").textContent = ""; load(); });
-  if (KEY) load();
+  load(!KEY); // a teacher account opens it straight away; otherwise it asks how to sign in
 })();

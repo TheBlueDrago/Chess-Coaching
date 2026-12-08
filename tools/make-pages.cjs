@@ -130,6 +130,7 @@ page({ file: "book.html", title: "Book a lesson", desc: "Book a chess lesson on 
           <dl><dt>Length</dt><dd id="sLen">30 minutes</dd><dt>Type</dt><dd id="sMode">Online</dd><dt>When</dt><dd id="sWhen">Pick a time</dd></dl>
           <div class="total" id="sPrice">$15</div>
           <p class="muted" id="sNote"></p>
+          <label class="lvl-pick" for="teacher">Your teacher<select id="teacher" required><option value="">Loading teachers...</option></select></label>
           <label class="lvl-pick" for="level">Your level<select id="level" required><option value="">Choose your level</option><option>Beginner 1</option><option>Beginner 2</option><option>Beginner 3</option><option>Intermediate 1</option><option>Intermediate 2</option><option>Intermediate 3</option><option>Intermediate 4</option><option>Advanced 1</option><option>Advanced 2</option><option>Advanced 3</option><option>Advanced 4</option><option>Advanced 5</option></select></label><small class="muted lvl-help" id="levelHelp">Not sure? <a href="assessment.html">Take the assessment</a> to find your level.</small>
           <textarea id="notes" placeholder="Anything I should know? Your goals, rating, or a game to look at." maxlength="600"></textarea>
           <button class="btn btn-gold" id="bookBtn" disabled>Pick a time</button>
@@ -213,7 +214,9 @@ page({ file: "courses.html", title: "Courses", desc: "Chess courses on tactics, 
 page({ file: "admin.html", title: "Coach dashboard", desc: "Coach dashboard.", scripts: ["js/admin.js"], body: `
     <div class="app-wrap">
       <div class="app-head"><h1>Coach dashboard</h1><p>Your classes, booking requests, members, master classes and days off.</p></div>
-      <section class="panel key-card" id="keyPanel"><h2>Coach sign-in</h2><p class="muted">Enter your coach key (the ADMIN_KEY you set in Cloudflare).</p>
+      <section class="panel key-card" id="keyPanel"><h2>Teacher sign-in</h2><p class="muted">This dashboard is for teachers. Sign in with your teacher account to see your classes and start them.</p>
+        <p><a class="btn btn-gold" href="teacherlogin.html">Sign in as a teacher</a></p>
+        <p class="muted cl-small">Or use the coach key (the ADMIN_KEY set in Cloudflare):</p>
         <form class="inline-form" id="keyForm"><input type="password" id="keyIn" placeholder="Coach key" aria-label="Coach key" autocomplete="current-password"><button class="btn btn-gold btn-sm">Open</button></form>
         <p class="form-err" id="keyErr"></p>
       </section>

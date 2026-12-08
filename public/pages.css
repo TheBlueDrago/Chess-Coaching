@@ -318,3 +318,4 @@
 details.lv-notes, details.lv-notes:first-of-type { margin: 12px 0 6px; border: 1px solid var(--line-dark); border-radius: 12px; padding: 10px 14px; }
 details.lv-notes summary { padding: 2px 30px 2px 0; color: var(--paper); font-size: .95rem; }
 details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
+.who-bar { margin-top: 8px; color: var(--gold-2, #e0b25c); font-weight: 600; }

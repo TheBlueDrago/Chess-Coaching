@@ -153,3 +153,4 @@
   .cl-stage:has(.cl-quiz:not([hidden])) .cl-boardwrap { width: min(100%, max(280px, calc(100vh - 300px))); }
 }
 @media (min-width: 901px) { .cl-coachbar input { flex: 1 1 100px; min-width: 0; } .cl-note:empty { display: none; } .cl-drawbar, .cl-coachbar { margin-top: 8px; } .cl-note { margin-top: 6px; } }
+.cl-hurry { color: #ff9c8a !important; font-weight: 700; }

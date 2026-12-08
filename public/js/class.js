@@ -112,7 +112,7 @@
       case "camoff": if (local.cam) { setCam(false); toast("The coach turned off your video. Turn it back on when you want."); } break;
       case "removed": break;
       case "lower": if (local.hand) { local.hand = false; drawBar(); sendState(); } break;
-      case "quiz": showQuiz(m.quiz); break;
+      case "quiz": showQuiz(m.quiz); if (m.timeUp && m.quiz && !coach) toast("Time is up. The quiz is over."); break;
       case "quiz-mine": if (quiz) { quiz.mine = m.mine; drawQuizHead(); } break;
       case "quiz-scores": if (quiz) { quiz.scores = m.scores; drawScores(); } break;
       case "ended": break;
@@ -395,9 +395,18 @@
   window.addEventListener("resize", sizeCanvas);
 
   /* ---------- quizzes ---------- */
-  let quiz = null, qAt = 0, qPlayer = null;
+  let quiz = null, qAt = 0, qPlayer = null, qTick = null;
+  const qLeft = () => (quiz && quiz.open && quiz.deadline ? Math.max(0, quiz.deadline - Date.now()) : null);
+  const mmss = (ms) => { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
+  function tickQuiz() {
+    const l = qLeft();
+    if (l === null) { clearInterval(qTick); qTick = null; return; }
+    if (coach) drawScores(); else drawQuizHead();
+    if (l <= 0 && !coach && qPlayer) { qPlayer.kill(); qPlayer = null; quizDone(true); }
+  }
   function showQuiz(q) {
-    quiz = q;
+    quiz = q; if (q && q.left != null) q.deadline = Date.now() + q.left;
+    clearInterval(qTick); qTick = q && q.open && q.deadline ? setInterval(tickQuiz, 500) : null;
     const coach = me && me.role === "coach";
     $("qEnd").hidden = !(coach && q && q.open);
     $("qStart").hidden = $("qMine").hidden = !!(coach && q && q.open);
@@ -409,7 +418,7 @@
     if (!q.open || qAt >= q.items.length) return quizDone();
     startItem();
   }
-  function drawQuizHead() { if (!quiz) return; const m = quiz.mine; $("quizCount").textContent = `Puzzle ${Math.min(qAt + 1, quiz.items.length)} of ${quiz.items.length}` + (m ? `, score ${m.score}` : ""); }
+  function drawQuizHead() { if (!quiz) return; const m = quiz.mine, l = qLeft(); $("quizCount").textContent = `Puzzle ${Math.min(qAt + 1, quiz.items.length)} of ${quiz.items.length}` + (m ? `, score ${m.score}` : "") + (l !== null ? ` \u00b7 ${mmss(l)} left` : ""); $("quizCount").classList.toggle("cl-hurry", l !== null && l < 15000); }
   function startItem() {
     const P = quiz.items[qAt]; drawQuizHead();
     $("quizTask").textContent = P.task; $("quizMsg").textContent = ""; $("quizMsg").className = "pz-msg"; $("quizNext").hidden = true;
@@ -424,11 +433,11 @@
       },
     });
   }
-  function quizDone() {
+  function quizDone(timeUp) {
     if (qPlayer) { qPlayer.kill(); qPlayer = null; }
     $("quizBoard").innerHTML = ""; $("quizNext").hidden = true;
     const m = quiz.mine, total = quiz.items.length;
-    $("quizTask").textContent = quiz.open ? "All done. Waiting for the coach to finish the quiz." : "The quiz is over.";
+    $("quizTask").textContent = timeUp ? "Time is up." : quiz.open ? "All done. Waiting for the coach to finish the quiz." : "The quiz is over.";
     $("quizMsg").innerHTML = m ? `Your score: <b>${m.score} of ${total}</b>` : "You did not answer this quiz.";
     $("quizMsg").className = "pz-msg good"; $("quizCount").textContent = "";
     if (!quiz.open) setTimeout(() => { if (quiz && !quiz.open) $("quizBox").hidden = true; }, 8000);
@@ -436,13 +445,14 @@
   function drawScores() {
     if (!quiz) { $("scoreBoard").innerHTML = ""; return; }
     const rows = Object.values(quiz.scores || {}).sort((a, b) => b.score - a.score);
-    $("scoreBoard").innerHTML = `<p><b>${esc(quiz.title)}</b> ${quiz.open ? "(running)" : "(finished)"}</p>` + (rows.length ? `<table><tr><th>Student</th><th>Score</th><th>Answered</th></tr>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${r.score} / ${quiz.items.length}</td><td>${r.done} / ${quiz.items.length}</td></tr>`).join("")}</table>` : `<p class="muted">No answers yet.</p>`);
+    const ql = qLeft();
+    $("scoreBoard").innerHTML = `<p><b>${esc(quiz.title)}</b> ${quiz.open ? (ql !== null ? `(${mmss(ql)} left)` : "(running)") : "(finished)"}</p>` + (rows.length ? `<table><tr><th>Student</th><th>Score</th><th>Answered</th></tr>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${r.score} / ${quiz.items.length}</td><td>${r.done} / ${quiz.items.length}</td></tr>`).join("")}</table>` : `<p class="muted">No answers yet.</p>`);
   }
   $("qStart").onclick = async () => {
     try {
       const r = await fetch(`/api/class/puzzles?room=${encodeURIComponent(room)}${auth}&count=${+$("qCount").value || 5}&rating=${+$("qRating").value || 1000}&kind=${$("qKind").value}`).then((x) => x.json());
       if (!r.items) throw new Error(r.error);
-      send({ t: "quiz-start", title: `${r.items.length} puzzles around ${+$("qRating").value || 1000}`, items: r.items });
+      send({ t: "quiz-start", title: `${r.items.length} puzzles around ${+$("qRating").value || 1000}`, items: r.items, secs: +$("qTime").value || 0 });
       toast("Quiz started. Students see it on their screen.");
     } catch (e) { toast("Could not start the quiz."); }
   };
@@ -450,7 +460,7 @@
   function finishQuizFromBoard(m) {
     const a = answerMode; answerMode = null; $("qHelp").textContent = "";
     const side = a.s.turn === "w" ? "White" : "Black", u = Chess.name(m.from) + Chess.name(m.to) + (m.promo ? m.promo.toLowerCase() : "");
-    send({ t: "quiz-start", title: "Find the best move", items: [{ fen: a.fen, task: side + " to move. Find the best move.", answers: [u], line: [u], mate: 0 }] });
+    send({ t: "quiz-start", title: "Find the best move", items: [{ fen: a.fen, task: side + " to move. Find the best move.", answers: [u], line: [u], mate: 0 }], secs: +$("qTime").value || 0 });
     board.set(a.s, { last: [] }); board.lock(false);
     toast("Quiz sent: students must find " + Chess.san(a.s, m) + ".");
   }

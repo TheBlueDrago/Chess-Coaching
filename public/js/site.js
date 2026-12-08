@@ -26,7 +26,7 @@ const meReady = api("/api/me").then((j) => (ME = j)).catch(() => (ME = { user: n
   if (!slot) return;
   meReady.then((me) => {
     slot.innerHTML = me.user
-      ? `<a href="account.html" class="acct-link"><span class="acct-dot">${esc(me.user.name.trim()[0] || "?").toUpperCase()}</span>Dashboard</a>`
+      ? (me.teacher ? `<a href="admin.html">Teacher</a>` : "") + `<a href="account.html" class="acct-link"><span class="acct-dot">${esc(me.user.name.trim()[0] || "?").toUpperCase()}</span>Dashboard</a>`
       : `<a href="login.html">Log in</a><a class="btn btn-gold btn-sm" href="signup.html">Sign up</a>`;
   });
 })();

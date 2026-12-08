@@ -94,6 +94,7 @@
             <label>Puzzles <input id="qCount" type="number" min="1" max="20" value="5"></label>
             <label>Around rating <input id="qRating" type="number" min="400" max="2400" step="50" value="1000"></label>
             <select id="qKind"><option value="all">Both kinds</option><option value="mate">Checkmates</option><option value="win">Win material</option></select>
+            <label>Time limit <select id="qTime"><option value="0">No limit</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="600">10 minutes</option><option value="900">15 minutes</option><option value="1800">30 minutes</option></select></label>
           </div>
           <div class="cl-row"><button class="btn btn-gold btn-sm" id="qStart" type="button">Start quiz</button><button class="btn btn-ghost btn-sm" id="qMine" type="button">Quiz from my board</button><button class="btn btn-ghost btn-sm" id="qEnd" type="button" hidden>End quiz</button></div>
           <p class="muted cl-small" id="qHelp"></p>

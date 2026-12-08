@@ -89,10 +89,11 @@
   byId("bookBtn").onclick = async () => {
     if (!ME.user) return (location.href = "signup.html?next=" + encodeURIComponent("book.html" + location.search));
     const btn = byId("bookBtn"), err = byId("bookErr"); err.textContent = "";
+    if (byId("teacher") && !byId("teacher").value) { err.textContent = "Please choose your teacher."; byId("teacher").focus(); return; }
     if (!byId("level").value) { err.textContent = "Please choose your level, like Intermediate 2."; byId("level").focus(); return; }
     btn.disabled = true; btn.textContent = "Sending...";
     try {
-      const r = await api("/api/book", { len: st.len, mode: st.mode, date: st.day, time: st.time, notes: byId("notes").value, level: byId("level").value });
+      const r = await api("/api/book", { len: st.len, mode: st.mode, date: st.day, time: st.time, notes: byId("notes").value, level: byId("level").value, teacher: byId("teacher") ? +byId("teacher").value || 0 : 0 });
       const msg = r.kind === "member" ? "Request sent! This is one of your membership classes. The coach will accept it soon." : r.kind === "makeup" ? "Request sent! You used a make-up class. The coach will accept it soon." : `Request sent! When the coach accepts, pay ${money(r.price)} on your account page at least 24 hours before the lesson, or it is canceled.`;
       flash(`${msg} See it on <a href="account.html">your account</a>.`, "good");
       st.time = null; byId("notes").value = ""; await load(); window.scrollTo({ top: 0, behavior: "smooth" });
@@ -106,4 +107,12 @@
 fetch("/api/assessment", { credentials: "same-origin" }).then((r) => r.json()).then((j) => {
   const lv = j && (j.level || j.last), sel = byId("level");
   if (lv && sel && !sel.value) { sel.value = lv; byId("levelHelp").textContent = "From your assessment. You can change it."; }
+}).catch(() => {});
+
+// the teachers to pick from (each one with their title, like ACM)
+fetch("/api/teachers", { credentials: "same-origin" }).then((r) => r.json()).then((j) => {
+  const sel = byId("teacher"); if (!sel) return;
+  const list = (j && j.teachers) || [];
+  if (!list.length) { sel.closest("label").hidden = true; return; }
+  sel.innerHTML = (list.length > 1 ? `<option value="">Choose your teacher</option>` : "") + list.map((t) => `<option value="${t.id}">${esc(t.name)}${t.title ? ", " + esc(t.title) : ""}</option>`).join("");
 }).catch(() => {});

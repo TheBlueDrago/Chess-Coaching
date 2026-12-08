@@ -42,9 +42,23 @@ export class ClassRoom {
   broadcast(msg, except) { for (const ws of this.ctx.getWebSockets()) if ((ws.deserializeAttachment() || {}).id !== except) this.send(ws, msg); }
   toCoach(msg) { for (const ws of this.ctx.getWebSockets()) if ((ws.deserializeAttachment() || {}).role === "coach") this.send(ws, msg); }
   // students see the puzzles and their own answers; the coach sees everyone's score
+  async endQuiz(st, room) {
+    const q = st.quiz; q.open = false; q.endsAt = 0; await this.save();
+    // keep the scores with each student's account
+    try {
+      for (const [uid, sc] of Object.entries(q.scores)) {
+        await this.env.DB.prepare("INSERT INTO quiz_results (user_id, room, title, score, total, at) VALUES (?, ?, ?, ?, ?, ?)").bind(+uid, room || st.room || "", q.title, sc.score, q.items.length, new Date().toISOString()).run();
+      }
+    } catch (e) {}
+    for (const w of this.ctx.getWebSockets()) { const a = w.deserializeAttachment(); if (a) this.send(w, { t: "quiz", quiz: this.quizFor(q, a), timeUp: true }); }
+  }
+  async alarm() { // a timed quiz ran out
+    const st = await this.state();
+    if (st.quiz && st.quiz.open && st.quiz.endsAt && Date.now() >= st.quiz.endsAt) await this.endQuiz(st, st.room);
+  }
   quizFor(q, me) {
     if (!q) return null;
-    const base = { id: q.id, title: q.title, items: q.items, open: q.open };
+    const base = { id: q.id, title: q.title, items: q.items, open: q.open, secs: q.secs || 0, left: q.endsAt ? Math.max(0, q.endsAt - Date.now()) : null };
     if (me.role === "coach") return { ...base, scores: q.scores };
     return { ...base, mine: q.scores[me.uid] || null };
   }
@@ -188,13 +202,17 @@ export class ClassRoom {
         if (!coach) break;
         const items = (Array.isArray(m.items) ? m.items : []).slice(0, 20).map((x) => ({ fen: String(x.fen || "").slice(0, 120), task: String(x.task || "").slice(0, 120), line: (x.line || []).slice(0, 12).map(String), answers: (x.answers || []).slice(0, 10).map(String), mate: +x.mate || 0 }));
         if (!items.length) break;
-        st.quiz = { id: Date.now(), title: String(m.title || "Quiz").slice(0, 80), items, open: true, scores: {} };
+        const secs = Math.max(0, Math.min(3600, Math.round(+m.secs || 0)));
+        st.quiz = { id: Date.now(), title: String(m.title || "Quiz").slice(0, 80), items, open: true, scores: {}, secs, endsAt: secs ? Date.now() + secs * 1000 : 0 };
+        st.room = me.room;
         await this.save();
+        if (secs) await this.ctx.storage.setAlarm(st.quiz.endsAt + 500); // the quiz ends by itself when time is up
         for (const w of this.ctx.getWebSockets()) { const a = w.deserializeAttachment(); if (a) this.send(w, { t: "quiz", quiz: this.quizFor(st.quiz, a) }); }
         break;
       }
       case "quiz-answer": {
         const q = st.quiz; if (!q || !q.open || coach || +m.quiz !== q.id) break;
+        if (q.endsAt && Date.now() > q.endsAt + 3000) break; // time is up
         const i = +m.i; if (!(i >= 0 && i < q.items.length)) break;
         const sc = q.scores[me.uid] || (q.scores[me.uid] = { name: me.name, answers: {}, score: 0, done: 0 });
         if (i in sc.answers) break; // one answer per puzzle: no retrying
@@ -205,15 +223,8 @@ export class ClassRoom {
         break;
       }
       case "quiz-end": {
-        if (!coach || !st.quiz) break;
-        const q = st.quiz; q.open = false; await this.save();
-        // keep the scores with each student's account
-        try {
-          for (const [uid, sc] of Object.entries(q.scores)) {
-            await this.env.DB.prepare("INSERT INTO quiz_results (user_id, room, title, score, total, at) VALUES (?, ?, ?, ?, ?, ?)").bind(+uid, me.room, q.title, sc.score, q.items.length, new Date().toISOString()).run();
-          }
-        } catch (e) {}
-        for (const w of this.ctx.getWebSockets()) { const a = w.deserializeAttachment(); if (a) this.send(w, { t: "quiz", quiz: this.quizFor(q, a) }); }
+        if (!coach || !st.quiz || !st.quiz.open) break;
+        await this.endQuiz(st, me.room);
         break;
       }
       case "end": { // coach ends the class for everyone

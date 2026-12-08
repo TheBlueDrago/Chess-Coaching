@@ -104,3 +104,14 @@ CREATE TABLE IF NOT EXISTS lesson_videos (
   updated_at TEXT NOT NULL,
   PRIMARY KEY (course, lesson)
 );
+
+-- teacher accounts: normal accounts that can run classes and open the coach dashboard.
+-- Added only by the owner, straight in the database.
+CREATE TABLE IF NOT EXISTS teachers (
+  user_id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  title TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+-- ALTER TABLE bookings ADD COLUMN teacher_id INTEGER;  (applied 2026-12-07)
