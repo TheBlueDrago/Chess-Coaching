@@ -425,3 +425,22 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .code-step input[name=code]::placeholder { letter-spacing: normal; font-size: 1rem; font-weight: 500; }
 .owner-done { text-align: center; } .owner-done h2 { margin: 0; } .owner-done p { margin: 0 0 6px; }
 .who-note { grid-column: 1 / -1; }
+/* coaches page */
+.coach-profile { display: grid; gap: 14px; align-content: start; }
+.coach-profile h2 { margin: 0; }
+.coach-profile .cp-badge { width: 64px; height: 64px; font-size: 1.35rem; box-shadow: 0 8px 22px rgba(201, 151, 63, .25); }
+.cp-about { margin: 0; color: var(--muted-light); line-height: 1.6; }
+.cp-facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cp-facts li { border: 1px solid var(--line-dark); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; background: rgba(255, 255, 255, .02); }
+.cp-facts b { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.cp-facts span { font-size: .92rem; }
+.cp-book { justify-self: start; }
+@media (max-width: 560px) { .cp-facts { grid-template-columns: 1fr; gap: 6px; } .cp-facts li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; } .cp-facts span { text-align: right; } }
+.coach-how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 26px 0 0; }
+.coach-how div { border-top: 2px solid var(--gold); padding: 14px 2px 0; display: grid; gap: 4px; }
+.coach-how b { font: 700 1.1rem var(--serif); color: var(--paper); }
+.coach-how span { color: var(--muted-light); line-height: 1.55; }
+@media (max-width: 760px) { .coach-how { grid-template-columns: 1fr; } }
+.coach-cta { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-top: 26px; }
+.coach-cta h2 { margin: 0 0 4px; } .coach-cta p { margin: 0; color: var(--muted-light); max-width: 560px; }
+.coach-cta-btns { display: flex; gap: 10px; flex-wrap: wrap; }
