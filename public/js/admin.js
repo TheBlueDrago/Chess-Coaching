@@ -76,6 +76,7 @@
     const t = today(), live = D.bookings.filter((b) => b.status !== "canceled"), up = live.filter((b) => b.date >= t && b.status !== "done");
     const req = up.filter((b) => b.status === "requested"), unpaid = up.filter((b) => b.status === "confirmed" && b.kind === "single");
     const members = D.users.filter((u) => u.plan !== "none" && u.plan_until && u.plan_until >= t);
+    const noPlan = live.filter((b) => b.status === "done" && !b.plan).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)); // newest first
     const month = t.slice(0, 7), thisMonth = live.filter((b) => b.date.startsWith(month));
     byId("stats").innerHTML = [["New requests", req.length, req.length ? "hot" : ""], ["Upcoming classes", up.length, ""], ["Waiting for payment", unpaid.length, ""], ["Classes this month", thisMonth.length, ""], ["Members", members.length, ""], ["Students", D.users.length, ""]]
       .map(([l, n, c]) => `<div class="stat ${c}"><b>${n}</b><span>${l}</span></div>`).join("");
@@ -83,8 +84,10 @@
     byId("nextCard").innerHTML = nx ? `<p class="eyebrow">Next class</p><h2>${longDay(nx.date)}</h2><p class="next-time">${fmtT(nx.time)} CT, ${nx.len === 60 ? "1 hour" : "30 minutes"} ${nx.mode === "offline" ? "in person" : "online"}</p>
       <p><b>${esc(nx.student_name || nx.name)}</b>${nx.student_age ? ` <small class="muted">(age ${nx.student_age})</small>` : ""} <small class="muted">${esc(nx.email)}</small></p><p class="muted">${kindTxt(nx)}. ${stTxt(nx)}.${nx.notes ? " Notes: " + esc(nx.notes) : ""}</p>${nx.last_plan ? `<div class="bk-plan last-plan"><b>Plan from the last lesson</b><p>${esc(nx.last_plan)}</p></div>` : ""}<div class="inline-form">${actions(nx)}</div>`
       : `<p class="eyebrow">Next class</p><h2>Nothing booked yet</h2><p class="muted">Accepted classes show up here. Share your booking page so students can pick a weekend day.</p>`;
-    byId("reqList").innerHTML = req.length ? req.map((b) => `<div class="req"><div><b>${esc(b.name)}</b><small>${longDay(b.date)}, ${fmtT(b.time)} CT. ${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}. ${kindTxt(b)}.${b.level ? " Level: " + esc(b.level) + "." : ""}${b.notes ? " " + esc(b.notes) : ""}</small></div><div class="inline-form">${actions(b)}</div></div>`).join("")
-      : `<p class="muted">No new requests. You are all caught up.</p>`;
+    byId("reqList").innerHTML = req.length ? req.map((b) => `<div class="req"><div><b>${esc(b.student_name || b.name)}</b>${b.student_age ? ` <small class="muted" style="display:inline">(age ${b.student_age})</small>` : ""}<small>${longDay(b.date)}, ${fmtT(b.time)} CT. ${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}. ${kindTxt(b)}.${b.level ? " Level: " + esc(b.level) + "." : ""}${b.notes ? " " + esc(b.notes) : ""}</small></div><div class="inline-form">${actions(b)}</div></div>`).join("")
+      : `<p class="muted">No new requests.${noPlan.length ? "" : " You are all caught up."}</p>`;
+    if (noPlan.length) byId("reqList").insertAdjacentHTML("beforeend", `<div class="req plan-todo"><div><b>${noPlan.length} finished lesson${noPlan.length === 1 ? "" : "s"} without a practice plan</b><small>${noPlan.slice(0, 4).map((b) => esc(b.student_name || b.name) + ", " + longDay(b.date)).join("; ")}${noPlan.length > 4 ? "; ..." : ""}</small></div><div class="inline-form"><button class="btn btn-gold btn-sm" data-plan-go="${noPlan[0].id}">Write plan</button></div></div>`);
+    byId("reqList").querySelectorAll("[data-plan-go]").forEach((x) => (x.onclick = () => { const pb = byId("bkTable").querySelector(`[data-plan="${x.dataset.planGo}"]`); if (!pb) return; if (!(pb.closest("tr").nextElementSibling || {}).classList?.contains("plan-row")) pb.click(); pb.closest("tr").scrollIntoView({ block: "center", behavior: "smooth" }); }));
     wire(byId("nextCard")); wire(byId("reqList"));
     drawCal();
   }
