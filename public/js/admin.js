@@ -81,7 +81,7 @@
       .map(([l, n, c]) => `<div class="stat ${c}"><b>${n}</b><span>${l}</span></div>`).join("");
     const nx = up.filter((b) => b.status !== "requested")[0];
     byId("nextCard").innerHTML = nx ? `<p class="eyebrow">Next class</p><h2>${longDay(nx.date)}</h2><p class="next-time">${fmtT(nx.time)} CT, ${nx.len === 60 ? "1 hour" : "30 minutes"} ${nx.mode === "offline" ? "in person" : "online"}</p>
-      <p><b>${esc(nx.name)}</b> <small class="muted">${esc(nx.email)}</small></p><p class="muted">${kindTxt(nx)}. ${stTxt(nx)}.${nx.notes ? " Notes: " + esc(nx.notes) : ""}</p><div class="inline-form">${actions(nx)}</div>`
+      <p><b>${esc(nx.student_name || nx.name)}</b>${nx.student_age ? ` <small class="muted">(age ${nx.student_age})</small>` : ""} <small class="muted">${esc(nx.email)}</small></p><p class="muted">${kindTxt(nx)}. ${stTxt(nx)}.${nx.notes ? " Notes: " + esc(nx.notes) : ""}</p>${nx.last_plan ? `<div class="bk-plan last-plan"><b>Plan from the last lesson</b><p>${esc(nx.last_plan)}</p></div>` : ""}<div class="inline-form">${actions(nx)}</div>`
       : `<p class="eyebrow">Next class</p><h2>Nothing booked yet</h2><p class="muted">Accepted classes show up here. Share your booking page so students can pick a weekend day.</p>`;
     byId("reqList").innerHTML = req.length ? req.map((b) => `<div class="req"><div><b>${esc(b.name)}</b><small>${longDay(b.date)}, ${fmtT(b.time)} CT. ${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}. ${kindTxt(b)}.${b.level ? " Level: " + esc(b.level) + "." : ""}${b.notes ? " " + esc(b.notes) : ""}</small></div><div class="inline-form">${actions(b)}</div></div>`).join("")
       : `<p class="muted">No new requests. You are all caught up.</p>`;
@@ -194,7 +194,7 @@
         ${b.status === "confirmed" && b.kind === "single" ? `<button class="btn btn-ghost btn-sm" data-act="paid" data-id="${b.id}">Mark paid</button>` : ""}
         ${["confirmed", "paid"].includes(b.status) ? `<button class="btn btn-gold btn-sm" data-class="b${b.id}">Start class</button><button class="btn btn-ghost btn-sm" data-act="done" data-id="${b.id}">Done</button>` : ""}
         ${["confirmed", "paid"].includes(b.status) ? `<button class="btn btn-ghost btn-sm" data-act="cancel" data-id="${b.id}">Cancel</button>` : ""}
-        ${["confirmed", "paid", "done"].includes(b.status) ? `<button class="btn btn-ghost btn-sm" data-plan="${b.id}">${b.plan ? "Edit plan" : "Write plan"}</button>` : ""}</div>${b.plan ? `<small class="plan-saved">Plan: ${esc(b.plan.length > 90 ? b.plan.slice(0, 90) + "..." : b.plan)}</small>` : ""}</td></tr>`).join("") : `<tr><td colspan="5"><small>No upcoming lessons.</small></td></tr>`);
+        ${["confirmed", "paid", "done"].includes(b.status) ? `<button class="btn btn-ghost btn-sm" data-plan="${b.id}">${b.plan ? "Edit plan" : "Write plan"}</button>` : ""}</div>${b.plan ? `<small class="plan-saved">Plan: ${esc(b.plan.length > 90 ? b.plan.slice(0, 90) + "..." : b.plan)}</small>` : !b.plan && b.last_plan && b.status !== "done" ? `<small class="plan-saved">Last plan: ${esc(b.last_plan.length > 90 ? b.last_plan.slice(0, 90) + "..." : b.last_plan)}</small>` : ""}</td></tr>`).join("") : `<tr><td colspan="5"><small>No upcoming lessons.</small></td></tr>`);
     byId("bkTable").querySelectorAll("[data-plan]").forEach((btn) => (btn.onclick = () => {
       const tr = btn.closest("tr"), bk = live.find((x) => x.id === +btn.dataset.plan);
       if (tr.nextElementSibling && tr.nextElementSibling.classList.contains("plan-row")) return tr.nextElementSibling.remove();
