@@ -135,7 +135,7 @@ async function startSession(env, userId) {
 const LEVEL_NAMES = ["Beginner 1", "Beginner 2", "Beginner 3", "Intermediate 1", "Intermediate 2", "Intermediate 3", "Intermediate 4", "Advanced 1", "Advanced 2", "Advanced 3", "Advanced 4", "Advanced 5"];
 const publicUser = (u) => u && ({
   name: u.name, email: u.email, age: u.age || null, plan: planActive(u) ? u.plan : "none", planName: planActive(u) ? PLANS[u.plan].name : null,
-  planUntil: planActive(u) ? u.plan_until : null, renews: !!u.stripe_sub, makeup30: u.makeup30, makeup60: u.makeup60,
+  planUntil: planActive(u) ? u.plan_until : null, renews: !!u.stripe_sub, hasPassword: !!u.pass_hash, makeup30: u.makeup30, makeup60: u.makeup60,
   puzzles: { rating: u.puzzle_rating || 800, solved: u.puzzles_solved || 0, failed: u.puzzles_failed || 0, streak: u.puzzle_streak || 0, best: u.puzzle_best || 0 },
 });
 
@@ -558,6 +558,21 @@ export default {
       }
       if (route === "POST /api/logout") {
         const t = cookie(req, "rf_session"); if (t) await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(t).run();
+        return json({ ok: true }, 200, { "set-cookie": "rf_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
+      }
+      if (route === "POST /api/account/delete") { // the family deletes their own account and everything stored with it
+        const u = need();
+        if (await env.DB.prepare("SELECT 1 FROM teachers WHERE user_id = ?").bind(u.id).first()) return err("Coach accounts are removed by the owner on the coach page.");
+        if (u.pass_hash) {
+          const fails = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_fails WHERE email = ? AND ts > ?").bind(u.email, Date.now() - 15 * 60 * 1000).first();
+          if (fails.n >= 8) return err("Too many tries. Please wait 15 minutes and try again.", 429);
+          if (!safeEqual(await hashPass(String(body.password || ""), u.salt), u.pass_hash)) { await env.DB.prepare("INSERT INTO login_fails (email, ts) VALUES (?, ?)").bind(u.email, Date.now()).run(); return err("That password is not right.", 401); }
+        } else if (String(body.confirm || "").trim().toUpperCase() !== "DELETE") return err("Type DELETE to confirm.");
+        if (u.stripe_sub && planActive(u)) return err("Please cancel your membership first, then delete the account.");
+        const up = await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE user_id = ? AND status IN ('requested','confirmed','paid') AND date >= ?").bind(u.id, nowCT().date).first();
+        if (up.n) return err(`You have ${up.n} upcoming lesson${up.n === 1 ? "" : "s"}. Cancel ${up.n === 1 ? "it" : "them"} on this page first, then delete the account.`);
+        const del = (t, col = "user_id") => env.DB.prepare(`DELETE FROM ${t} WHERE ${col} = ?`).bind(col === "email" ? u.email : u.id);
+        await env.DB.batch([del("sessions"), del("puzzle_log"), del("courses_owned"), del("master_rsvps"), del("assessments"), del("course_progress"), del("quiz_results"), del("assignments"), del("bookings"), del("email_codes", "email"), del("login_fails", "email"), del("users", "id")]);
         return json({ ok: true }, 200, { "set-cookie": "rf_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
       }
 

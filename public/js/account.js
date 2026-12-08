@@ -131,5 +131,13 @@
   }
   loadDash().catch(() => {});
 
+  // delete the account (password, or type DELETE for Google accounts)
+  if (!u.hasPassword) { byId("delPassL").hidden = true; byId("delTypeL").hidden = false; }
+  byId("delForm").addEventListener("submit", async (e) => {
+    e.preventDefault(); byId("delErr").textContent = "";
+    if (!confirm("Delete this account and everything saved with it? This cannot be undone.")) return;
+    try { await api("/api/account/delete", { password: byId("delPass").value, confirm: byId("delType").value }); alert("Your account and everything saved with it were deleted."); location.href = "index.html"; }
+    catch (x) { byId("delErr").textContent = x.message; }
+  });
   byId("logoutBtn").onclick = async () => { await api("/api/logout", {}).catch(() => {}); location.href = "index.html"; };
 })();

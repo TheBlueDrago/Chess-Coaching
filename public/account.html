@@ -54,7 +54,13 @@
         <div>
           <section class="panel"><h2>Train</h2><div class="quick" id="quick"></div></section>
           <section class="panel"><h2>Class quiz scores</h2><div class="bk-list" id="qzList"><p class="muted">Loading...</p></div></section>
-          <section class="panel"><h2>Account</h2><p id="acctEmail" class="muted"></p><button class="btn btn-ghost btn-sm" id="logoutBtn">Log out</button></section>
+          <section class="panel"><h2>Account</h2><p id="acctEmail" class="muted"></p><button class="btn btn-ghost btn-sm" id="logoutBtn">Log out</button>
+            <details class="del-acct"><summary>Delete my account</summary>
+              <form id="delForm" class="del-form"><p class="muted">This deletes the account and everything saved with it: lessons, practice plans, homework, puzzle rating and courses. It cannot be undone. Upcoming lessons must be canceled first, and a paid membership canceled.</p>
+                <label id="delPassL">Password<input type="password" id="delPass" autocomplete="current-password"></label>
+                <label id="delTypeL" hidden>Type DELETE to confirm<input id="delType" autocomplete="off"></label>
+                <p class="form-err" id="delErr" role="alert"></p>
+                <button class="btn btn-danger btn-sm" type="submit">Delete my account for good</button></form></details></section>
         </div>
       </div>
     </div>
