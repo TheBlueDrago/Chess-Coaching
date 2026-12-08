@@ -319,3 +319,77 @@ details.lv-notes, details.lv-notes:first-of-type { margin: 12px 0 6px; border: 1
 details.lv-notes summary { padding: 2px 30px 2px 0; color: var(--paper); font-size: .95rem; }
 details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .who-bar { margin-top: 8px; color: var(--gold-2, #e0b25c); font-weight: 600; }
+/* booking: pick a coach, then the student and parent */
+.coach-pick { margin-bottom: 18px; }
+.coach-q { font-weight: 700; margin: 0 0 8px; }
+.coach-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.coach-card { display: grid; gap: 2px; text-align: left; padding: 12px 14px; min-height: 56px; border-radius: 14px; border: 1.5px solid var(--line-dark); background: rgba(255,255,255,.04); color: var(--paper); font: 500 .95rem var(--sans); cursor: pointer; }
+.coach-card b { font-size: 1.02rem; }
+.coach-card small { color: var(--muted-light); }
+.coach-card:hover { border-color: var(--gold); }
+.coach-card.on { border-color: var(--gold); background: rgba(212,175,55,.14); box-shadow: 0 0 0 1px var(--gold) inset; }
+.coach-more { display: inline-block; margin-top: 8px; color: var(--gold); font-size: .9rem; }
+.who-box { border: 1px solid var(--line-dark); border-radius: 14px; padding: 10px 12px 12px; margin: 12px 0 6px; display: grid; gap: 8px; }
+.who-box legend { font-weight: 700; padding: 0 6px; }
+.who-box label { display: grid; gap: 4px; font-weight: 600; font-size: .92rem; }
+.who-box input { padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--line-dark); background: rgba(255,255,255,.04); color: var(--paper); font: 500 .95rem var(--sans); min-height: 42px; }
+.who-box input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+/* coach dashboard: own times, profile, password */
+.day-checks { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.day-chk { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; min-height: 42px; border-radius: 999px; border: 1.5px solid var(--line-dark); cursor: pointer; font-weight: 600; }
+.day-chk:has(input:checked) { border-color: var(--gold); background: rgba(212,175,55,.14); }
+.mini-lbl { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; }
+.mini-lbl.wide { margin-bottom: 10px; }
+.mini-lbl select, .mini-lbl input, .mini-lbl textarea, .link-row input { padding: 9px 11px; border-radius: 10px; border: 1.5px solid var(--line-dark); background: rgba(255,255,255,.04); color: var(--paper); font: 500 .95rem var(--sans); min-height: 40px; }
+.mini-lbl select option { color: #111; }
+.mini-lbl textarea { resize: vertical; width: 100%; box-sizing: border-box; }
+.link-row { margin-bottom: 8px; } .link-row .lk-label { flex: 0 1 150px; } .link-row .lk-url { flex: 1 1 220px; }
+.pw-dialog { max-width: 420px; width: calc(100% - 32px); border: 1px solid var(--line-dark); border-radius: 18px; padding: 22px; background: #1d1915; color: var(--paper); }
+.pw-dialog::backdrop { background: rgba(0,0,0,.6); }
+.pw-dialog h2 { margin-top: 0; }
+.pw-dialog input { width: 100%; box-sizing: border-box; }
+/* coaches page */
+.coach-profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+.coach-profile { display: grid; gap: 12px; align-content: start; }
+.coach-profile h2 { margin: 0; }
+.cp-top { display: flex; gap: 14px; align-items: center; }
+.cp-badge { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, #f3cf6b, #b8892a); color: #14110f; font: 700 1.2rem var(--serif, serif); flex: none; }
+.cp-meta { margin: 2px 0 0; color: var(--muted-light); }
+.cp-title { color: var(--gold); }
+.cp-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.coach-profile .btn-gold { justify-self: start; }
+.mc-ask td { background: rgba(212,175,55,.08); }
+/* student dashboard: next lesson + today's challenges */
+.next-lesson { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; background: linear-gradient(135deg, rgba(212,175,55,.18), rgba(212,175,55,.04)); border-color: rgba(212,175,55,.45); margin-bottom: 18px; }
+.next-lesson h2 { margin: 2px 0; } .next-lesson p { margin: 0; }
+.today { margin-bottom: 18px; }
+.today-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.today-head h2 { margin: 0; }
+.streak-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line-dark); font-size: .9rem; color: var(--muted-light); }
+.streak-chip b { color: var(--gold); font-size: 1.05rem; }
+.streak-chip.hot { border-color: var(--gold); background: rgba(212,175,55,.14); color: var(--paper); }
+.today-grid { display: grid; grid-template-columns: minmax(260px, 1.3fr) repeat(2, minmax(220px, 1fr)); gap: 14px; }
+@media (max-width: 900px) { .today-grid { grid-template-columns: 1fr; } }
+.ch-card { border: 1px solid var(--line-dark); border-radius: 16px; padding: 14px; background: rgba(255,255,255,.03); display: grid; gap: 8px; align-content: start; }
+.ch-card .eyebrow { margin: 0; }
+.ch-task { margin: 0; font-weight: 600; }
+.ch-board { width: 100%; max-width: 340px; justify-self: center; }
+.ch-card .pz-msg { margin: 0; min-height: 1.4em; }
+.ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ladder li { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line-dark); opacity: .7; }
+.ladder li small { margin-left: auto; color: var(--muted-light); }
+.ladder li.won { opacity: 1; border-color: rgba(120,200,120,.5); } .ladder li.won small { color: #8fd18f; }
+.ladder li.next { opacity: 1; border-color: var(--gold); background: rgba(212,175,55,.12); } .ladder li.next small { color: var(--gold); }
+.rung-p { width: 26px; text-align: center; font-size: 1.3rem; line-height: 1; }
+.ch-card p { margin: 0; }
+.ch-card .btn { justify-self: start; }
+.goal-bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; }
+.goal-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #e9c25a, #c39226); transition: width .4s; }
+.goals { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.goals li { display: flex; align-items: center; gap: 10px; }
+.goals a { color: var(--paper); }
+.goals .tick { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-dark); flex: none; }
+.goals li.ok { color: var(--muted-light); text-decoration: line-through; }
+.goals li.ok .tick { background: var(--gold); border-color: var(--gold); box-shadow: inset 0 0 0 3px #1d1915; }
+.goals .all-done { color: var(--gold); font-weight: 700; }
+.coach-profiles > .panel, .today-grid > *, .grid2 > .panel { margin-top: 0; }

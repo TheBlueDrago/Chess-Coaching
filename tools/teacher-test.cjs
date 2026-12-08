@@ -25,11 +25,11 @@ function sock(url, cookie) {
 }
 (async () => {
   const stamp = Date.now(), T = client(), S = client();
-  await T("/api/signup", { name: "Teacher Account", email: `t${stamp}@example.com`, password: "password123", agree: true });
-  await S("/api/signup", { name: "Pupil", email: `p${stamp}@example.com`, password: "password123", agree: true });
+  await T("/api/signup", { name: "Teacher Account", email: `t${stamp}@example.com`, password: "password123", agree: true, age: 10 });
+  await S("/api/signup", { name: "Pupil", email: `p${stamp}@example.com`, password: "password123", agree: true, age: 10 });
   ok((await S("/api/admin/overview")).status === 401, "a student account can't open the coach dashboard");
   ok((await T("/api/admin/overview")).status === 401, "an account is not a teacher until it is added as one");
-  db(`DELETE FROM teachers; INSERT INTO teachers (user_id, name, title, active, created_at) SELECT id, 'Vidish Narra', 'ACM', 1, '2026-12-07' FROM users WHERE email = 't${stamp}@example.com'`);
+  db(`DELETE FROM teachers; INSERT INTO teachers (user_id, name, title, active, created_at, owner) SELECT id, 'Vidish Narra', 'ACM', 1, '2026-12-07', 1 FROM users WHERE email = 't${stamp}@example.com'`);
   const me = await T("/api/me");
   ok(me.teacher && me.teacher.name === "Vidish Narra" && me.teacher.title === "ACM", "the teacher account is marked as a teacher");
   ok(!(await S("/api/me")).teacher, "a student is not");
@@ -41,7 +41,7 @@ function sock(url, cookie) {
   // booking picks the teacher (the only one is picked for you)
   const sl = await S("/api/slots?len=30"), day = sl.days && sl.days.find((d) => !d.closed && d.times.length);
   if (day) {
-    const b = await S("/api/book", { len: 30, mode: "online", date: day.date, time: day.times[0], level: "Beginner 2" });
+    const b = await S("/api/book", { studentName: "Test Kid", studentAge: 10, parentName: "Pat Kid", parentPhone: "555-123-4567", len: 30, mode: "online", date: day.date, time: day.times[0], level: "Beginner 2" });
     ok(b.ok, "a lesson books with the teacher");
     const mine = (await S("/api/bookings")).bookings.find((x) => x.date === day.date);
     ok(mine && mine.teacher === "Vidish Narra" && mine.teacher_title === "ACM", "the student's lesson shows the teacher");
@@ -74,7 +74,7 @@ function sock(url, cookie) {
   // two teachers: the student must choose
   db(`INSERT INTO teachers (user_id, name, title, active, created_at) SELECT id, 'Second Teacher', '', 1, '2026-12-07' FROM users WHERE email = 'p${stamp}@example.com'`);
   const day2 = (await S("/api/slots?len=30")).days.find((d) => !d.closed && d.times.length);
-  if (day2) ok((await S("/api/book", { len: 30, mode: "online", date: day2.date, time: day2.times[0], level: "Beginner 2" })).status === 400, "with two teachers, a booking must name one");
+  if (day2) ok((await S("/api/book", { studentName: "Test Kid", studentAge: 10, parentName: "Pat Kid", parentPhone: "555-123-4567", len: 30, mode: "online", date: day2.date, time: day2.times[0], level: "Beginner 2" })).status === 400, "with two teachers, a booking must name one");
   try { C.ws.close(); St.ws.close(); } catch (e) {}
   db("DELETE FROM teachers");
   console.log(fails ? fails + " FAILED" : "TEACHER CHECKS PASSED");

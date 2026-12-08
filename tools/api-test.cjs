@@ -16,10 +16,10 @@ function client() {
 (async () => {
   const email = `t${Date.now()}@example.com`, A = client(), admin = (p, b) => client()(p, b, { "x-admin-key": KEY });
   ok((await A("/api/me")).user === null, "logged out at start");
-  ok((await A("/api/signup", { name: "Test Kid", email, password: "short", agree: true })).status === 400, "short password refused");
+  ok((await A("/api/signup", { name: "Test Kid", email, password: "short", agree: true, age: 10 })).status === 400, "short password refused");
   ok((await A("/api/signup", { name: "Test Kid", email, password: "password123" })).status === 400, "must agree to terms");
-  ok((await A("/api/signup", { name: "Test Kid", email, password: "password123", agree: true })).ok, "sign up");
-  ok((await A("/api/signup", { name: "Again", email, password: "password123", agree: true })).status === 400, "duplicate email refused");
+  ok((await A("/api/signup", { name: "Test Kid", email, password: "password123", agree: true, age: 10 })).ok, "sign up");
+  ok((await A("/api/signup", { name: "Again", email, password: "password123", agree: true, age: 10 })).status === 400, "duplicate email refused");
   let me = await A("/api/me"); ok(me.user && me.user.plan === "none", "logged in, no plan");
   ok((await A("/api/puzzle")).status === 403, "puzzles locked without membership");
   ok((await A("/api/bots")).status === 403, "bots locked without membership");
@@ -34,15 +34,15 @@ function client() {
   const day = other[0];
 
   // single lesson -> request; coach accepts; pay window; one class a day
-  let b1 = await A("/api/book", { level: "Intermediate 2", len: 60, mode: "offline", date: day.date, time: day.times[0] });
+  let b1 = await A("/api/book", { studentName: "Test Kid", studentAge: 10, parentName: "Pat Kid", parentPhone: "555-123-4567", level: "Intermediate 2", len: 60, mode: "offline", date: day.date, time: day.times[0] });
   ok(b1.ok && b1.kind === "single" && b1.price === 4500 && b1.payBy && b1.payBy.date < day.date, "in-person 1 hour single lesson costs $45, pay by the day before");
   let mine = (await A("/api/bookings")).bookings.find((x) => x.id === b1.id);
   ok(mine.status === "requested" && !mine.canPay, "new booking waits for the coach, cannot pay yet");
   ok((await A("/api/checkout", { kind: "lesson", item: b1.id })).status === 503, "checkout says payments not set up yet");
-  ok((await A("/api/book", { level: "Intermediate 2", len: 30, mode: "online", date: day.date, time: day.times[4] })).status === 400, "only one class a day: a second time that day is refused");
+  ok((await A("/api/book", { studentName: "Test Kid", studentAge: 10, parentName: "Pat Kid", parentPhone: "555-123-4567", level: "Intermediate 2", len: 30, mode: "online", date: day.date, time: day.times[4] })).status === 400, "only one class a day: a second time that day is refused");
   const d30 = (await A("/api/slots?len=30")).days.find((d) => d.date === day.date);
   ok(d30.booked && d30.times.length === 0, "the booked day shows no times at all");
-  ok((await A("/api/book", { level: "Intermediate 2", len: 30, mode: "online", date: "2020-01-04", time: "10:00" })).status === 400, "past or non-weekend day refused");
+  ok((await A("/api/book", { studentName: "Test Kid", studentAge: 10, parentName: "Pat Kid", parentPhone: "555-123-4567", level: "Intermediate 2", len: 30, mode: "online", date: "2020-01-04", time: "10:00" })).status === 400, "past or non-weekend day refused");
   ok((await client()("/api/admin/overview")).status === 401, "coach tools need the key");
   let ov = await admin("/api/admin/overview"); ok(ov.bookings.some((x) => x.id === b1.id && x.status === "requested"), "coach sees the new request");
   ok((await admin("/api/admin/booking", { id: b1.id, action: "accept" })).ok, "coach accepts");
@@ -51,7 +51,7 @@ function client() {
   ok((await admin("/api/admin/booking", { id: b1.id, action: "accept" })).status === 400, "cannot accept twice");
   ok((await admin("/api/admin/sweep", {})).ok, "the 24 hour sweep runs");
   ok((await A("/api/bookings")).bookings.find((x) => x.id === b1.id).status === "confirmed", "sweep leaves lessons more than 24 hours away");
-  const early = await A("/api/book", { level: "Intermediate 2", len: 30, mode: "online", date: other[1].date, time: other[1].times[0] });
+  const early = await A("/api/book", { studentName: "Test Kid", studentAge: 10, parentName: "Pat Kid", parentPhone: "555-123-4567", level: "Intermediate 2", len: 30, mode: "online", date: other[1].date, time: other[1].times[0] });
   const ec = await admin("/api/admin/booking", { id: early.id, action: "cancel", reason: "Test" });
   ok(ec.ok && !ec.credit, "coach cancels a single lesson more than 24 hours before: it just stays canceled");
   ok((await A("/api/slots?len=30")).days.find((d) => d.date === other[1].date).times.length > 0, "a canceled lesson opens its day again");
@@ -59,7 +59,7 @@ function client() {
   // Master: 3 classes a month, max two 1 hour, one in-person 30
   ok((await admin("/api/admin/plan", { email, plan: "master", months: 1 })).ok, "coach sets Master");
   me = await A("/api/me"); ok(me.user.plan === "master" && me.puzzleLimit === null, "Master active, unlimited puzzles");
-  const bk = async (len, mode, d) => A("/api/book", { level: "Intermediate 2", len, mode, date: d.date, time: d.times[0] });
+  const bk = async (len, mode, d) => A("/api/book", { studentName: "Test Kid", studentAge: 10, parentName: "Pat Kid", parentPhone: "555-123-4567", level: "Intermediate 2", len, mode, date: d.date, time: d.times[0] });
   let m1 = await bk(60, "online", M[0]); ok(m1.kind === "member" && m1.price === 0 && !m1.payBy, "Master: 1 hour class included");
   let m2 = await bk(30, "offline", M[1]); ok(m2.kind === "member", "Master: one 30 min class in person included");
   let m3 = await bk(30, "offline", M[2]); ok(m3.kind === "single" && m3.price === 2500, "Master: a second in-person 30 min is paid ($25)");
@@ -115,7 +115,7 @@ function client() {
 (async () => {
   await new Promise((r) => setTimeout(r, 6000));
   const A = client(), email = `s${Date.now()}@example.com`;
-  await A("/api/signup", { name: "Save Kid", email, password: "password123", agree: true });
+  await A("/api/signup", { name: "Save Kid", email, password: "password123", agree: true, age: 10 });
   ok((await client()("/api/slots")).status === 401, "logged-out visitors cannot see lesson times");
   ok((await A("/api/assessment")).state === null, "no assessment yet");
   ok((await A("/api/assessment", { state: { phase: "puzzles", results: [true, false], cur: 1 } })).ok, "assessment saves mid-way");
@@ -126,6 +126,6 @@ function client() {
   ok((await A("/api/progress", { course: "tactics", data: { solved: { 0: [0, 1] }, cur: 3 } })).ok, "course progress saves");
   const pr = await A("/api/progress?course=tactics"); ok(pr.data.cur === 3 && pr.data.solved[0].length === 2, "course progress comes back after a refresh");
   const day = (await A("/api/slots?len=30")).days.find((d) => d.times.length);
-  ok((await A("/api/book", { len: 30, mode: "online", date: day.date, time: day.times[0] })).status === 400, "booking needs a level");
+  ok((await A("/api/book", { studentName: "Test Kid", studentAge: 10, parentName: "Pat Kid", parentPhone: "555-123-4567", len: 30, mode: "online", date: day.date, time: day.times[0] })).status === 400, "booking needs a level");
   console.log(fails ? `${fails} FAILED (with saving checks)` : "SAVING CHECKS PASSED");
 })();

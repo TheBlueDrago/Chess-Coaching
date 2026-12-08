@@ -12,7 +12,8 @@
     { name: "Rook", piece: "R", note: "Tough" },
     { name: "Queen", piece: "Q", note: "Toughest" },
   ];
-  let bot = +(localStorage.getItem("rf-bot") || 1), color = "w", G = null;
+  const askBot = new URLSearchParams(location.search).get("bot");
+  let bot = askBot !== null && +askBot >= 0 && +askBot <= 4 ? +askBot : +(localStorage.getItem("rf-bot") || 1), color = "w", G = null;
   byId("pickBot").hidden = false;
   byId("bots").innerHTML = BOTS.map((b, i) => `<button class="bot${i === bot ? " on" : ""}" data-i="${i}">${pieceHTML(b.piece)}${b.name} bot<small>${b.note}</small></button>`).join("");
   byId("bots").querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { bot = +b.dataset.i; localStorage.setItem("rf-bot", bot); byId("bots").querySelectorAll(".bot").forEach((x) => x.classList.toggle("on", x === b)); }));
@@ -54,6 +55,9 @@
   }
   function end(st, resigned) {
     G.over = true; board.lock(true);
+    // the dashboard ladder and goals: a game played today, and which bots you have beaten
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
+    try { localStorage.setItem("rf-botday", JSON.stringify(day)); if (!resigned && st && st.kind === "checkmate" && st.winner === G.you) { const b = JSON.parse(localStorage.getItem("rf-beaten") || "[]"); if (!b.includes(bot)) { b.push(bot); localStorage.setItem("rf-beaten", JSON.stringify(b)); } } } catch (e) {}
     if (resigned) status("You resigned. Try again?");
     else if (st.kind === "checkmate") status(st.winner === G.you ? `Checkmate! You beat the ${BOTS[bot].name} bot.` : `Checkmate. The ${BOTS[bot].name} bot wins this time.`);
     else status({ stalemate: "Stalemate. It's a draw.", fifty: "Draw by the 50-move rule.", material: "Draw. Not enough pieces to checkmate.", repetition: "Draw by repetition." }[st.kind] || "Draw.");

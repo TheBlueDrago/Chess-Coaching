@@ -13,7 +13,7 @@
   byId("csvBtn").onclick = () => {
     if (!D) return;
     const q = (v) => { v = v == null ? "" : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }; // also blocks spreadsheet formulas
-    const rows = [["Date", "Time (CT)", "Student", "Email", "Level", "Length (min)", "Mode", "Type", "Status", "Price", "Notes"]].concat(D.bookings.map((b) => [b.date, b.time, b.name, b.email, b.level || "", b.len, b.mode === "offline" ? "in person" : "online", b.kind, b.status, b.price_cents ? (b.price_cents / 100).toFixed(2) : "0", b.notes || ""]));
+    const rows = [["Date", "Time (CT)", "Student", "Age", "Parent", "Parent phone", "Email", "Level", "Length (min)", "Mode", "Type", "Status", "Price", "Notes"]].concat(D.bookings.map((b) => [b.date, b.time, b.student_name || b.name, b.student_age || "", b.parent_name || "", b.parent_phone || "", b.email, b.level || "", b.len, b.mode === "offline" ? "in person" : "online", b.kind, b.status, b.price_cents ? (b.price_cents / 100).toFixed(2) : "0", b.notes || ""]));
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map(q).join(",")).join("\r\n")], { type: "text/csv" }));
     a.download = "royal-fork-lessons-" + new Date().toISOString().slice(0, 10) + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -115,17 +115,65 @@
   }
   byId("ccPrev").onclick = () => { const [y, m] = calMonth.split("-").map(Number), d = new Date(Date.UTC(y, m - 2, 1)); calMonth = d.toISOString().slice(0, 7); drawCal(); };
   byId("ccNext").onclick = () => { const [y, m] = calMonth.split("-").map(Number), d = new Date(Date.UTC(y, m, 1)); calMonth = d.toISOString().slice(0, 7); drawCal(); };
+  // who is signed in: their own times, profile and password; owner-only tools hidden for the others
+  let W = null;
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const half = () => { const o = []; for (let m = 6 * 60; m <= 22 * 60; m += 30) { const t = String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); o.push(`<option value="${t}">${fmtT(t)}</option>`); } return o.join(""); };
+  function linkRow(l) {
+    const d = document.createElement("div"); d.className = "inline-form link-row";
+    d.innerHTML = `<input class="lk-label" placeholder="Name, like Chess.com" maxlength="40" value="${esc(l.label || "")}" aria-label="Link name"><input class="lk-url" placeholder="https://..." maxlength="300" value="${esc(l.url || "")}" aria-label="Link address"><button type="button" class="link-btn">Remove</button>`;
+    d.querySelector("button").onclick = () => d.remove(); byId("pfLinks").appendChild(d);
+  }
+  function setupWho(w) {
+    W = w;
+    document.querySelectorAll("[data-boss]").forEach((el) => (el.hidden = !w.boss));
+    if (!w.teacher) return;
+    const t = w.teacher, p = document.createElement("p"); p.id = "whoBar"; p.className = "who-bar";
+    p.innerHTML = `Signed in as <b>${esc(t.name)}</b>${t.title ? " (" + esc(t.title) + ")" : ""}`; document.querySelector(".app-head").appendChild(p);
+    document.querySelectorAll("[data-teacher]").forEach((el) => (el.hidden = false));
+    byId("dayChecks").innerHTML = DAYS.map((n, i) => `<label class="day-chk"><input type="checkbox" value="${i}"${t.days.includes(i) ? " checked" : ""}><span>${n}</span></label>`).join("");
+    byId("avFrom").innerHTML = byId("avTo").innerHTML = half();
+    [byId("avFrom").value, byId("avTo").value] = t.hours.split("-");
+    byId("pfBio").value = t.bio || ""; byId("pfLinks").innerHTML = ""; (t.links.length ? t.links : [{}]).forEach(linkRow);
+    if (t.startPw && !sessionStorage.getItem("rf-pw-later")) openPw(true);
+  }
+  function openPw(first) {
+    byId("pwWhy").textContent = first ? "You signed in with the starting password. Pick your own so only you can open your dashboard." : "Pick a new password for your teacher account.";
+    byId("pwErr").textContent = ""; byId("pwNew").value = byId("pwNew2").value = "";
+    const dlg = byId("pwDialog"); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+  }
+  byId("pwOpen").onclick = () => openPw(false);
+  byId("pwLater").onclick = (e) => { e.preventDefault(); sessionStorage.setItem("rf-pw-later", "1"); byId("pwDialog").close(); };
+  byId("pwForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const a = byId("pwNew").value, b = byId("pwNew2").value, er = byId("pwErr");
+    if (a.length < 8) return (er.textContent = "Use at least 8 characters.");
+    if (a !== b) return (er.textContent = "The two passwords are not the same.");
+    try { await call("/api/admin/password", { password: a }); byId("pwDialog").close(); say("Your new password is saved. Use it next time you sign in."); if (W && W.teacher) W.teacher.startPw = false; }
+    catch (x) { er.textContent = x.message; }
+  });
+  byId("pfAdd").onclick = () => linkRow({});
+  byId("availForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const days = [...byId("dayChecks").querySelectorAll("input:checked")].map((x) => +x.value);
+    try { await call("/api/admin/availability", { days, hours: byId("avFrom").value + "-" + byId("avTo").value }); say("Your times are saved. Students now see them when they book you."); } catch (x) { say(x.message); }
+  });
+  byId("profileForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const links = [...byId("pfLinks").querySelectorAll(".link-row")].map((r) => ({ label: r.querySelector(".lk-label").value.trim(), url: r.querySelector(".lk-url").value.trim() })).filter((l) => l.label || l.url);
+    try { await call("/api/admin/profile", { bio: byId("pfBio").value, links }); say("Your profile is saved."); } catch (x) { say(x.message); }
+  });
   async function load(quiet) {
     let d;
     try { d = await call("/api/admin/overview"); } catch (e) { if (!quiet) byId("keyErr").textContent = e.message; byId("adminBody").hidden = true; byId("keyPanel").hidden = false; return; }
     if (KEY) sessionStorage.setItem("rf-admin", KEY);
-    if (!byId("whoBar")) call("/api/admin/whoami").then((w) => { if (!w.teacher) return; const p = document.createElement("p"); p.id = "whoBar"; p.className = "who-bar"; p.innerHTML = `Signed in as <b>${esc(w.teacher.name)}</b>${w.teacher.title ? " (" + esc(w.teacher.title) + ")" : ""}`; document.querySelector(".app-head").appendChild(p); }).catch(() => {});
+    if (!W) call("/api/admin/whoami").then(setupWho).catch(() => {});
     byId("keyPanel").hidden = true; byId("adminBody").hidden = false;
-    if (!LV) loadVideos();
+    if (!LV && d.boss) loadVideos();
     D = d; drawDash(); drawHomework(d);
     const live = d.bookings.filter((b) => b.status !== "canceled");
     byId("bkTable").innerHTML = `<tr><th>When (CT)</th><th>Student</th><th>Lesson</th><th>Status</th><th></th></tr>` + (live.length ? live.map((b) => `<tr>
-      <td>${esc(b.date)}<br><small>${fmtT(b.time)}</small></td><td>${esc(b.name)}<br><small>${esc(b.email)}</small>${b.level ? `<br><small class="lvl-chip">${esc(b.level)}</small>` : ""}${b.teacher ? `<br><small>Teacher: ${esc(b.teacher)}</small>` : ""}</td>
+      <td>${esc(b.date)}<br><small>${fmtT(b.time)}</small></td><td>${esc(b.student_name || b.name)}${b.student_age ? ` <small>(age ${b.student_age})</small>` : ""}<br><small>${esc(b.email)}</small>${b.parent_name ? `<br><small>Parent: ${esc(b.parent_name)}, <a href="tel:${esc(b.parent_phone.replace(/[^0-9+]/g, ""))}">${esc(b.parent_phone)}</a></small>` : ""}${b.level ? `<br><small class="lvl-chip">${esc(b.level)}</small>` : ""}${b.teacher ? `<br><small>Teacher: ${esc(b.teacher)}</small>` : ""}</td>
       <td>${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}<br><small>${b.kind}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.notes ? ": " + esc(b.notes) : ""}</small></td>
       <td>${esc({ requested: "new request", confirmed: b.kind === "single" ? "accepted, not paid" : "accepted" }[b.status] || b.status)}${b.payBy && ["requested", "confirmed"].includes(b.status) ? `<br><small>pay by ${esc(b.payBy.date)} ${fmtT(b.payBy.time)}</small>` : ""}</td><td><div class="inline-form">
         ${b.status === "requested" ? `<button class="btn btn-gold btn-sm" data-act="accept" data-id="${b.id}">Accept</button><button class="btn btn-ghost btn-sm" data-act="decline" data-id="${b.id}">Decline</button>` : ""}
@@ -140,8 +188,14 @@
     }));
     const req = live.filter((b) => b.status === "requested").length;
     byId("reqCount").textContent = req ? req + " new" : "";
-    byId("mcTable").innerHTML = `<tr><th>Master class</th><th>When (CT)</th><th>Coming</th><th>Status</th><th></th></tr>` + (d.masters.length ? d.masters.map((m) => `<tr><td>${esc(m.title)}<br><small>${esc(m.details || "")}</small></td><td>${esc(m.date)}<br><small>${fmtT(m.time)}, ${m.len} min</small></td><td>${m.going}<br><small>${esc(m.who || "")}</small></td><td>${esc(m.status)}</td><td>${m.status === "planned" ? `<button class="btn btn-gold btn-sm" data-class="m${m.id}">Start class</button> <button class="btn btn-ghost btn-sm" data-mc="${m.id}">Cancel</button>` : ""}</td></tr>`).join("") : `<tr><td colspan="5"><small>No master classes yet.</small></td></tr>`);
+    const mcStatus = (m) => m.status === "proposed" ? `Waiting for ${esc((m.waitingFor || []).join(" and ") || "the coaches")}${m.agreedBy && m.agreedBy.length ? `<br><small>Agreed: ${esc(m.agreedBy.join(", "))}</small>` : ""}` : esc(m.status);
+    const mcBtns = (m) => m.status === "planned" ? `<button class="btn btn-gold btn-sm" data-class="m${m.id}">Start class</button> <button class="btn btn-ghost btn-sm" data-mc="${m.id}">Cancel</button>`
+      : m.status === "proposed" ? (m.iAgreed ? `<button class="btn btn-ghost btn-sm" data-mc="${m.id}">Take it back</button>` : `<button class="btn btn-gold btn-sm" data-agree="${m.id}">Agree to this date</button> <button class="btn btn-ghost btn-sm" data-mcno="${m.id}">Say no</button>`) : "";
+    const mcLive = d.masters.filter((m) => m.status !== "canceled");
+    byId("mcTable").innerHTML = `<tr><th>Master class</th><th>When (CT)</th><th>Coming</th><th>Status</th><th></th></tr>` + (mcLive.length ? mcLive.map((m) => `<tr${m.status === "proposed" && !m.iAgreed ? ` class="mc-ask"` : ""}><td>${esc(m.title)}<br><small>${esc(m.details || "")}</small></td><td>${esc(m.date)}<br><small>${fmtT(m.time)}, ${m.len} min</small></td><td>${m.going}<br><small>${esc(m.who || "")}</small></td><td>${mcStatus(m)}</td><td>${mcBtns(m)}</td></tr>`).join("") : `<tr><td colspan="5"><small>No master classes yet.</small></td></tr>`);
     byId("mcTable").querySelectorAll("[data-mc]").forEach((b) => (b.onclick = async () => { if (!confirm("Cancel this master class?")) return; await call("/api/admin/masterclass/cancel", { id: +b.dataset.mc }); load(); }));
+    byId("mcTable").querySelectorAll("[data-mcno]").forEach((b) => (b.onclick = async () => { if (!confirm("Say no to this date? The other coach is told so they can suggest another one.")) return; await call("/api/admin/masterclass/cancel", { id: +b.dataset.mcno }); say("Told the other coach. They can suggest another date."); load(); }));
+    byId("mcTable").querySelectorAll("[data-agree]").forEach((b) => (b.onclick = async () => { try { const r = await call("/api/admin/masterclass/agree", { id: +b.dataset.agree }); say(r.planned ? `Both coaches agreed. Announced to ${r.members} Master member(s)${r.sent ? `, ${r.sent} emailed` : ""}.` : "Agreed. Waiting for the other coach."); load(); } catch (x) { say(x.message); } }));
     byId("blockedList").innerHTML = d.blocked.length ? d.blocked.map((x) => `<div class="inline-form" style="margin-bottom:6px"><span>${esc(x.date)}: ${esc(x.reason || "")}</span><button class="link-btn" data-unblock="${x.date}">Open this day again</button></div>`).join("") : "";
     byId("blockedList").querySelectorAll("[data-unblock]").forEach((b) => (b.onclick = async () => { await call("/api/admin/block", { date: b.dataset.unblock, on: false }); load(); }));
     byId("userTable").innerHTML = `<tr><th>Student</th><th>Membership</th><th>Make-up</th><th>Joined</th></tr>` + d.users.map((u) => `<tr><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td>
@@ -151,7 +205,7 @@
   }
   const form = (id, path, map) => byId(id).addEventListener("submit", async (e) => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target).entries());
-    try { const r = await call(path, map ? map(f) : f); say(r.canceled !== undefined ? `Day canceled. ${r.canceled} lesson(s) canceled.` : r.members !== undefined ? `Announced to ${r.members} Master member(s)${r.sent ? `, ${r.sent} emailed` : ""}.` : "Saved."); e.target.reset(); load(); } catch (x) { say(x.message); }
+    try { const r = await call(path, map ? map(f) : f); say(r.canceled !== undefined ? `Day off saved. ${r.canceled} lesson(s) canceled.` : r.planned === false ? "Date suggested. The other coach has to agree before Master members are told." : r.members !== undefined ? `Announced to ${r.members} Master member(s)${r.sent ? `, ${r.sent} emailed` : ""}.` : "Saved."); e.target.reset(); load(); } catch (x) { say(x.message); }
   });
   form("blockForm", "/api/admin/block", (f) => ({ ...f, on: true }));
   form("mcForm", "/api/admin/masterclass");

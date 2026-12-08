@@ -2,10 +2,10 @@
 // Run: node tools/make-pages.cjs
 const fs = require("fs"), path = require("path");
 const OUT = path.join(__dirname, "..", "public");
-const KNIGHT = `<svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 28h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg>`;
+const KNIGHT = `<img class="brand-logo" src="logo.svg" width="32" height="32" alt="">`; // golden knight facing left, with a crown
 
 function page({ file, title, desc, on, body, scripts = [], board = false }) {
-  const nav = [["book.html", "Book"], ["puzzles.html", "Puzzles"], ["play.html", "Bots"], ["courses.html", "Courses"]]
+  const nav = [["book.html", "Book"], ["puzzles.html", "Puzzles"], ["play.html", "Bots"], ["coaches.html", "Coaches"], ["courses.html", "Courses"]]
     .map(([h, t]) => `<a href="${h}"${on === h ? ' class="on" aria-current="page"' : ""}>${t}</a>`).join("\n      ");
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -38,7 +38,7 @@ ${body}
   </main>
   <footer class="footer">
     <div class="wrap footer-grid">
-      <a class="brand" href="index.html">${KNIGHT.replace(/28/g, "24")}<span>Royal Fork Chess Coaching</span></a>
+      <a class="brand" href="index.html">${KNIGHT.replace(/width="32" height="32"/, 'width="28" height="28"')}<span>Royal Fork Chess Coaching</span></a>
       <nav><a href="index.html">Home</a><a href="assessment.html">Assessment</a><a href="book.html">Book</a><a href="terms.html">Terms of Service</a></nav>
       <small>&copy; <span data-year></span> Royal Fork Chess Coaching</small>
     </div>
@@ -215,7 +215,7 @@ page({ file: "admin.html", title: "Coach dashboard", desc: "Coach dashboard.", s
     <div class="app-wrap">
       <div class="app-head"><h1>Coach dashboard</h1><p>Your classes, booking requests, members, master classes and days off.</p></div>
       <section class="panel key-card" id="keyPanel"><h2>Teacher sign-in</h2><p class="muted">This dashboard is for teachers. Sign in with your teacher account to see your classes and start them.</p>
-        <p><a class="btn btn-gold" href="teacherlogin.html">Sign in as a teacher</a></p>
+        <p><a class="btn btn-gold" href="/__teacher/teacherlogin">Sign in as a teacher</a></p>
         <p class="muted cl-small">Or use the coach key (the ADMIN_KEY set in Cloudflare):</p>
         <form class="inline-form" id="keyForm"><input type="password" id="keyIn" placeholder="Coach key" aria-label="Coach key" autocomplete="current-password"><button class="btn btn-gold btn-sm">Open</button></form>
         <p class="form-err" id="keyErr"></p>

@@ -1,0 +1,9 @@
+# royalfork.thebluedragonstriker.workers.dev: shows the Royal Fork site (Worker royalefork) at this address.
+# Deploy from this folder: npx wrangler deploy
+name = "royalfork"
+main = "worker.js"
+compatibility_date = "2026-09-22"
+
+[[services]]
+binding = "SITE"
+service = "royalefork"

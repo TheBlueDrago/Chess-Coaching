@@ -24,7 +24,7 @@ function sock(url, cookie) {
 }
 (async () => {
   const S = client(), email = `c${Date.now()}@example.com`, admin = (p, b) => client()(p, b, { "x-admin-key": KEY });
-  await S("/api/signup", { name: "Class Kid", email, password: "password123", agree: true });
+  await S("/api/signup", { name: "Class Kid", email, password: "password123", agree: true, age: 10 });
   const now = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
   const P = Object.fromEntries(now.map((x) => [x.type, x.value])), date = `${P.year}-${P.month}-${P.day}`, time = `${P.hour}:${P.minute}`;
   execSync(`npx wrangler d1 execute royal-fork-coaching --local --command "INSERT INTO bookings (user_id, date, time, len, mode, kind, price_cents, status, level, created_at) SELECT id, '${date}', '${time}', 30, 'online', 'single', 1500, 'paid', 'Intermediate 2', '2026-12-07' FROM users WHERE email = '${email}'"`, { stdio: "ignore", cwd: __dirname + "/.." });
@@ -32,7 +32,7 @@ function sock(url, cookie) {
   ok(bk && bk.joinable && bk.room, "a paid lesson happening now shows Join class");
   const room = bk.room;
   ok((await client()("/api/class/info?room=" + room)).status === 401, "logged-out people can't open the class");
-  const other = client(); await other("/api/signup", { name: "Other Kid", email: "o" + email, password: "password123", agree: true });
+  const other = client(); await other("/api/signup", { name: "Other Kid", email: "o" + email, password: "password123", agree: true, age: 10 });
   ok((await other("/api/class/info?room=" + room)).status === 403, "another student can't open someone else's lesson");
   ok((await S("/api/class/info?room=" + room)).role === "student", "the student can open their class");
   const tk = await admin("/api/admin/class-token", { room }); ok(tk.t && tk.e, "coach gets a signed class link");
@@ -90,7 +90,7 @@ function sock(url, cookie) {
 
   // master class: co-hosts and breakout rooms
   const A2 = client(), B2 = client(), e2 = "m1" + email, e3 = "m2" + email;
-  await A2("/api/signup", { name: "Ann Lee", email: e2, password: "password123", agree: true }); await B2("/api/signup", { name: "Ben Roy", email: e3, password: "password123", agree: true });
+  await A2("/api/signup", { name: "Ann Lee", email: e2, password: "password123", agree: true, age: 10 }); await B2("/api/signup", { name: "Ben Roy", email: e3, password: "password123", agree: true, age: 10 });
   await admin("/api/admin/plan", { email: e2, plan: "master", months: 1 }); await admin("/api/admin/plan", { email: e3, plan: "master", months: 1 });
   execSync('npx wrangler d1 execute royal-fork-coaching --local --command "INSERT INTO master_classes (title, date, time, len, status, created_at) VALUES (\'Test master\', \'' + date + "', '" + time + "', 60, 'planned', '2026-12-07')\"", { stdio: "ignore", cwd: __dirname + "/.." });
   const mc = (await A2("/api/masterclasses")).classes.find((x) => x.title === "Test master" && x.date === date && x.time === time);

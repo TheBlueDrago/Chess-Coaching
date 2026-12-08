@@ -12,16 +12,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assess.css">
   <link rel="stylesheet" href="pages.css">
 </head>
 <body class="app-page">
   <header class="nav">
-    <a class="brand" href="index.html" aria-label="Royal Fork Chess Coaching home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 28h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg><span>Royal Fork Chess Coaching</span></a>
+    <a class="brand" href="index.html" aria-label="Royal Fork Chess Coaching home"><img class="brand-logo" src="logo.svg" width="32" height="32" alt=""><span>Royal Fork Chess Coaching</span></a>
     <button class="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
     <nav class="nav-links">
       <a href="book.html">Book</a>
       <a href="puzzles.html">Puzzles</a>
       <a href="play.html">Bots</a>
+      <a href="coaches.html">Coaches</a>
       <a href="courses.html">Courses</a>
       <span class="nav-account" data-account></span>
     </nav>
@@ -31,6 +33,15 @@
     <div class="app-wrap" id="acct">
       <div class="app-head"><h1 id="hello">My dashboard</h1><p id="helloSub">Loading...</p></div>
       <div id="flash"></div>
+      <section class="panel next-lesson" id="nextLesson" hidden></section>
+      <section class="panel today" id="today">
+        <div class="today-head"><h2>Today's challenges</h2><span class="streak-chip" id="streakChip"></span></div>
+        <div class="today-grid">
+          <div class="ch-card ch-puzzle"><p class="eyebrow">Puzzle of the day</p><p class="ch-task" id="dTask">Loading...</p><div class="ch-board" id="dBoard"></div><p class="pz-msg" id="dMsg"></p></div>
+          <div class="ch-card"><p class="eyebrow">Beat this bot</p><div id="botLadder"></div></div>
+          <div class="ch-card"><p class="eyebrow">Today's goals</p><div class="goal-bar"><i id="goalFill"></i></div><ul class="goals" id="goalList"></ul></div>
+        </div>
+      </section>
       <div class="acct-grid">
         <div>
           <section class="panel" id="progPanel"><h2>Your progress</h2><div class="dash-stats" id="dashStats"></div></section>
@@ -49,13 +60,16 @@
   </main>
   <footer class="footer">
     <div class="wrap footer-grid">
-      <a class="brand" href="index.html"><svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 24h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg><span>Royal Fork Chess Coaching</span></a>
+      <a class="brand" href="index.html"><img class="brand-logo" src="logo.svg" width="28" height="28" alt=""><span>Royal Fork Chess Coaching</span></a>
       <nav><a href="index.html">Home</a><a href="assessment.html">Assessment</a><a href="book.html">Book</a><a href="terms.html">Terms of Service</a></nav>
       <small>&copy; <span data-year></span> Royal Fork Chess Coaching</small>
     </div>
   </footer>
   <script src="js/config.js"></script>
   <script src="js/site.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/board.js"></script>
   <script src="js/account.js"></script>
+  <script src="js/challenges.js"></script>
 </body>
 </html>

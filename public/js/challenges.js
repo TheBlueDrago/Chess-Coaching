@@ -1,0 +1,85 @@
+// Student dashboard challenges: puzzle of the day (free, solve it right here), beat-this-bot ladder,
+// today's goals and a streak. Kept on this device (no server writes needed).
+(async function () {
+  const me = await meReady; if (!me.user) return;
+  const u = me.user, member = u.plan !== "none";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
+  const yesterday = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date(Date.now() - 864e5));
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+  const daily = load("rf-daily", { last: "", streak: 0, best: 0, res: {} });
+  const BOTS = [["Pawn", "Just learning"], ["Knight", "Friendly"], ["Bishop", "Solid"], ["Rook", "Tough"], ["Queen", "Toughest"]];
+  const PIECE = { Pawn: "P", Knight: "N", Bishop: "B", Rook: "R", Queen: "Q" };
+  let homeworkLeft = 0;
+
+  function streak() {
+    const s = daily.last === today || daily.last === yesterday ? daily.streak : 0;
+    byId("streakChip").innerHTML = s ? `<b>${s}</b> day streak${daily.best > s ? ` <small>best ${daily.best}</small>` : ""}` : `Solve today's puzzle to start a streak`;
+    byId("streakChip").classList.toggle("hot", s >= 3);
+  }
+
+  /* puzzle of the day */
+  async function puzzle() {
+    let d; try { d = await api("/api/daily"); } catch (e) { byId("dTask").textContent = e.message; return; }
+    const done = daily.res[d.date];
+    byId("dTask").textContent = d.puzzle.task;
+    const finish = (ok, info) => {
+      const m = byId("dMsg");
+      m.innerHTML = ok ? "Solved! Come back tomorrow for a new one." : `Not this time. The best move was <b>${esc((info && info.best) || "")}</b>. A new puzzle comes tomorrow.`;
+      m.className = "pz-msg " + (ok ? "good" : "bad");
+    };
+    if (done !== undefined) {
+      Board(byId("dBoard"), { side: () => null }).set(Chess.fromFEN(d.puzzle.fen), { flip: d.puzzle.fen.split(" ")[1] === "b" });
+      finish(done.ok, done); return goals();
+    }
+    PuzzlePlayer(byId("dBoard"), d.puzzle, {
+      progress: (t) => { byId("dMsg").textContent = t; byId("dMsg").className = "pz-msg info"; },
+      done: (ok, info) => {
+        daily.res = { [d.date]: { ok, best: info && info.best } }; // only keep today
+        if (ok) { daily.streak = daily.last === yesterday || daily.last === d.date ? (daily.last === d.date ? daily.streak : daily.streak + 1) : 1; daily.last = d.date; daily.best = Math.max(daily.best || 0, daily.streak); }
+        localStorage.setItem("rf-daily", JSON.stringify(daily));
+        finish(ok, info); streak(); goals();
+      },
+    });
+  }
+
+  /* bot ladder: beat each bot to unlock the next challenge */
+  function bots() {
+    const beaten = load("rf-beaten", []), next = BOTS.findIndex((b, i) => !beaten.includes(i));
+    const box = byId("botLadder");
+    const rungs = BOTS.map(([n], i) => `<li class="${beaten.includes(i) ? "won" : i === next ? "next" : ""}"><span class="rung-p">${typeof pieceHTML === "function" ? pieceHTML(PIECE[n]) : n[0]}</span>${n}${beaten.includes(i) ? "<small>Beaten</small>" : i === next ? "<small>Your challenge</small>" : ""}</li>`).join("");
+    if (!member) { box.innerHTML = `<ul class="ladder">${rungs}</ul><p class="muted">Five bots from easy to tough. Members can play them any time.</p><a class="btn btn-ghost btn-sm" href="account.html?join=starter">See memberships</a>`; return; }
+    box.innerHTML = next < 0
+      ? `<ul class="ladder">${rungs}</ul><p><b>You beat every bot!</b> Try the Queen bot again as Black.</p><a class="btn btn-gold btn-sm" href="play.html?bot=4">Play the Queen bot</a>`
+      : `<ul class="ladder">${rungs}</ul><p>Beat the <b>${BOTS[next][0]} bot</b> (${BOTS[next][1].toLowerCase()}) to climb the ladder.</p><a class="btn btn-gold btn-sm" href="play.html?bot=${next}">Play the ${BOTS[next][0]} bot</a>`;
+  }
+
+  /* today's goals */
+  function goals() {
+    const list = [
+      [daily.res[today] !== undefined, "Try the puzzle of the day", "#today"],
+      member && [me.puzzlesToday >= 3, `Do 3 puzzles (${Math.min(3, me.puzzlesToday || 0)} of 3)`, "puzzles.html"],
+      member && [load("rf-botday", "") === today, "Play a game against a bot", "play.html"],
+      homeworkLeft > 0 && [false, `Work on your homework (${homeworkLeft} left)`, "#hwPanel"],
+      !member && [false, "Book a lesson with a coach", "book.html"],
+    ].filter(Boolean);
+    const n = list.filter((g) => g[0]).length;
+    byId("goalFill").style.width = Math.round((n / list.length) * 100) + "%";
+    byId("goalList").innerHTML = list.map(([ok, t, h]) => `<li class="${ok ? "ok" : ""}"><span class="tick" aria-hidden="true"></span>${ok ? t : `<a href="${h}">${t}</a>`}</li>`).join("") + (n === list.length ? `<li class="all-done">All done for today. Great work!</li>` : "");
+  }
+
+  /* next lesson countdown */
+  async function nextLesson() {
+    let b; try { b = (await api("/api/bookings")).bookings; } catch (e) { return; }
+    try { homeworkLeft = ((await api("/api/assignments")).assignments || []).filter((a) => !a.done).length; } catch (e) {}
+    goals();
+    const up = b.filter((x) => (x.status === "paid" || (x.status === "confirmed" && x.kind !== "single")) && x.date >= today).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time))[0];
+    if (!up) return;
+    const box = byId("nextLesson"); box.hidden = false;
+    const [h, m] = up.time.split(":").map(Number), when = new Date(up.date + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
+    const days = Math.round((Date.parse(up.date) - Date.parse(today)) / 864e5);
+    box.innerHTML = `<div><p class="eyebrow">Next lesson</p><h2>${days === 0 ? "Today" : days === 1 ? "Tomorrow" : "In " + days + " days"}</h2><p>${when}, ${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"} CT${up.teacher ? " with " + esc(up.teacher) : ""}</p></div>`
+      + (up.joinable ? `<a class="btn btn-gold" href="class.html?room=${up.room}">Join class now</a>` : `<small class="muted">The Join button shows here 15 minutes before the start.</small>`);
+  }
+
+  streak(); bots(); goals(); puzzle(); nextLesson();
+})();

@@ -86,7 +86,7 @@ async function startSession(env, userId) {
 }
 const LEVEL_NAMES = ["Beginner 1", "Beginner 2", "Beginner 3", "Intermediate 1", "Intermediate 2", "Intermediate 3", "Intermediate 4", "Advanced 1", "Advanced 2", "Advanced 3", "Advanced 4", "Advanced 5"];
 const publicUser = (u) => u && ({
-  name: u.name, email: u.email, plan: planActive(u) ? u.plan : "none", planName: planActive(u) ? PLANS[u.plan].name : null,
+  name: u.name, email: u.email, age: u.age || null, plan: planActive(u) ? u.plan : "none", planName: planActive(u) ? PLANS[u.plan].name : null,
   planUntil: planActive(u) ? u.plan_until : null, renews: !!u.stripe_sub, makeup30: u.makeup30, makeup60: u.makeup60,
   puzzles: { rating: u.puzzle_rating || 800, solved: u.puzzles_solved || 0, failed: u.puzzles_failed || 0, streak: u.puzzle_streak || 0, best: u.puzzle_best || 0 },
 });
@@ -120,17 +120,27 @@ async function refund(env, payRef) {
 }
 
 /* ---------------- bookings ---------------- */
-async function busyFor(env, from, to) {
-  return (await env.DB.prepare("SELECT date, time, len, status FROM bookings WHERE date >= ? AND date <= ? AND status IN ('requested','confirmed','paid','done')").bind(from, to).all()).results;
+// each teacher has their own days, hours and days off; one class a day per teacher
+// (bookings from before teachers existed belong to the owner)
+async function busyFor(env, from, to, T) {
+  const mine = T ? "AND (teacher_id = ? OR (teacher_id IS NULL AND ? = 1))" : "";
+  const q = env.DB.prepare(`SELECT date, time, len, status FROM bookings WHERE date >= ? AND date <= ? AND status IN ('requested','confirmed','paid','done') ${mine}`);
+  return (await (T ? q.bind(from, to, T.user_id, T.owner ? 1 : 0) : q.bind(from, to)).all()).results;
 }
-async function weekendDays(env, weeks = 9) {
-  const { date } = nowCT(), days = [];
-  for (let i = 0; days.length < weeks * 2 && i < 80; i++) { const d = addDays(date, i); if ([0, 6].includes(dow(d))) days.push(d); }
+const teacherDays = (T) => { const d = String((T && T.days) || "06").split("").map(Number).filter((x) => x >= 0 && x <= 6); return d.length ? d : [0, 6]; };
+async function weekendDays(env, weeks = 9, T = null) {
+  const { date } = nowCT(), days = [], want = teacherDays(T), per = want.length;
+  for (let i = 0; days.length < weeks * per && i < weeks * 7 + 7; i++) { const d = addDays(date, i); if (want.includes(dow(d))) days.push(d); }
   const blocked = (await env.DB.prepare("SELECT date, reason FROM blocked_days WHERE date >= ?").bind(date).all()).results;
-  return { days, blocked: Object.fromEntries(blocked.map((b) => [b.date, b.reason || ""])) };
+  const off = T ? (await env.DB.prepare("SELECT date, reason FROM teacher_days_off WHERE teacher_id = ? AND date >= ?").bind(T.user_id, date).all()).results : [];
+  return { days, blocked: Object.fromEntries([...blocked, ...off].map((b) => [b.date, b.reason || ""])) };
 }
-function freeStarts(day, len, busy, env) {
-  const [open, close] = hours(env), out = [];
+async function pickTeacher(env, id, strict = false) {
+  const all = (await env.DB.prepare("SELECT * FROM teachers WHERE active = 1 ORDER BY owner DESC, user_id").all()).results;
+  return all.find((t) => t.user_id === +id) || (all.length === 1 || (!id && !strict) ? all[0] : null) || null;
+}
+function freeStarts(day, len, busy, env, T) {
+  const [open, close] = T && /^\d\d:\d\d-\d\d:\d\d$/.test(T.hours || "") ? T.hours.split("-").map(toMin) : hours(env), out = [];
   if (busy.some((b) => b.date === day)) return out; // only one class a day: a booked day is full
   for (let t = open; t + len <= close; t += 30) {
     if (minutesUntil(day, toHM(t)) < LEAD_HOURS * 60) continue;
@@ -172,6 +182,7 @@ async function sweep(env) {
     await cancelBooking(env, b, b.status === "requested" ? "The coach could not confirm it in time" : "It was not paid 24 hours before the lesson", false);
     n++;
   }
+  await env.DB.prepare("UPDATE master_classes SET status = 'canceled' WHERE status = 'proposed' AND date < ?").bind(addDays(date, 1)).run().catch(() => {});
   const mcs = (await env.DB.prepare("SELECT m.*, (SELECT COUNT(*) FROM master_rsvps r WHERE r.class_id = m.id) AS going FROM master_classes m WHERE m.status = 'planned' AND m.date <= ?").bind(addDays(date, 1)).all()).results;
   for (const m of mcs) {
     const left = minutesUntil(m.date, m.time);
@@ -240,7 +251,7 @@ async function classInfo(env, room) {
   if (mb) {
     const b = await env.DB.prepare("SELECT b.*, u.name FROM bookings b JOIN users u ON u.id = b.user_id WHERE b.id = ?").bind(+mb[1]).first();
     if (!b) return null;
-    return { kind: "lesson", title: (b.len === 60 ? "1 hour" : "30 minute") + " lesson with " + b.name.split(" ")[0], date: b.date, time: b.time, len: b.len, owner: b.user_id, ok: ["confirmed", "paid"].includes(b.status), status: b.status, booking: b.id };
+    return { kind: "lesson", title: (b.len === 60 ? "1 hour" : "30 minute") + " lesson with " + (b.student_name || b.name).split(" ")[0], date: b.date, time: b.time, len: b.len, owner: b.user_id, teacher: b.teacher_id || null, ok: ["confirmed", "paid"].includes(b.status), status: b.status, booking: b.id };
   }
   if (mm) {
     const c = await env.DB.prepare("SELECT * FROM master_classes WHERE id = ?").bind(+mm[1]).first();
@@ -250,9 +261,22 @@ async function classInfo(env, room) {
   return null;
 }
 // who may enter: the coach (with a signed coach link), the student of that lesson, Master members for a master class
+async function settleMaster(env, url, id) {
+  const m = await env.DB.prepare("SELECT * FROM master_classes WHERE id = ?").bind(id).first();
+  if (!m || m.status !== "proposed") return { planned: m && m.status === "planned" };
+  const ok = String(m.agreed || "").split(",").filter(Boolean).map(Number);
+  const all = (await env.DB.prepare("SELECT user_id FROM teachers WHERE active = 1").all()).results.map((t) => t.user_id);
+  if (all.some((t) => !ok.includes(t))) return { planned: false, waiting: all.length - all.filter((t) => ok.includes(t)).length };
+  await env.DB.prepare("UPDATE master_classes SET status = 'planned' WHERE id = ?").bind(id).run();
+  const members = (await env.DB.prepare("SELECT name, email FROM users WHERE plan = 'master' AND plan_until >= ?").bind(nowCT().date).all()).results;
+  let sent = 0;
+  for (const x of members) if (await mail(env, x.email, `Master class: ${m.title}`, `<p>Hi ${escHTML(x.name)},</p><p>Your complimentary master class <b>${escHTML(m.title)}</b> is on ${niceDay(m.date)} at ${niceTime(m.time)} Central Time (${m.len} minutes), taught by both coaches.</p>${m.details ? `<p>${escHTML(m.details)}</p>` : ""}<p>Tap "I'm coming" on your account page so the coaches know: <a href="${url.origin}/account">${url.origin}/account</a>. If nobody signs up, the class is canceled.</p>`)) sent++;
+  return { planned: true, members: members.length, sent };
+}
+function safeLinks(raw) { try { const a = JSON.parse(raw || "[]"); return Array.isArray(a) ? a.filter((l) => l && /^https:\/\//i.test(l.url)).slice(0, 8) : []; } catch (e) { return []; } }
 async function teacherOf(env, user) {
   if (!user) return null;
-  return await env.DB.prepare("SELECT user_id, name, title FROM teachers WHERE user_id = ? AND active = 1").bind(user.id).first();
+  return await env.DB.prepare("SELECT * FROM teachers WHERE user_id = ? AND active = 1").bind(user.id).first();
 }
 async function classWho(req, env, url, user) {
   const room = String(url.searchParams.get("room") || ""), info = await classInfo(env, room);
@@ -261,7 +285,11 @@ async function classWho(req, env, url, user) {
   if (t && env.ADMIN_KEY && e > Date.now() && safeEqual(t, await coachToken(env, room, e))) return { room, info, who: { uid: "coach", name: "Coach", role: "coach", room } };
   if (!user) return { error: "Please log in first.", status: 401 };
   const tch = await teacherOf(env, user); // teacher accounts run the class (any time)
-  if (tch) return { room, info, who: { uid: "coach", name: tch.name, role: "coach", room } };
+  if (tch) {
+    const theirs = info.kind === "master" ? true : info.teacher ? info.teacher === tch.user_id : !!tch.owner;
+    if (!theirs) return { error: "This class belongs to another coach.", status: 403 };
+    return { room, info, who: { uid: tch.owner ? "coach" : "coach-" + tch.user_id, name: tch.name, role: "coach", room } };
+  }
   if (!info.ok) return { error: info.status === "requested" ? "The coach has not accepted this lesson yet." : "This class is not happening.", status: 403 };
   if (info.kind === "lesson" && info.owner !== user.id) return { error: "This is not your class.", status: 403 };
   if (info.kind === "master" && !(planActive(user) && user.plan === "master")) return { error: "Master classes are for Master members.", status: 403 };
@@ -378,13 +406,17 @@ export default {
       }
       if (route === "POST /api/signup") {
         const name = String(body.name || "").trim().slice(0, 80), email = cleanEmail(body.email), pass = String(body.password || "");
-        if (!name) return err("Please enter your name.");
+        if (!name) return err("Please enter the student's name.");
+        const age = Math.floor(+body.age || 0);
+        if (!(age >= 1)) return err("Please enter the student's age.");
+        if (age < 6) return err("Students need to be 6 years old or older.");
+        if (age > 120) return err("Please check the student's age.");
         if (!validEmail(email)) return err("Please enter a valid email.");
         if (pass.length < 8) return err("Your password needs at least 8 characters.");
         if (!body.agree) return err("Please agree to the Terms of Service.");
         if (await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first()) return err("An account with that email already exists. Try logging in.");
         const salt = randHex(16), hash = await hashPass(pass, salt);
-        const r = await env.DB.prepare("INSERT INTO users (email, name, pass_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)").bind(email, name, hash, salt, nowISO()).run();
+        const r = await env.DB.prepare("INSERT INTO users (email, name, pass_hash, salt, created_at, age) VALUES (?, ?, ?, ?, ?, ?)").bind(email, name, hash, salt, nowISO(), age).run();
         return json({ ok: true }, 200, { "set-cookie": await startSession(env, r.meta.last_row_id) });
       }
       if (route === "POST /api/login") {
@@ -398,6 +430,19 @@ export default {
         await env.DB.prepare("DELETE FROM login_fails WHERE email = ?").bind(email).run();
         return json({ ok: true }, 200, { "set-cookie": await startSession(env, u.id) });
       }
+      if (route === "POST /api/teacher/login") {
+        const email = cleanEmail(body.email), pass = String(body.password || ""), key = "t:" + email;
+        const fails = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_fails WHERE email = ? AND ts > ?").bind(key, Date.now() - 15 * 60 * 1000).first();
+        if (fails.n >= 8) return err("Too many tries. Please wait 15 minutes and try again.", 429);
+        const u = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+        const T = u ? await env.DB.prepare("SELECT * FROM teachers WHERE user_id = ? AND active = 1").bind(u.id).first() : null;
+        let ok = false;
+        if (T && T.start_pw && env.TEACHER_START_PASSWORD && safeEqual(pass, env.TEACHER_START_PASSWORD)) ok = true;
+        else if (T && !T.start_pw && u.pass_hash && u.salt) ok = safeEqual(await hashPass(pass, u.salt), u.pass_hash);
+        if (!ok) { await env.DB.prepare("INSERT INTO login_fails (email, ts) VALUES (?, ?)").bind(key, Date.now()).run(); return err(T && T.start_pw && !env.TEACHER_START_PASSWORD ? "Teacher sign-in is not switched on yet: the starting password has not been set." : "That email and password do not match a teacher account.", 401); }
+        await env.DB.prepare("DELETE FROM login_fails WHERE email = ?").bind(key).run();
+        return json({ ok: true, startPw: !!T.start_pw }, 200, { "set-cookie": await startSession(env, u.id) });
+      }
       if (route === "POST /api/logout") {
         const t = cookie(req, "rf_session"); if (t) await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(t).run();
         return json({ ok: true }, 200, { "set-cookie": "rf_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
@@ -405,24 +450,34 @@ export default {
 
       /* ----- booking ----- */
       if (route === "GET /api/slots") {
-        const len = url.searchParams.get("len") === "60" ? 60 : 30;
-        const { days, blocked } = await weekendDays(env);
-        const busy = await busyFor(env, days[0], days[days.length - 1]);
+        const len = url.searchParams.get("len") === "60" ? 60 : 30, T = await pickTeacher(env, url.searchParams.get("teacher"));
+        const { days, blocked } = await weekendDays(env, 9, T);
+        const busy = await busyFor(env, days[0], days[days.length - 1], T);
         let usage = null;
         if (planActive(user)) { usage = {}; for (const d of days) { const mo = monthKey(d); if (!usage[mo]) usage[mo] = await memberUse(env, user, mo); } }
         return json({
           timezone: "Central Time", prices: LESSON_PRICES, leadHours: LEAD_HOURS,
           plan: planActive(user) ? { id: user.plan, ...PLANS[user.plan], puzzlesPerDay: undefined } : null, usage,
-          days: days.map((d) => ({ date: d, booked: busy.some((b) => b.date === d), month: monthKey(d), closed: d in blocked, reason: blocked[d] || "", times: d in blocked ? [] : freeStarts(d, len, busy, env) })),
+          days: days.map((d) => ({ date: d, booked: busy.some((b) => b.date === d), month: monthKey(d), closed: d in blocked, reason: blocked[d] || "", times: d in blocked ? [] : freeStarts(d, len, busy, env, T) })), teacher: T ? { id: T.user_id, name: T.name, title: T.title || "", days: teacherDays(T), hours: T.hours || env.HOURS || "10:00-18:00" } : null,
         });
       }
       if (route === "POST /api/book") {
         const u = need();
         const len = +body.len === 60 ? 60 : 30, mode = body.mode === "offline" ? "offline" : "online", date = String(body.date || ""), time = String(body.time || "");
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return err("Please pick a day and time.");
-        const { days, blocked } = await weekendDays(env);
-        if (!days.includes(date) || date in blocked) return err("That day is not open for lessons.");
-        if (!freeStarts(date, len, await busyFor(env, date, date), env).includes(time)) return err("Sorry, that day was just booked. Only one class happens each day, so please pick another day.");
+        // who the lesson is for: the student (6 or older) and a parent to contact
+        const studentName = String(body.studentName || "").trim().slice(0, 80), parentName = String(body.parentName || "").trim().slice(0, 80), parentPhone = String(body.parentPhone || "").trim().slice(0, 30), studentAge = Math.floor(+body.studentAge || 0);
+        if (!studentName) return err("Please enter the student's name.");
+        if (!(studentAge >= 1)) return err("Please enter the student's age.");
+        if (studentAge < 6) return err("Lessons are for students 6 years old and up.");
+        if (studentAge > 120) return err("Please check the student's age.");
+        if (!parentName) return err("Please enter a parent's name.");
+        if (!/^\+?[0-9 ().-]{7,25}$/.test(parentPhone) || parentPhone.replace(/\D/g, "").length < 7) return err("Please enter a parent's phone number.");
+        const T = await pickTeacher(env, body.teacher, true);
+        if (!T && (await env.DB.prepare("SELECT COUNT(*) AS n FROM teachers WHERE active = 1").first()).n) return err("Please choose your coach.");
+        const { days, blocked } = await weekendDays(env, 9, T);
+        if (!days.includes(date) || date in blocked) return err("That day is not open for lessons with this coach.");
+        if (!freeStarts(date, len, await busyFor(env, date, date, T), env, T).includes(time)) return err("Sorry, that day was just booked. Each coach teaches one class a day, so please pick another day.");
         let kind = "single", price = LESSON_PRICES[mode][len];
         if (planActive(u) && fitsPlan(PLANS[u.plan], await memberUse(env, u, monthKey(date)), len, mode)) { kind = "member"; price = 0; }
         if (kind === "single" && mode === "online" && u[`makeup${len}`] > 0) {
@@ -431,19 +486,18 @@ export default {
         }
         const notes = String(body.notes || "").slice(0, 600), level = String(body.level || "");
         if (!LEVEL_NAMES.includes(level)) return err("Please choose your level, like Intermediate 2. Not sure? Take the assessment first.");
-        const teachers = (await env.DB.prepare("SELECT user_id FROM teachers WHERE active = 1").all()).results.map((t) => t.user_id);
-        let teacher = +body.teacher || 0;
-        if (!teacher && teachers.length === 1) teacher = teachers[0];
-        if (teachers.length && !teachers.includes(teacher)) return err("Please choose your teacher.");
-        const r = await env.DB.prepare("INSERT INTO bookings (user_id, date, time, len, mode, kind, price_cents, status, notes, level, teacher_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?)").bind(u.id, date, time, len, mode, kind, price, notes, level, teacher || null, nowISO()).run();
+        const teacher = T ? T.user_id : null;
+        const r = await env.DB.prepare("INSERT INTO bookings (user_id, date, time, len, mode, kind, price_cents, status, notes, level, teacher_id, student_name, student_age, parent_name, parent_phone, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?, ?, ?, ?)").bind(u.id, date, time, len, mode, kind, price, notes, level, teacher, studentName, studentAge, parentName, parentPhone, nowISO()).run();
+        if (!u.age) await env.DB.prepare("UPDATE users SET age = ? WHERE id = ?").bind(studentAge, u.id).run();
         const b = { id: r.meta.last_row_id, date, time, len, mode, kind };
         const kindTxt = kind === "member" ? "membership class" : kind === "makeup" ? "make-up class" : `single lesson, ${"$" + price / 100}`;
-        await mail(env, env.COACH_EMAIL, `New booking: ${u.name}, ${niceDay(date)} ${niceTime(time)}`, `<p><b>${escHTML(u.name)}</b> (${escHTML(u.email)}) booked a ${lessonText(b)}.</p><p>Type: ${kindTxt}.</p>${notes ? `<p>Notes: ${escHTML(notes)}</p>` : ""}<p>Accept or decline it on your coach page: <a href="${url.origin}/admin">${url.origin}/admin</a></p>`);
+        const coachTo = T ? ((await env.DB.prepare("SELECT email FROM users WHERE id = ?").bind(T.user_id).first()) || {}).email || env.COACH_EMAIL : env.COACH_EMAIL;
+        await mail(env, coachTo, `New booking: ${studentName}, ${niceDay(date)} ${niceTime(time)}`, `<p><b>${escHTML(studentName)}</b> (age ${studentAge}) booked a ${lessonText(b)}. Parent: ${escHTML(parentName)}, ${escHTML(parentPhone)}. Account: ${escHTML(u.email)}.</p><p>Type: ${kindTxt}.</p>${notes ? `<p>Notes: ${escHTML(notes)}</p>` : ""}<p>Accept or decline it on your coach page: <a href="${url.origin}/admin">${url.origin}/admin</a></p>`);
         return json({ ok: true, id: b.id, kind, price, payBy: kind === "single" ? payBy(date, time) : null });
       }
       if (route === "GET /api/teachers") {
-        const rows = (await env.DB.prepare("SELECT user_id AS id, name, title FROM teachers WHERE active = 1 ORDER BY user_id").all()).results;
-        return json({ teachers: rows });
+        const rows = (await env.DB.prepare("SELECT user_id AS id, name, title, age, bio, links FROM teachers WHERE active = 1 ORDER BY owner DESC, user_id").all()).results;
+        return json({ teachers: rows.map((t) => ({ ...t, title: t.title || "", links: safeLinks(t.links) })) });
       }
       if (route === "GET /api/bookings") {
         const u = need();
@@ -462,7 +516,7 @@ export default {
       if (route === "GET /api/masterclasses") {
         const u = need();
         if (!(planActive(u) && u.plan === "master")) return json({ classes: [] });
-        const rows = (await env.DB.prepare("SELECT m.id, m.title, m.date, m.time, m.len, m.details, m.status, (SELECT COUNT(*) FROM master_rsvps r WHERE r.class_id = m.id) AS going, EXISTS(SELECT 1 FROM master_rsvps r WHERE r.class_id = m.id AND r.user_id = ?) AS me FROM master_classes m WHERE m.date >= ? ORDER BY m.date, m.time").bind(u.id, addDays(nowCT().date, -1)).all()).results;
+        const rows = (await env.DB.prepare("SELECT m.id, m.title, m.date, m.time, m.len, m.details, m.status, (SELECT COUNT(*) FROM master_rsvps r WHERE r.class_id = m.id) AS going, EXISTS(SELECT 1 FROM master_rsvps r WHERE r.class_id = m.id AND r.user_id = ?) AS me FROM master_classes m WHERE m.date >= ? AND m.status != 'proposed' ORDER BY m.date, m.time").bind(u.id, addDays(nowCT().date, -1)).all()).results;
         return json({ classes: rows.map((m) => ({ ...m, joinable: m.status === "planned" && joinWindow(m.date, m.time, m.len).open, room: "m" + m.id })) });
       }
       if (route === "POST /api/masterclasses/rsvp") {
@@ -538,6 +592,14 @@ export default {
       }
 
       /* ----- puzzles and bots (members only) ----- */
+      // puzzle of the day: the same one for everyone today, free with any account
+      if (route === "GET /api/daily") {
+        need();
+        const day = nowCT().date, pool = PUZZLES.map((x, i) => [x, i]).filter(([x]) => (x.r || 1200) >= 900 && (x.r || 1200) <= 1500);
+        let h = 0; for (const c of "rf" + day) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+        const [, i] = (pool.length ? pool : PUZZLES.map((x, k) => [x, k]))[h % (pool.length || PUZZLES.length)];
+        return json({ date: day, puzzle: puzzleItem(i) });
+      }
       if (route === "GET /api/puzzle") {
         const u = need();
         if (!planActive(u)) return err("Puzzles are for members. Join Starter or Master to unlock them.", 403, { members: true });
@@ -633,17 +695,48 @@ export default {
       if (p.startsWith("/api/admin/")) {
         const byKey = env.ADMIN_KEY && safeEqual(req.headers.get("x-admin-key"), env.ADMIN_KEY), tch = byKey ? null : await teacherOf(env, user);
         if (!byKey && !tch) return err(user ? "This account is not a teacher account." : "Please sign in with your teacher account.", 401);
-        if (route === "GET /api/admin/whoami") return json({ teacher: tch ? { name: tch.name, title: tch.title } : null, byKey: !!byKey });
+        const boss = !!(byKey || (tch && tch.owner)), bossOnly = () => (boss ? null : err("Only the owner can do that.", 403));
+        // which bookings are this teacher's: theirs, plus the old ones for the owner; the coach key sees all
+        const scope = tch ? ` AND (b.teacher_id = ${+tch.user_id}${tch.owner ? " OR b.teacher_id IS NULL" : ""})` : "";
+        const myBooking = async (id) => (await env.DB.prepare(`SELECT b.* FROM bookings b WHERE b.id = ?${scope}`).bind(+id).first());
+        if (route === "GET /api/admin/whoami") return json({ teacher: tch ? { id: tch.user_id, name: tch.name, title: tch.title || "", age: tch.age, bio: tch.bio || "", links: safeLinks(tch.links), owner: !!tch.owner, startPw: !!tch.start_pw, days: teacherDays(tch), hours: tch.hours || env.HOURS || "10:00-18:00" } : null, byKey: !!byKey, boss });
+        if (route === "POST /api/admin/password") {
+          if (!tch) return err("Sign in with your teacher account first.");
+          const pw = String(body.password || "");
+          if (pw.length < 8) return err("Your new password needs at least 8 characters.");
+          if (env.TEACHER_START_PASSWORD && pw === env.TEACHER_START_PASSWORD) return err("Pick a new password, not the starting one.");
+          const salt = randHex(16);
+          await env.DB.prepare("UPDATE users SET pass_hash = ?, salt = ? WHERE id = ?").bind(await hashPass(pw, salt), salt, tch.user_id).run();
+          await env.DB.prepare("UPDATE teachers SET start_pw = 0 WHERE user_id = ?").bind(tch.user_id).run();
+          return json({ ok: true });
+        }
+        if (route === "POST /api/admin/profile") {
+          if (!tch) return err("Sign in with your teacher account first.");
+          const links = (Array.isArray(body.links) ? body.links : []).slice(0, 8).map((l) => ({ label: String(l.label || "").trim().slice(0, 40), url: String(l.url || "").trim().slice(0, 300) })).filter((l) => l.label || l.url);
+          for (const l of links) if (!/^https:\/\/[^\s"<>]+$/i.test(l.url) || !l.label) return err("Each link needs a name and a full https:// address.");
+          await env.DB.prepare("UPDATE teachers SET bio = ?, links = ? WHERE user_id = ?").bind(String(body.bio || "").trim().slice(0, 600), JSON.stringify(links), tch.user_id).run();
+          return json({ ok: true, links });
+        }
+        if (route === "POST /api/admin/availability") {
+          if (!tch) return err("Sign in with your teacher account to set your own times.");
+          const days = [...new Set((Array.isArray(body.days) ? body.days : []).map(Number).filter((d) => d >= 0 && d <= 6))].sort();
+          if (!days.length) return err("Pick at least one day.");
+          const m = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(String(body.hours || ""));
+          const a = m ? +m[1] * 60 + +m[2] : -1, z = m ? +m[3] * 60 + +m[4] : -1;
+          if (!m || a % 30 || z % 30 || a < 6 * 60 || z > 22 * 60 || z - a < 60) return err("Pick a start and end time on the hour or half hour, at least an hour apart, between 6 AM and 10 PM.");
+          await env.DB.prepare("UPDATE teachers SET days = ?, hours = ? WHERE user_id = ?").bind(days.join(""), String(body.hours), tch.user_id).run();
+          return json({ ok: true });
+        }
         if (route === "POST /api/admin/class-token") {
           const room = String(body.room || ""); if (!/^[bm]\d+$/.test(room) || !(await classInfo(env, room))) return err("Unknown class.");
           const e = Date.now() + 6 * 3600e3;
           return json({ room, e, t: await coachToken(env, room, e) });
         }
-        if (route === "GET /api/admin/lesson-videos") {
+        if (route === "GET /api/admin/lesson-videos") { const no = bossOnly(); if (no) return no;
           const rows = (await env.DB.prepare("SELECT course, lesson, yt FROM lesson_videos ORDER BY course, lesson").all()).results;
           return json({ courses: COURSES.map((c) => ({ id: c.id, title: c.title, lessons: c.lessons.map((l) => l.title) })), videos: rows });
         }
-        if (route === "POST /api/admin/lesson-video") {
+        if (route === "POST /api/admin/lesson-video") { const no = bossOnly(); if (no) return no;
           const c = COURSES.find((x) => x.id === String(body.course || "")); if (!c) return err("Pick a course.");
           const i = Math.floor(+body.lesson); if (!(i >= 0 && i < c.lessons.length)) return err("Pick a lesson.");
           const link = String(body.url || "").trim();
@@ -659,8 +752,8 @@ export default {
           const count = Math.max(1, Math.min(20, +body.count || 5)), rating = +body.rating || u.puzzle_rating || 800;
           const ids = pickPuzzles(count, rating, body.kind);
           const title = String(body.title || "").trim().slice(0, 80) || count + " puzzles";
-          const r = await env.DB.prepare("INSERT INTO assignments (user_id, title, note, items, total, score, progress, due, created_at) VALUES (?, ?, ?, ?, ?, 0, '{}', ?, ?)")
-            .bind(u.id, title, String(body.note || "").slice(0, 300), JSON.stringify(ids), ids.length, /^\d{4}-\d{2}-\d{2}$/.test(body.due || "") ? body.due : null, nowISO()).run();
+          const r = await env.DB.prepare("INSERT INTO assignments (user_id, title, note, items, total, score, progress, due, created_at, teacher_id) VALUES (?, ?, ?, ?, ?, 0, '{}', ?, ?, ?)")
+            .bind(u.id, title, String(body.note || "").slice(0, 300), JSON.stringify(ids), ids.length, /^\d{4}-\d{2}-\d{2}$/.test(body.due || "") ? body.due : null, nowISO(), tch ? tch.user_id : null).run();
           return json({ ok: true, id: r.meta.last_row_id, name: u.name, total: ids.length });
         }
         if (route === "POST /api/admin/quiz-puzzles") {
@@ -669,18 +762,23 @@ export default {
         }
         if (route === "GET /api/admin/overview") {
           const from = addDays(nowCT().date, -14);
-          const homework = (await env.DB.prepare("SELECT a.id, a.title, a.total, a.score, a.done_at, a.created_at, a.progress, u.name, u.email FROM assignments a JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 40").all()).results.map((a) => { let p = {}; try { p = JSON.parse(a.progress || "{}"); } catch (e) {} return { id: a.id, title: a.title, total: a.total, score: a.score, done: !!a.done_at, answered: Object.keys(p).length, name: a.name, email: a.email, created: a.created_at }; });
-          const quizzes = (await env.DB.prepare("SELECT q.title, q.score, q.total, q.at, u.name FROM quiz_results q JOIN users u ON u.id = q.user_id ORDER BY q.id DESC LIMIT 40").all()).results;
-          const bookings = (await env.DB.prepare("SELECT b.*, u.name, u.email, t.name AS teacher FROM bookings b JOIN users u ON u.id = b.user_id LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.date >= ? ORDER BY b.date, b.time").bind(from).all()).results
+          const homework = (await env.DB.prepare(`SELECT a.id, a.title, a.total, a.score, a.done_at, a.created_at, a.progress, u.name, u.email FROM assignments a JOIN users u ON u.id = a.user_id WHERE 1=1${tch ? ` AND (a.teacher_id = ${+tch.user_id}${tch.owner ? " OR a.teacher_id IS NULL" : ""})` : ""} ORDER BY a.id DESC LIMIT 40`).all()).results.map((a) => { let p = {}; try { p = JSON.parse(a.progress || "{}"); } catch (e) {} return { id: a.id, title: a.title, total: a.total, score: a.score, done: !!a.done_at, answered: Object.keys(p).length, name: a.name, email: a.email, created: a.created_at }; });
+          const bookings = (await env.DB.prepare(`SELECT b.*, u.name, u.email, t.name AS teacher FROM bookings b JOIN users u ON u.id = b.user_id LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.date >= ?${scope} ORDER BY b.date, b.time`).bind(from).all()).results
             .map((b) => ({ ...b, payBy: b.kind === "single" ? payBy(b.date, b.time) : null }));
-          const users = (await env.DB.prepare("SELECT id, name, email, plan, plan_until, makeup30, makeup60, created_at, stripe_sub FROM users ORDER BY id DESC LIMIT 500").all()).results;
-          const blocked = (await env.DB.prepare("SELECT * FROM blocked_days WHERE date >= ? ORDER BY date").bind(nowCT().date).all()).results;
-          const masters = (await env.DB.prepare("SELECT m.*, (SELECT COUNT(*) FROM master_rsvps r WHERE r.class_id = m.id) AS going, (SELECT GROUP_CONCAT(u.name, ', ') FROM master_rsvps r JOIN users u ON u.id = r.user_id WHERE r.class_id = m.id) AS who FROM master_classes m WHERE m.date >= ? ORDER BY m.date, m.time").bind(from).all()).results;
-          return json({ bookings, users, blocked, masters, homework, quizzes, hours: env.HOURS || "10:00-18:00", stripe: !!env.STRIPE_SECRET_KEY, email: !!(env.RESEND_API_KEY && env.COACH_EMAIL) });
+          // the owner sees every student; other teachers see the students who booked them
+          const users = (await env.DB.prepare(`SELECT id, name, email, age, plan, plan_until, makeup30, makeup60, created_at, stripe_sub FROM users u WHERE 1=1${boss ? "" : ` AND id IN (SELECT user_id FROM bookings b WHERE 1=1${scope})`} ORDER BY id DESC LIMIT 500`).all()).results;
+          const rooms = new Set(bookings.map((b) => "b" + b.id));
+          const quizzes = (await env.DB.prepare("SELECT q.title, q.score, q.total, q.at, q.room, u.name FROM quiz_results q JOIN users u ON u.id = q.user_id ORDER BY q.id DESC LIMIT 200").all()).results.filter((q) => boss || rooms.has(q.room)).slice(0, 40);
+          const blocked = tch ? (await env.DB.prepare("SELECT date, reason FROM teacher_days_off WHERE teacher_id = ? AND date >= ? ORDER BY date").bind(tch.user_id, nowCT().date).all()).results
+            : (await env.DB.prepare("SELECT * FROM blocked_days WHERE date >= ? ORDER BY date").bind(nowCT().date).all()).results;
+          const masters = (await env.DB.prepare(`SELECT m.*, (SELECT COUNT(*) FROM master_rsvps r WHERE r.class_id = m.id) AS going, (SELECT GROUP_CONCAT(u.name, ', ') FROM master_rsvps r JOIN users u ON u.id = r.user_id WHERE r.class_id = m.id) AS who FROM master_classes m WHERE m.date >= ? ORDER BY m.date, m.time`).bind(from).all()).results;
+          const coaches = (await env.DB.prepare("SELECT user_id AS id, name FROM teachers WHERE active = 1 ORDER BY owner DESC, user_id").all()).results;
+          for (const m of masters) { const ok = String(m.agreed || "").split(",").filter(Boolean).map(Number); m.agreedBy = coaches.filter((c) => ok.includes(c.id)).map((c) => c.name); m.waitingFor = coaches.filter((c) => !ok.includes(c.id)).map((c) => c.name); m.iAgreed = !!(tch && ok.includes(tch.user_id)); }
+          return json({ bookings, users, blocked, masters, homework, quizzes, boss, me: tch ? tch.user_id : null, hours: (tch && tch.hours) || env.HOURS || "10:00-18:00", stripe: !!env.STRIPE_SECRET_KEY, email: !!(env.RESEND_API_KEY && env.COACH_EMAIL) });
         }
         if (route === "POST /api/admin/booking") {
-          const b = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(+body.id).first();
-          if (!b) return err("Booking not found.");
+          const b = await myBooking(body.id);
+          if (!b) return err("Booking not found, or it belongs to another coach.");
           if (body.action === "decline" || body.action === "cancel") return json({ ok: true, ...(await cancelBooking(env, b, String(body.reason || (body.action === "decline" ? "The coach is not available at that time" : "Canceled by the coach")).slice(0, 300), true)) });
           if (body.action === "accept") {
             if (b.status !== "requested") return err("Only new requests can be accepted.");
@@ -699,17 +797,37 @@ export default {
           if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return err("Pick a date and time.");
           if (minutesUntil(date, time) < 60) return err("Pick a time in the future.");
           const details = String(body.details || "").slice(0, 600);
-          const r = await env.DB.prepare("INSERT INTO master_classes (title, date, time, len, details, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(title, date, time, len, details, nowISO()).run();
-          const members = (await env.DB.prepare("SELECT name, email FROM users WHERE plan = 'master' AND plan_until >= ?").bind(nowCT().date).all()).results;
-          let sent = 0;
-          for (const m of members) if (await mail(env, m.email, `Master class: ${title}`, `<p>Hi ${escHTML(m.name)},</p><p>Your complimentary master class <b>${escHTML(title)}</b> is on ${niceDay(date)} at ${niceTime(time)} Central Time (${len} minutes).</p>${details ? `<p>${escHTML(details)}</p>` : ""}<p>Tap "I'm coming" on your account page so the coach knows: <a href="${url.origin}/account">${url.origin}/account</a>. If nobody signs up, the class is canceled.</p>`)) sent++;
-          return json({ ok: true, id: r.meta.last_row_id, members: members.length, sent });
+          // a coach suggests the date; it is planned (and members are told) once every coach agrees
+          const r = await env.DB.prepare("INSERT INTO master_classes (title, date, time, len, details, created_at, status, agreed, proposed_by) VALUES (?, ?, ?, ?, ?, ?, 'proposed', ?, ?)").bind(title, date, time, len, details, nowISO(), tch ? String(tch.user_id) : "", tch ? tch.user_id : null).run();
+          const id = r.meta.last_row_id;
+          if (byKey) await env.DB.prepare("UPDATE master_classes SET agreed = (SELECT GROUP_CONCAT(user_id) FROM teachers WHERE active = 1) WHERE id = ?").bind(id).run();
+          const done = await settleMaster(env, url, id);
+          if (!done.planned && tch) {
+            const others = (await env.DB.prepare("SELECT u.email, t.name FROM teachers t JOIN users u ON u.id = t.user_id WHERE t.active = 1 AND t.user_id != ?").bind(tch.user_id).all()).results;
+            for (const o of others) await mail(env, o.email, `Master class date to agree on: ${title}`, `<p>Hi ${escHTML(o.name.split(" ")[0])},</p><p>${escHTML(tch.name)} suggested a master class, <b>${escHTML(title)}</b>, on ${niceDay(date)} at ${niceTime(time)} Central Time (${len} minutes). You both teach it, so it needs your OK.</p><p>Agree or say no on your coach page: <a href="${url.origin}/admin">${url.origin}/admin</a></p>`);
+          }
+          return json({ ok: true, id, ...done });
+        }
+        if (route === "POST /api/admin/masterclass/agree") {
+          if (!tch) return err("Sign in with your teacher account to agree.");
+          const m = await env.DB.prepare("SELECT * FROM master_classes WHERE id = ? AND status = 'proposed'").bind(+body.id).first();
+          if (!m) return err("That master class is not waiting for an answer.");
+          const ok = new Set(String(m.agreed || "").split(",").filter(Boolean)); ok.add(String(tch.user_id));
+          await env.DB.prepare("UPDATE master_classes SET agreed = ? WHERE id = ?").bind([...ok].join(","), m.id).run();
+          return json({ ok: true, ...(await settleMaster(env, url, m.id)) });
         }
         if (route === "POST /api/admin/masterclass/cancel") {
-          await env.DB.prepare("UPDATE master_classes SET status = 'canceled' WHERE id = ?").bind(+body.id).run();
+          // saying no to a suggested date, or canceling a planned one (either coach can)
+          const m = await env.DB.prepare("SELECT * FROM master_classes WHERE id = ?").bind(+body.id).first();
+          if (!m) return err("Master class not found.");
+          await env.DB.prepare("UPDATE master_classes SET status = 'canceled' WHERE id = ?").bind(m.id).run();
+          if (m.status === "proposed" && m.proposed_by && tch && m.proposed_by !== tch.user_id) {
+            const p = await env.DB.prepare("SELECT email, name FROM users WHERE id = ?").bind(m.proposed_by).first();
+            if (p) await mail(env, p.email, `Master class date not agreed: ${m.title}`, `<p>${escHTML(tch.name)} cannot do ${niceDay(m.date)} at ${niceTime(m.time)} for <b>${escHTML(m.title)}</b>. Please suggest another date on your coach page: <a href="${url.origin}/admin">${url.origin}/admin</a></p>`);
+          }
           return json({ ok: true });
         }
-        if (route === "POST /api/admin/plan") {
+        if (route === "POST /api/admin/plan") { const no = bossOnly(); if (no) return no;
           const email = cleanEmail(body.email), plan = body.plan;
           if (!["none", "starter", "master"].includes(plan)) return err("Unknown plan.");
           const until = plan === "none" ? null : addDays(nowCT().date, 31 * Math.max(1, Math.min(12, +body.months || 1)));
@@ -717,13 +835,13 @@ export default {
           if (!r.meta.changes) return err("No account with that email.");
           return json({ ok: true, until });
         }
-        if (route === "POST /api/admin/credit") {
+        if (route === "POST /api/admin/credit") { const no = bossOnly(); if (no) return no;
           const email = cleanEmail(body.email), col = +body.len === 60 ? "makeup60" : "makeup30", n = Math.max(-10, Math.min(10, +body.n || 1));
           const r = await env.DB.prepare(`UPDATE users SET ${col} = MAX(0, ${col} + ?) WHERE email = ?`).bind(n, email).run();
           if (!r.meta.changes) return err("No account with that email.");
           return json({ ok: true });
         }
-        if (route === "POST /api/admin/course") {
+        if (route === "POST /api/admin/course") { const no = bossOnly(); if (no) return no;
           const u = await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(cleanEmail(body.email)).first();
           if (!u || !COURSES.some((c) => c.id === body.course)) return err("Check the email and course.");
           await env.DB.prepare("INSERT OR IGNORE INTO courses_owned (user_id, course, created_at) VALUES (?, ?, ?)").bind(u.id, body.course, nowISO()).run();
@@ -732,14 +850,14 @@ export default {
         if (route === "POST /api/admin/block") {
           const date = String(body.date || "");
           if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return err("Pick a date.");
-          if (!body.on) { await env.DB.prepare("DELETE FROM blocked_days WHERE date = ?").bind(date).run(); return json({ ok: true }); }
+          if (!body.on) { await (tch ? env.DB.prepare("DELETE FROM teacher_days_off WHERE teacher_id = ? AND date = ?").bind(tch.user_id, date) : env.DB.prepare("DELETE FROM blocked_days WHERE date = ?").bind(date)).run(); return json({ ok: true }); }
           const reason = String(body.reason || "No lessons this day").slice(0, 200);
-          await env.DB.prepare("INSERT OR REPLACE INTO blocked_days (date, reason) VALUES (?, ?)").bind(date, reason).run();
-          const hit = (await env.DB.prepare("SELECT * FROM bookings WHERE date = ? AND status IN ('requested','confirmed','paid')").bind(date).all()).results;
+          await (tch ? env.DB.prepare("INSERT OR REPLACE INTO teacher_days_off (teacher_id, date, reason) VALUES (?, ?, ?)").bind(tch.user_id, date, reason) : env.DB.prepare("INSERT OR REPLACE INTO blocked_days (date, reason) VALUES (?, ?)").bind(date, reason)).run();
+          const hit = (await env.DB.prepare(`SELECT b.* FROM bookings b WHERE b.date = ? AND b.status IN ('requested','confirmed','paid')${scope}`).bind(date).all()).results;
           for (const b of hit) await cancelBooking(env, b, "Canceled by the coach: " + reason, true);
           return json({ ok: true, canceled: hit.length });
         }
-        if (route === "POST /api/admin/sweep") return json({ ok: true, changed: await sweep(env) });
+        if (route === "POST /api/admin/sweep") return bossOnly() || json({ ok: true, changed: await sweep(env) });
       }
       return err("Not found", 404);
     } catch (e) {

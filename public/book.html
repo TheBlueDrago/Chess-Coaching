@@ -16,12 +16,13 @@
 </head>
 <body class="app-page" data-need-login>
   <header class="nav">
-    <a class="brand" href="index.html" aria-label="Royal Fork Chess Coaching home"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 28h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg><span>Royal Fork Chess Coaching</span></a>
+    <a class="brand" href="index.html" aria-label="Royal Fork Chess Coaching home"><img class="brand-logo" src="logo.svg" width="32" height="32" alt=""><span>Royal Fork Chess Coaching</span></a>
     <button class="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
     <nav class="nav-links">
       <a href="book.html" class="on" aria-current="page">Book</a>
       <a href="puzzles.html">Puzzles</a>
       <a href="play.html">Bots</a>
+      <a href="coaches.html">Coaches</a>
       <a href="courses.html">Courses</a>
       <span class="nav-account" data-account></span>
     </nav>
@@ -29,10 +30,11 @@
   <main class="app-main">
 
     <div class="app-wrap">
-      <div class="app-head"><h1>Book a lesson</h1><p>Lessons are on Saturdays and Sundays. One class a day. Pick an open day on the calendar and a time (Central Time). The coach gets your request and accepts it. Single lessons are paid after that, at least 24 hours before the lesson.</p></div>
+      <div class="app-head"><h1>Book a lesson</h1><p>Choose your coach, then an open day and a time (Central Time). Each coach teaches one class a day. Your coach gets your request and accepts it. Single lessons are paid after that, at least 24 hours before the lesson. Lessons are for students 6 and up.</p></div>
       <div id="flash"></div>
       <div class="book-grid2">
         <section class="panel">
+          <div class="coach-pick" id="coachPick" role="radiogroup" aria-label="Choose your coach"><p class="muted">Loading coaches...</p></div>
           <div class="choices">
             <div class="seg" id="lenSeg" role="group" aria-label="Lesson length"><button data-len="30" class="on">30 minutes</button><button data-len="60">1 hour</button></div>
             <div class="seg" id="modeSeg" role="group" aria-label="Online or in person"><button data-mode="online" class="on">Online</button><button data-mode="offline">In person</button></div>
@@ -42,10 +44,15 @@
         </section>
         <aside class="panel summary">
           <h2>Your lesson</h2>
-          <dl><dt>Length</dt><dd id="sLen">30 minutes</dd><dt>Type</dt><dd id="sMode">Online</dd><dt>When</dt><dd id="sWhen">Pick a time</dd></dl>
+          <dl><dt>Coach</dt><dd id="sCoach">Choose a coach</dd><dt>Length</dt><dd id="sLen">30 minutes</dd><dt>Type</dt><dd id="sMode">Online</dd><dt>When</dt><dd id="sWhen">Pick a time</dd></dl>
           <div class="total" id="sPrice">$15</div>
           <p class="muted" id="sNote"></p>
-          <label class="lvl-pick" for="teacher">Your teacher<select id="teacher" required><option value="">Loading teachers...</option></select></label>
+          <fieldset class="who-box"><legend>Student and parent</legend>
+            <label for="sName">Student's name<input id="sName" autocomplete="off" maxlength="80" required></label>
+            <label for="sAge">Student's age<input id="sAge" type="number" min="6" max="120" inputmode="numeric" required></label>
+            <label for="pName">Parent's name<input id="pName" autocomplete="name" maxlength="80" required></label>
+            <label for="pPhone">Parent's phone number<input id="pPhone" type="tel" autocomplete="tel" maxlength="30" required></label>
+          </fieldset>
           <label class="lvl-pick" for="level">Your level<select id="level" required><option value="">Choose your level</option><option>Beginner 1</option><option>Beginner 2</option><option>Beginner 3</option><option>Intermediate 1</option><option>Intermediate 2</option><option>Intermediate 3</option><option>Intermediate 4</option><option>Advanced 1</option><option>Advanced 2</option><option>Advanced 3</option><option>Advanced 4</option><option>Advanced 5</option></select></label><small class="muted lvl-help" id="levelHelp">Not sure? <a href="assessment.html">Take the assessment</a> to find your level.</small>
           <textarea id="notes" placeholder="Anything I should know? Your goals, rating, or a game to look at." maxlength="600"></textarea>
           <button class="btn btn-gold" id="bookBtn" disabled>Pick a time</button>
@@ -56,7 +63,7 @@
   </main>
   <footer class="footer">
     <div class="wrap footer-grid">
-      <a class="brand" href="index.html"><svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M9 27c0-4 2-7.3 5.3-9.7l-.6-2.4c-1.5 1.2-3 1.7-4.7 1.3L7.5 14c-.5-1 0-2 .9-2.7L16 5V2.5l2.2 2.3C23 6.3 26 11 26 18.5V27zM6.5 24h20v2H6.5zM17 9.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z"/></svg><span>Royal Fork Chess Coaching</span></a>
+      <a class="brand" href="index.html"><img class="brand-logo" src="logo.svg" width="28" height="28" alt=""><span>Royal Fork Chess Coaching</span></a>
       <nav><a href="index.html">Home</a><a href="assessment.html">Assessment</a><a href="book.html">Book</a><a href="terms.html">Terms of Service</a></nav>
       <small>&copy; <span data-year></span> Royal Fork Chess Coaching</small>
     </div>

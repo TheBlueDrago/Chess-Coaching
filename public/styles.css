@@ -344,3 +344,4 @@ details p { color: var(--muted); padding-bottom: 12px; }
   .how, .who, .need-cols { grid-template-columns: 1fr; }
   .timeline { padding: 22px 20px; }
 }
+.brand-logo { flex: none; display: block; }

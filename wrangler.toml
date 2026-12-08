@@ -4,6 +4,7 @@
 #   STRIPE_SECRET_KEY      turns on online payments (memberships, lessons, courses)
 #   STRIPE_WEBHOOK_SECRET  from the Stripe webhook pointing at /api/stripe/webhook
 #   RESEND_API_KEY         turns on emails (new bookings to you, accept/decline and master classes to students)
+#   TEACHER_START_PASSWORD the first password every teacher uses at /__teacher/teacherlogin (each then picks their own)
 #   COACH_EMAIL            where new booking emails go
 #   MAIL_FROM              optional sender, like "Royal Fork Chess Coaching <lessons@yourdomain.com>"
 name = "royalefork"

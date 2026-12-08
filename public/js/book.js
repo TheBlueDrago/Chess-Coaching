@@ -1,12 +1,25 @@
 // Booking page: pick length, online or in person, a weekend day and a free time.
 (function () {
   const qs = new URLSearchParams(location.search);
-  const st = { len: 30, mode: qs.get("mode") === "offline" ? "offline" : "online", day: null, time: null, data: null };
+  const st = { teacher: +qs.get("coach") || 0, coaches: [], len: 30, mode: qs.get("mode") === "offline" ? "offline" : "online", day: null, time: null, data: null };
   const PRICES = { online: { 30: 1500, 60: 2500 }, offline: { 30: 2500, 60: 4500 } };
   if (qs.get("canceled")) flash("Payment was canceled, so the lesson was not booked. Pick a time to try again.", "bad");
   const fmtDay = (d) => { const x = new Date(d + "T12:00:00Z"); return { wd: x.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" }), n: x.getUTCDate(), mo: x.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }), long: x.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }) }; };
   const fmtTime = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
+  const WD = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+  function dayNote() {
+    const t = st.data && st.data.teacher, d = t ? t.days.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((x) => WD[x]) : ["Saturdays", "Sundays"];
+    const list = d.length > 1 ? d.slice(0, -1).join(", ") + " and " + d[d.length - 1] : d[0];
+    return `${t ? t.name.split(" ")[0] + " teaches" : "Lessons are"} one class a day, on ${list}. If a day is booked, pick another open day.`;
+  }
+  function drawCoaches() {
+    const box = byId("coachPick"), list = st.coaches;
+    if (!list.length) { box.hidden = true; return; }
+    if (list.length === 1) st.teacher = list[0].id;
+    box.innerHTML = `<p class="coach-q">Choose your coach</p><div class="coach-cards">` + list.map((t) => `<button type="button" role="radio" aria-checked="${t.id === st.teacher}" class="coach-card${t.id === st.teacher ? " on" : ""}" data-c="${t.id}"><b>${esc(t.name)}</b><small>${t.title ? esc(t.title) + " &middot; " : ""}${t.age ? "Age " + t.age : "Coach"}</small></button>`).join("") + `</div><a class="coach-more" href="coaches.html">Meet the coaches</a>`;
+    box.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { st.teacher = +b.dataset.c; st.day = null; st.time = null; drawCoaches(); load(); }));
+  }
   function seg(id, key, attr) {
     byId(id).querySelectorAll("button").forEach((b) => {
       b.classList.toggle("on", String(st[key]) === b.dataset[attr]);
@@ -15,7 +28,8 @@
   }
   async function load() {
     byId("times").innerHTML = `<p class="muted">Loading times...</p>`;
-    try { st.data = await api("/api/slots?len=" + st.len); } catch (e) { byId("times").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    if (!st.teacher && st.coaches.length !== 1) { byId("days").innerHTML = ""; byId("times").innerHTML = `<p class="muted">Choose your coach to see open days.</p>`; summary(); return; }
+    try { st.data = await api("/api/slots?len=" + st.len + "&teacher=" + (st.teacher || "")); } catch (e) { byId("times").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
     if (!st.day || !st.data.days.some((d) => d.date === st.day && d.times.length)) st.day = (st.data.days.find((d) => d.times.length) || { date: null }).date;
     drawDays(); drawTimes(); summary();
   }
@@ -38,7 +52,7 @@
     }
     byId("days").innerHTML = `<div class="cal-head"><button class="cal-nav" id="calPrev" aria-label="Previous month"${mi <= 0 ? " disabled" : ""}>&lsaquo;</button><b>${title}</b><button class="cal-nav" id="calNext" aria-label="Next month"${mi >= months.length - 1 ? " disabled" : ""}>&rsaquo;</button></div>
       <div class="cal-grid">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((w, i) => `<span class="cal-wd${i === 0 || i === 6 ? " we" : ""}">${w}</span>`).join("")}${cells}</div>
-      <p class="cal-key"><i class="k-free"></i>Open <i class="k-full"></i>Booked <i class="k-off"></i>No lessons</p><p class="cal-note">One class a day, on Saturdays and Sundays. If a weekend is booked, pick a day on the next weekend.</p>`;
+      <p class="cal-key"><i class="k-free"></i>Open <i class="k-full"></i>Booked <i class="k-off"></i>No lessons</p><p class="cal-note">${esc(dayNote())}</p>`;
     byId("calPrev").onclick = () => { st.month = months[mi - 1]; drawDays(); };
     byId("calNext").onclick = () => { st.month = months[mi + 1]; drawDays(); };
     byId("days").querySelectorAll("[data-d]").forEach((el) => (el.onclick = () => { st.day = el.dataset.d; st.time = null; drawDays(); drawTimes(); summary(); }));
@@ -61,11 +75,12 @@
     T.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { st.time = b.dataset.t; drawTimes(); summary(); }));
   }
   function summary() {
-    const u = ME && ME.user;
+    const u = ME && ME.user, coach = st.coaches.find((t) => t.id === st.teacher);
+    byId("sCoach").textContent = coach ? coach.name + (coach.title ? ", " + coach.title : "") : "Choose a coach";
     byId("sLen").textContent = st.len === 60 ? "1 hour" : "30 minutes";
     byId("sMode").textContent = st.mode === "offline" ? "In person" : "Online";
     byId("sWhen").textContent = st.time ? `${fmtDay(st.day).long}, ${fmtTime(st.time)} CT` : "Pick a time";
-    const price = PRICES[st.mode][st.len], P = st.data && st.data.plan, day = st.data && st.data.days.find((d) => d.date === st.day);
+    const price = PRICES[st.mode][st.len], P = st.data && st.data.plan, day = st.data && st.data.days && st.data.days.find((d) => d.date === st.day);
     let note = "", priceText = money(price);
     const used = P && day && st.data.usage ? st.data.usage[day.month] : null;
     const inPlan = P && used && used.total < P.total && (st.len === 30 || used.long < P.max60) && (st.mode === "online" || (st.len === 30 && used.offline < P.offline));
@@ -89,18 +104,35 @@
   byId("bookBtn").onclick = async () => {
     if (!ME.user) return (location.href = "signup.html?next=" + encodeURIComponent("book.html" + location.search));
     const btn = byId("bookBtn"), err = byId("bookErr"); err.textContent = "";
-    if (byId("teacher") && !byId("teacher").value) { err.textContent = "Please choose your teacher."; byId("teacher").focus(); return; }
+    if (st.coaches.length && !st.teacher) { err.textContent = "Please choose your coach."; byId("coachPick").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+    const who = { studentName: byId("sName").value.trim(), studentAge: +byId("sAge").value, parentName: byId("pName").value.trim(), parentPhone: byId("pPhone").value.trim() };
+    if (!who.studentName) { err.textContent = "Please enter the student's name."; byId("sName").focus(); return; }
+    if (!who.studentAge) { err.textContent = "Please enter the student's age."; byId("sAge").focus(); return; }
+    if (who.studentAge < 6) { err.textContent = "Lessons are for students 6 years old and up."; byId("sAge").focus(); return; }
+    if (!who.parentName) { err.textContent = "Please enter a parent's name."; byId("pName").focus(); return; }
+    if (who.parentPhone.replace(/\D/g, "").length < 7) { err.textContent = "Please enter a parent's phone number."; byId("pPhone").focus(); return; }
+    try { localStorage.setItem("rf-who", JSON.stringify({ ...who, studentAge: who.studentAge })); } catch (e) {}
     if (!byId("level").value) { err.textContent = "Please choose your level, like Intermediate 2."; byId("level").focus(); return; }
     btn.disabled = true; btn.textContent = "Sending...";
     try {
-      const r = await api("/api/book", { len: st.len, mode: st.mode, date: st.day, time: st.time, notes: byId("notes").value, level: byId("level").value, teacher: byId("teacher") ? +byId("teacher").value || 0 : 0 });
+      const r = await api("/api/book", { len: st.len, mode: st.mode, date: st.day, time: st.time, notes: byId("notes").value, level: byId("level").value, teacher: st.teacher || 0, ...who });
       const msg = r.kind === "member" ? "Request sent! This is one of your membership classes. The coach will accept it soon." : r.kind === "makeup" ? "Request sent! You used a make-up class. The coach will accept it soon." : `Request sent! When the coach accepts, pay ${money(r.price)} on your account page at least 24 hours before the lesson, or it is canceled.`;
       flash(`${msg} See it on <a href="account.html">your account</a>.`, "good");
       st.time = null; byId("notes").value = ""; await load(); window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) { err.textContent = e.message; summary(); if (e.status === 400) load(); }
   };
   seg("lenSeg", "len", "len"); seg("modeSeg", "mode", "mode");
-  meReady.then(() => load());
+  meReady.then(async () => {
+    // fill in the student and parent from last time (or the account's name and age)
+    let saved = {}; try { saved = JSON.parse(localStorage.getItem("rf-who") || "{}"); } catch (e) {}
+    const u = ME && ME.user;
+    byId("sName").value = saved.studentName || (u && u.name) || "";
+    byId("sAge").value = saved.studentAge || (u && u.age) || "";
+    byId("pName").value = saved.parentName || ""; byId("pPhone").value = saved.parentPhone || "";
+    try { st.coaches = (await (await fetch("/api/teachers", { credentials: "same-origin" })).json()).teachers || []; } catch (e) { st.coaches = []; }
+    if (st.teacher && !st.coaches.some((t) => t.id === st.teacher)) st.teacher = 0;
+    drawCoaches(); load();
+  });
 })();
 
 // your level: filled in from your assessment, and you can change it
@@ -109,10 +141,3 @@ fetch("/api/assessment", { credentials: "same-origin" }).then((r) => r.json()).t
   if (lv && sel && !sel.value) { sel.value = lv; byId("levelHelp").textContent = "From your assessment. You can change it."; }
 }).catch(() => {});
 
-// the teachers to pick from (each one with their title, like ACM)
-fetch("/api/teachers", { credentials: "same-origin" }).then((r) => r.json()).then((j) => {
-  const sel = byId("teacher"); if (!sel) return;
-  const list = (j && j.teachers) || [];
-  if (!list.length) { sel.closest("label").hidden = true; return; }
-  sel.innerHTML = (list.length > 1 ? `<option value="">Choose your teacher</option>` : "") + list.map((t) => `<option value="${t.id}">${esc(t.name)}${t.title ? ", " + esc(t.title) : ""}</option>`).join("");
-}).catch(() => {});

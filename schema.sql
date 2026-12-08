@@ -115,3 +115,9 @@ CREATE TABLE IF NOT EXISTS teachers (
   created_at TEXT NOT NULL
 );
 -- ALTER TABLE bookings ADD COLUMN teacher_id INTEGER;  (applied 2026-12-07)
+-- 2026-12-07 two coaches: profiles, own hours/days, own days off, starting password; student + parent details
+-- ALTER TABLE teachers ADD COLUMN age INTEGER; bio TEXT; links TEXT; owner INTEGER NOT NULL DEFAULT 0; start_pw INTEGER NOT NULL DEFAULT 1; hours TEXT; days TEXT;
+CREATE TABLE IF NOT EXISTS teacher_days_off (teacher_id INTEGER NOT NULL, date TEXT NOT NULL, reason TEXT, PRIMARY KEY (teacher_id, date));
+-- ALTER TABLE bookings ADD COLUMN student_name TEXT; student_age INTEGER; parent_name TEXT; parent_phone TEXT;
+-- ALTER TABLE users ADD COLUMN age INTEGER;  ALTER TABLE assignments ADD COLUMN teacher_id INTEGER;  (applied 2026-12-07)
+-- ALTER TABLE master_classes ADD COLUMN agreed TEXT; ADD COLUMN proposed_by INTEGER;  status can be 'proposed' until every coach agrees (applied 2026-12-07)

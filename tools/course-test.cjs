@@ -23,7 +23,7 @@ function cleanup() { try { p.kill(); execSync(`powershell -NoProfile -Command "G
   const shot = async (name) => { if (!OUT) return; const s = await send("Page.captureScreenshot", { format: "png" }, sessionId); require("fs").writeFileSync(`${OUT}/${name}.png`, Buffer.from(s.data, "base64")); };
   const email = `course${Date.now()}@example.com`;
   await go("/login");
-  await js(`fetch("/api/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"Course Kid",email:${JSON.stringify(email)},password:"password123",agree:true})}).then(r=>r.status)`);
+  await js(`fetch("/api/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"Course Kid",email:${JSON.stringify(email)},password:"password123",agree:true,age:10})}).then(r=>r.status)`);
   await js(`fetch("/api/admin/plan",{method:"POST",headers:{"content-type":"application/json","x-admin-key":${JSON.stringify(KEY)}},body:JSON.stringify({email:${JSON.stringify(email)},plan:"master",months:1})}).then(r=>r.status)`);
 
   // the course list says every lesson has a video and a quiz

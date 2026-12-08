@@ -36,7 +36,7 @@ function cleanup() { try { p.kill(); execSync(`powershell -NoProfile -Command "G
 
   // sign in (the assessment needs an account)
   await go("/login");
-  await js(`fetch("/api/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"Board Kid",email:"b${Date.now()}@example.com",password:"password123",agree:true})}).then(r=>r.status)`);
+  await js(`fetch("/api/signup",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:"Board Kid",email:"b${Date.now()}@example.com",password:"password123",agree:true,age:10})}).then(r=>r.status)`);
 
   // desktop: drag with the mouse
   await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }, S);

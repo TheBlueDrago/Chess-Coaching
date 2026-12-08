@@ -52,7 +52,7 @@ npx wrangler secret put TURN_KEY_API_TOKEN    # (a free Cloudflare Realtime TURN
 
 The online classroom (class.html) needs `ADMIN_KEY`: the Start class buttons in the coach tools make a coach link from it. Students can join only after you start the class, from 15 minutes before it until 30 minutes after it ends. Video goes straight between browsers; without TURN keys a few students on school or work networks may not connect.
 
-Google sign-in uses this site's own Google app and its own accounts, separate from Nebulux. In Google Cloud Console, create an OAuth client (type Web application) with the authorized redirect URI `https://royalefork.thebluedragonstriker.workers.dev/api/auth/google/callback`, then add its ID and secret above. The Google buttons stay hidden until both are set. On the OAuth consent screen, set Publishing status to "In production"; while it says "Testing", only the test users listed there can sign in. Local test: `node tools/google-test.cjs http://localhost:8799` (needs the stand-in Google values in `.dev.vars`, listed at the top of the script).
+Google sign-in uses this site's own Google app and its own accounts, separate from Nebulux. In Google Cloud Console, create an OAuth client (type Web application) with the authorized redirect URI `https://royalfork.thebluedragonstriker.workers.dev/api/auth/google/callback` (the site is at royalfork.thebluedragonstriker.workers.dev, served by the alias/ Worker; royalefork still works and sends Google sign-in to royalfork), then add its ID and secret above. The Google buttons stay hidden until both are set. On the OAuth consent screen, set Publishing status to "In production"; while it says "Testing", only the test users listed there can sign in. Local test: `node tools/google-test.cjs http://localhost:8799` (needs the stand-in Google values in `.dev.vars`, listed at the top of the script).
 
 The Stripe webhook needs these events: `checkout.session.completed`, `invoice.paid` and `customer.subscription.deleted`.
 
@@ -72,6 +72,7 @@ Other settings in `public/js/config.js`:
 
 - `npx wrangler dev`: runs the site locally.
 - `node tools/api-test.cjs http://localhost:8787 <ADMIN_KEY>`: end-to-end checks, including saving.
+- `node tools/coaches-test.cjs http://localhost:8787`: two coaches (teacher password sign-in, own classes, own times and days off, student + parent details, master classes both coaches agree on). Needs TEACHER_START_PASSWORD=local-start-pass-123 in .dev.vars.
 - `node tools/class-test.cjs http://localhost:8787 <ADMIN_KEY>`: classroom, co-hosts, breakout rooms, quizzes and homework.
 - `node tools/video-test.cjs ...`: real video between two headless browsers (muted, fake cameras).
 - `node tools/make-pages.cjs`: rebuilds the app pages.

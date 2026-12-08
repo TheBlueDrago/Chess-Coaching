@@ -14,6 +14,8 @@
     const f = new FormData(form), data = Object.fromEntries(f.entries()), err = byId("formErr"), btn = form.querySelector("button[type=submit]");
     data.agree = !!f.get("agree");
     err.textContent = ""; err.classList.remove("need-note");
+    if (isSignup && !(+data.age >= 1)) return (err.textContent = "Please enter the student's age.");
+    if (isSignup && +data.age < 6) return (err.textContent = "Students need to be 6 years old or older.");
     if (isSignup && !data.agree) return (err.textContent = "Please agree to the Terms of Service.");
     btn.disabled = true; btn.textContent = isSignup ? "Creating your account..." : "Logging in...";
     try { await api(isSignup ? "/api/signup" : "/api/login", data); go(); }
