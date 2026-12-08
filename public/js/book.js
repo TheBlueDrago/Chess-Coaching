@@ -28,7 +28,7 @@
   }
   async function load() {
     byId("times").innerHTML = `<p class="muted">Loading times...</p>`;
-    if (!st.teacher && st.coaches.length !== 1) { byId("days").innerHTML = ""; byId("times").innerHTML = `<p class="muted">Choose your coach to see open days.</p>`; summary(); return; }
+    if (!st.teacher && st.coaches.length !== 1) { byId("days").innerHTML = `<div class="pick-first">Choose your coach above to see their open days and times.</div>`; byId("times").innerHTML = ""; summary(); return; }
     try { st.data = await api("/api/slots?len=" + st.len + "&teacher=" + (st.teacher || "")); } catch (e) { byId("times").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
     if (!st.day || !st.data.days.some((d) => d.date === st.day && d.times.length)) st.day = (st.data.days.find((d) => d.times.length) || { date: null }).date;
     drawDays(); drawTimes(); summary();

@@ -444,3 +444,5 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .coach-cta { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-top: 26px; }
 .coach-cta h2 { margin: 0 0 4px; } .coach-cta p { margin: 0; color: var(--muted-light); max-width: 560px; }
 .coach-cta-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.trainer.hw-missing { grid-template-columns: minmax(0, 520px); justify-content: center; } .trainer [hidden] { display: none !important; }
+.pick-first { flex: 1; padding: 22px 18px; border: 1.5px dashed var(--line-dark); border-radius: 14px; text-align: center; color: var(--muted-light); }
