@@ -76,12 +76,16 @@
     try { homeworkLeft = ((await api("/api/assignments")).assignments || []).filter((a) => !a.done).length; } catch (e) {}
     goals();
     const up = b.filter((x) => (x.status === "paid" || (x.status === "confirmed" && x.kind !== "single")) && x.date >= today).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time))[0];
-    if (!up) return;
-    const box = byId("nextLesson"); box.hidden = false;
+    // the latest practice plan from a coach, so it is the first thing the family sees
+    const pl = b.filter((x) => x.plan && x.status !== "canceled").sort((x, y) => (y.date + y.time).localeCompare(x.date + x.time))[0];
+    const planHTML = pl ? `<div class="bk-plan now-plan"><b>Your practice plan${pl.teacher ? " from " + esc(pl.teacher) : ""}</b><p>${esc(pl.plan)}</p></div>` : "";
+    const box = byId("nextLesson");
+    if (!up) { if (pl) { box.hidden = false; box.innerHTML = `<div><p class="eyebrow">Before your next lesson</p><h2>Keep practicing</h2></div>${planHTML}<a class="btn btn-gold plan-book" href="book.html">Book the next lesson</a>`; } return; }
+    box.hidden = false;
     const [h, m] = up.time.split(":").map(Number), when = new Date(up.date + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
     const days = Math.round((Date.parse(up.date) - Date.parse(today)) / 864e5);
     box.innerHTML = `<div><p class="eyebrow">Next lesson</p><h2>${days === 0 ? "Today" : days === 1 ? "Tomorrow" : "In " + days + " days"}</h2><p>${when}, ${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"} CT${up.teacher ? " with " + esc(up.teacher) : ""}</p></div>`
-      + (up.joinable ? `<a class="btn btn-gold" href="class.html?room=${up.room}">Join class now</a>` : `<small class="muted">The Join button shows here 15 minutes before the start.</small>`);
+      + (up.joinable ? `<a class="btn btn-gold" href="class.html?room=${up.room}">Join class now</a>` : `<small class="muted">The Join button shows here 15 minutes before the start.</small>`) + planHTML;
   }
 
   streak(); bots(); goals(); puzzle(); nextLesson();

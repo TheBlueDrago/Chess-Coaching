@@ -487,3 +487,5 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .coach-toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .last-plan { margin: 10px 0 12px; }
 .bk-past-h { margin: 14px 0 2px; font-size: .95rem; color: var(--muted-light); font-family: var(--sans); font-weight: 700; letter-spacing: .02em; }
+.next-lesson .now-plan { flex: 1 1 100%; order: 3; margin: 2px 0 0; } .next-lesson .now-plan p { margin-top: 4px; }
+.next-lesson .plan-book { order: 4; }
