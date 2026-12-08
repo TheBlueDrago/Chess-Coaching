@@ -221,6 +221,7 @@ page({ file: "admin.html", title: "Coach dashboard", desc: "Coach dashboard.", s
         <p class="form-err" id="keyErr"></p>
       </section>
       <div id="adminBody" hidden>
+        <p class="setup-note" id="setupNote" hidden></p>
         <div class="stats" id="stats"></div>
         <div class="coach-top">
           <section class="panel next-card" id="nextCard"></section>
@@ -254,7 +255,7 @@ page({ file: "admin.html", title: "Coach dashboard", desc: "Coach dashboard.", s
           <form class="inline-form" id="lvForm"><select name="course" id="lvCourse" aria-label="Course"></select><select name="lesson" id="lvLesson" aria-label="Lesson"></select><input name="url" placeholder="YouTube link" maxlength="200"><button class="btn btn-gold btn-sm">Save video</button></form>
           <div class="table-wrap"><table class="admin-table" id="lvTable"></table></div></section>
         <section class="panel"><h2>Students</h2><div class="table-wrap"><table class="admin-table" id="userTable"></table></div></section>
-        <p class="form-err" id="adminMsg"></p>
+        <p class="coach-toast" id="adminMsg" role="status" aria-live="polite"></p>
       </div>
     </div>` });
 

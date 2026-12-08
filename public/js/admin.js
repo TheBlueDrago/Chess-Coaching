@@ -7,9 +7,10 @@
     if (!r.ok) throw new Error(j.error || "Something went wrong.");
     return j;
   };
-  const say = (t) => (byId("adminMsg").textContent = t);
+  let sayT; // a short message that pops up at the bottom of the screen, so it is seen wherever the coach is on the page
+  const say = (t) => { const m = byId("adminMsg"); m.textContent = t; m.classList.toggle("show", !!t); clearTimeout(sayT); if (t) sayT = setTimeout(() => m.classList.remove("show"), 6000); };
   const fmtT = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
-  let D = null, calMonth = null;
+  let D = null, calMonth = null, planNext = null; // planNext: open the plan box for this lesson after it is marked done
   byId("csvBtn").onclick = () => {
     if (!D) return;
     const q = (v) => { v = v == null ? "" : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }; // also blocks spreadsheet formulas
@@ -26,7 +27,7 @@
     let reason;
     if (action === "cancel") { reason = prompt("Reason for canceling (the student sees this):", "Canceled by the coach"); if (reason === null) return; }
     if (action === "decline") { reason = prompt("Reason for declining (the student sees this):", "The coach is not available at that time"); if (reason === null) return; }
-    try { const r = await call("/api/admin/booking", { id, action, reason }); say(r.refunded ? "Canceled and refunded." : r.credit ? "Done. The student got a make-up class." : action === "accept" ? "Accepted. The student is told (when email is on)." : "Saved."); load(); } catch (e) { say(e.message); }
+    try { const r = await call("/api/admin/booking", { id, action, reason }); say(r.refunded ? "Canceled and refunded." : r.credit ? "Done. The student got a make-up class." : action === "accept" ? "Accepted. The student is told (when email is on)." : action === "done" ? (planNext = id, "Marked done. Write the practice plan for the family below.") : "Saved."); load(); } catch (e) { say(e.message); }
   }
   const actions = (b) => [
     b.status === "requested" && `<button class="btn btn-gold btn-sm" data-a="accept" data-id="${b.id}">Accept</button><button class="btn btn-ghost btn-sm" data-a="decline" data-id="${b.id}">Decline</button>`,
@@ -209,8 +210,9 @@
       let reason;
       if (b.dataset.act === "cancel") { reason = prompt("Reason for canceling (the student sees this):", "Canceled by the coach"); if (reason === null) return; }
       if (b.dataset.act === "decline") { reason = prompt("Reason for declining (the student sees this):", "The coach is not available at that time"); if (reason === null) return; }
-      try { const r = await call("/api/admin/booking", { id: +b.dataset.id, action: b.dataset.act, reason }); say(r.refunded ? "Canceled and refunded." : r.credit ? "Done. The student got a make-up class." : b.dataset.act === "accept" ? "Accepted. The student is told (when email is on)." : "Saved."); load(); } catch (e) { say(e.message); }
+      try { const r = await call("/api/admin/booking", { id: +b.dataset.id, action: b.dataset.act, reason }); say(r.refunded ? "Canceled and refunded." : r.credit ? "Done. The student got a make-up class." : b.dataset.act === "accept" ? "Accepted. The student is told (when email is on)." : b.dataset.act === "done" ? (planNext = +b.dataset.id, "Marked done. Write the practice plan for the family below.") : "Saved."); load(); } catch (e) { say(e.message); }
     }));
+    if (planNext) { const pb = byId("bkTable").querySelector(`[data-plan="${planNext}"]`); planNext = null; if (pb) { pb.click(); pb.closest("tr").scrollIntoView({ block: "center", behavior: "smooth" }); } }
     const req = live.filter((b) => b.status === "requested").length;
     byId("reqCount").textContent = req ? req + " new" : "";
     const mcStatus = (m) => m.status === "proposed" ? `Waiting for ${esc((m.waitingFor || []).join(" and ") || "the coaches")}${m.agreedBy && m.agreedBy.length ? `<br><small>Agreed: ${esc(m.agreedBy.join(", "))}</small>` : ""}` : esc(m.status);
@@ -226,7 +228,7 @@
     byId("userTable").innerHTML = `<tr><th>Student</th><th>Membership</th><th>Make-up</th><th>Joined</th></tr>` + d.users.map((u) => `<tr><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td>
       <td>${u.plan !== "none" && u.plan_until ? `${esc(u.plan)}<br><small>through ${esc(u.plan_until)}${u.stripe_sub ? ", card" : ""}</small>` : "<small>none</small>"}</td>
       <td><small>${u.makeup30} x 30 min, ${u.makeup60} x 1 hour</small></td><td><small>${esc((u.created_at || "").slice(0, 10))}</small></td></tr>`).join("");
-    say([d.stripe ? "" : "Online payment is off until the Stripe keys are added: mark single lessons paid by hand, and set memberships below.", d.email ? "" : "Emails are off until RESEND_API_KEY and COACH_EMAIL are added, so check this page for new requests."].filter(Boolean).join(" "));
+    const setup = [d.stripe ? "" : "Online payment is off until the Stripe keys are added: mark single lessons paid by hand, and set memberships below.", d.email ? "" : "Emails are off until RESEND_API_KEY and COACH_EMAIL are added, so check this page for new requests."].filter(Boolean).join(" "); byId("setupNote").textContent = setup; byId("setupNote").hidden = !setup;
   }
   const form = (id, path, map) => byId(id).addEventListener("submit", async (e) => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target).entries());
