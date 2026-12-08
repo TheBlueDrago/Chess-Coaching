@@ -1,0 +1,17 @@
+// Practice plans against a LOCAL server with the site open (npx wrangler dev --port 8799 --var MAINTENANCE:0):
+//   node tools/plan-test.cjs   The next lesson of the same student shows the plan from the last one.
+const BASE = process.argv[2] || "http://localhost:8799", KEY = "local-test-key-123";
+let cookie = "";
+const A = async (p, b) => { const r = await fetch(BASE + p, { method: b ? "POST" : "GET", headers: { "content-type": "application/json", origin: BASE, cookie }, body: b ? JSON.stringify(b) : undefined }); const sc = r.headers.get("set-cookie"); if (sc) cookie = sc.split(";")[0]; return r.json(); };
+const K = async (p, b) => (await fetch(BASE + p, { method: b ? "POST" : "GET", headers: { "content-type": "application/json", "x-admin-key": KEY }, body: b ? JSON.stringify(b) : undefined })).json();
+(async () => {
+  await A("/api/signup", { name: "Last Plan", email: `lp${Date.now()}@example.com`, password: "password123", agree: true, age: 12 });
+  const s = await A("/api/slots?len=30"); const days = s.days.filter((d) => d.times.length && !d.closed);
+  const who = { studentName: "Lp Kid", studentAge: 12, parentName: "Lp Parent", parentPhone: "555-333-4444", level: "Beginner 2", len: 30, mode: "online", teacher: s.teachers && s.teachers[0] ? s.teachers[0].id : 0 };
+  const b1 = await A("/api/book", { ...who, date: days[0].date, time: days[0].times[0] }), b2 = await A("/api/book", { ...who, date: days[1].date, time: days[1].times[0] });
+  await K("/api/admin/booking", { id: b1.id, action: "accept" }); await K("/api/admin/booking", { id: b1.id, action: "plan", plan: "Practice back rank mates." });
+  const ov = await K("/api/admin/overview"); const x2 = ov.bookings.find((b) => b.id === b2.id), x1 = ov.bookings.find((b) => b.id === b1.id);
+  const pass = !!(x2 && x2.last_plan === "Practice back rank mates." && x1 && !x1.last_plan);
+  console.log(x2 && x2.last_plan === "Practice back rank mates." && x1 && !x1.last_plan ? "PASS the next lesson shows the last plan, the first one has none" : "FAIL " + JSON.stringify([x1 && x1.last_plan, x2 && x2.last_plan]));
+  process.exit(pass ? 0 : 1);
+})();
