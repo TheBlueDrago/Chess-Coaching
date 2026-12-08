@@ -552,6 +552,7 @@ export default {
         if (next.length < 8) return err("Your new password needs at least 8 characters.");
         const salt = randHex(16), hash = await hashPass(next, salt);
         await env.DB.prepare("UPDATE users SET pass_hash = ?, salt = ? WHERE id = ?").bind(hash, salt, u.id).run();
+        await env.DB.prepare("UPDATE teachers SET start_pw = 0 WHERE user_id = ?").bind(u.id).run(); // a coach is off the starting password too
         await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(u.id).run(); // signs out every other device
         return json({ ok: true }, 200, { "set-cookie": await startSession(env, u.id) });
       }
