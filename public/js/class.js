@@ -100,7 +100,7 @@
       case "leave": { const p = roster.get(m.id); if (p) toast(p.name + " left", 2500); roster.delete(m.id); dropPeer(m.id); drawPeople(); drawPerm(); updateStage(); break; }
       case "state": { const r = roster.get(m.id); if (r) Object.assign(r.state, m); const p = peers.get(m.id); if (!p && r) drawPeople(); if (p) { Object.assign(p.state, m); drawTile(p); drawPeople(); updateStage(); if (m.hand && me.role === "coach") toast(p.name + " raised their hand"); } break; }
       case "signal": onSignal(m.from, m.data); break;
-      case "chat": addChat(m.line); break;
+      case "chat": addChat(m.line, true); break;
       case "names": namesLocked = m.locked; if (me.role !== "coach") { $("rename").hidden = m.locked; if (m.refused) { me.name = m.name; selfTile(); toast("The coach turned off name changes."); } else toast(m.locked ? "The coach turned off name changes." : "You can change your name again."); } break;
       case "rename": if (me && m.id === me.id) { if (m.name !== me.name) { me.name = m.name; localStorage.setItem("rf-class-name", m.name); selfTile(); toast("The coach changed your name to " + m.name); } break; } { const r = roster.get(m.id); if (r) r.name = m.name; const p = peers.get(m.id); if (!p) drawPeople(); if (p) { toast(p.name + " is now " + m.name, 2500); p.name = m.name; p.el.querySelector(".cl-off").textContent = initials(m.name); drawTile(p); drawPeople(); drawPerm(); } break; }
       case "board": showBoard(m.board); break;
@@ -309,11 +309,12 @@
   $("endClass").onclick = () => { if (confirm("End the class for everyone?")) { send({ t: "end" }); setTimeout(() => showLeft("Class ended", "You ended the class for everyone."), 300); } };
 
   /* ---------- chat ---------- */
-  function addChat(l) {
+  function addChat(l, live) {
     const d = document.createElement("p"); d.className = "cl-msg" + (l.role === "coach" ? " coach" : "");
     if (me && me.role !== "coach" && (l.group || 0) !== (me.group || 0)) return;
     d.innerHTML = `${l.group && me && me.role === "coach" ? '<i class="cl-room-tag">Room ' + l.group + "</i> " : ""}<b>${esc(l.from)}${l.role === "coach" ? " (coach)" : ""}</b> ${esc(l.text)}`;
     $("chatLog").appendChild(d); $("chatLog").scrollTop = $("chatLog").scrollHeight;
+    if (live && l.from !== (me && me.name)) { const r = $("chatLog").getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || !r.height) toast(l.from + ": " + (l.text.length > 80 ? l.text.slice(0, 80) + "..." : l.text), 3500); }
   }
   $("chatForm").onsubmit = (e) => { e.preventDefault(); const v = $("chatIn").value.trim(); if (!v) return; send({ t: "chat", text: v }); $("chatIn").value = ""; };
 
