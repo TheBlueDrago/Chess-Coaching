@@ -98,7 +98,7 @@ async function needCode(env, email, purpose, given) {
     const code = env.TEST_EMAIL_CODE ? String(env.TEST_EMAIL_CODE) : String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
     if (!env.TEST_EMAIL_CODE) {
       const sent = await mail(env, email, `Your Royal Fork code: ${code}`,
-        `<p>Your Royal Fork Chess Coaching code is:</p><p style="font-size:30px;font-weight:bold;letter-spacing:6px;margin:10px 0">${code}</p><p>Type it on the page to ${purpose === "signup" ? "finish making your account" : "log in"}. It works for 10 minutes.</p><p style="color:#8a7d70">Did not ask for this? You can ignore this email. Nobody can get in without the code.</p>`);
+        `<p>Your Royal Fork Chess Coaching code is:</p><p style="font-size:30px;font-weight:bold;letter-spacing:6px;margin:10px 0">${code}</p><p>Type it on the page to ${{ signup: "finish making your account", reset: "set a new password" }[purpose] || "log in"}. It works for 10 minutes.</p><p style="color:#8a7d70">Did not ask for this? You can ignore this email. Nobody can get in without the code.</p>`);
       if (!sent) return err("We could not send the code email right now. Please try again in a few minutes.", 503);
     }
     await env.DB.prepare("DELETE FROM email_codes WHERE email = ? AND purpose = ? AND used = 0").bind(email, purpose).run();
