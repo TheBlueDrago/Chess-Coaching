@@ -476,3 +476,7 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
   .admin-table td:first-child small { font-weight: 400; }
   .admin-table:not(#bkTable) td[data-label]:not(:first-child)::before { content: attr(data-label) ": "; color: var(--muted-light); font-size: .85rem; }
 }
+@media (max-width: 520px) { /* switches like Both / Checkmates / Win material stay on one line on phones */
+  .seg { display: flex; flex-wrap: nowrap; max-width: 100%; }
+  .seg button { flex: 1 1 auto; padding: 10px 10px; font-size: .88rem; white-space: nowrap; }
+}
