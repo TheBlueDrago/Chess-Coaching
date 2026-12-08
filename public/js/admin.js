@@ -199,8 +199,9 @@
       const tr = btn.closest("tr"), bk = live.find((x) => x.id === +btn.dataset.plan);
       if (tr.nextElementSibling && tr.nextElementSibling.classList.contains("plan-row")) return tr.nextElementSibling.remove();
       const row = document.createElement("tr"); row.className = "plan-row";
-      row.innerHTML = `<td colspan="5"><label class="plan-label">Practice plan for ${esc(bk.student_name || bk.name)} (the family sees it on their account${bk.plan ? "" : " and gets it by email"})</label><textarea rows="4" maxlength="1500" placeholder="For example: 10 fork puzzles a day, review the Italian Game line we played, and play one 15 minute game before the next lesson.">${esc(bk.plan || "")}</textarea><div class="inline"><button class="btn btn-gold btn-sm">Save plan</button><small class="plan-msg"></small></div></td>`;
+      row.innerHTML = `<td colspan="5"><label class="plan-label">Practice plan for ${esc(bk.student_name || bk.name)} (the family sees it on their account${bk.plan ? "" : " and gets it by email"})</label><textarea rows="4" maxlength="1500" placeholder="For example: 10 fork puzzles a day, review the Italian Game line we played, and play one 15 minute game before the next lesson.">${esc(bk.plan || "")}</textarea><div class="inline"><button class="btn btn-gold btn-sm">Save plan</button><small class="plan-msg muted">Ctrl+Enter saves too.</small></div></td>`;
       tr.after(row); const ta = row.querySelector("textarea"); ta.focus();
+      ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); row.querySelector("button").click(); } }); // Ctrl+Enter saves
       row.querySelector("button").onclick = async () => {
         try { await call("/api/admin/booking", { id: bk.id, action: "plan", plan: ta.value }); say(ta.value.trim() ? "Plan saved. The family sees it on their account." : "Plan removed."); load(true); }
         catch (e) { row.querySelector(".plan-msg").textContent = e.message; }
