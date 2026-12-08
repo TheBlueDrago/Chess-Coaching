@@ -598,6 +598,8 @@ export default {
         const kindTxt = kind === "member" ? "membership class" : kind === "makeup" ? "make-up class" : `single lesson, ${"$" + price / 100}`;
         const coachTo = T ? ((await env.DB.prepare("SELECT email FROM users WHERE id = ?").bind(T.user_id).first()) || {}).email || env.COACH_EMAIL : env.COACH_EMAIL;
         await mail(env, coachTo, `New booking: ${studentName}, ${niceDay(date)} ${niceTime(time)}`, `<p><b>${escHTML(studentName)}</b> (age ${studentAge}) booked a ${lessonText(b)}. Parent: ${escHTML(parentName)}, ${escHTML(parentPhone)}. Account: ${escHTML(u.email)}.</p><p>Type: ${kindTxt}.</p>${notes ? `<p>Notes: ${escHTML(notes)}</p>` : ""}<p>Accept or decline it on your coach page: <a href="${url.origin}/admin">${url.origin}/admin</a></p>`);
+        // and a receipt for the family, so they know the request went through
+        await mail(env, u.email, "We got your lesson request", `<p>Hi ${escHTML(parentName || u.name)},</p><p>Your request for a ${lessonText(b)}${T ? ` with ${escHTML(T.name)}` : ""} for <b>${escHTML(studentName)}</b> is in. The coach will accept it, or let you know if that time does not work.</p>${kind === "single" ? `<p>Once it is accepted, pay $${price / 100} on your account page at least 24 hours before the lesson, or the lesson is canceled.</p>` : ""}<p><a href="${url.origin}/account" style="color:#8a5f1d;font-weight:bold">Open your account</a></p>`);
         return json({ ok: true, id: b.id, kind, price, payBy: kind === "single" ? payBy(date, time) : null });
       }
       if (route === "GET /api/teachers") {
