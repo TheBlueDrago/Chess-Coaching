@@ -11,6 +11,7 @@ function codeStep(form, err) {
   const input = box.querySelector("input"), others = () => [...form.children].filter((el) => el !== box && el !== err && !el.matches("button[type=submit], .alt"));
   const show = (on, to) => {
     box.hidden = !on; others().forEach((el) => (el.hidden = on));
+    const g = byId("googleBox"); if (g) { if (on) { g.dataset.was = g.hidden ? "1" : ""; g.hidden = true; } else if (g.dataset.was !== undefined) g.hidden = g.dataset.was === "1"; }
     if (on) { byId("codeNote").innerHTML = `We sent a 6 digit code to <b>${esc(to)}</b>. Check spam or junk too. It works for 10 minutes.`; input.value = ""; input.focus(); }
     else input.value = "";
   };

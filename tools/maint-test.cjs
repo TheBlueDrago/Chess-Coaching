@@ -33,6 +33,15 @@ function client() {
   // a signed-in coach gets in without a pass
   const T = client();
   r = await T("/api/teacher/login", { email: "nobody@example.com", password: START }); ok(r.status === 401, "teacher sign-in still checks the password");
+  const { execSync } = require("child_process"), te = "mcoach" + Date.now() + "@example.com";
+  const db = (sql) => execSync(`npx wrangler d1 execute royal-fork-coaching --local --command "${sql}"`, { stdio: "ignore", cwd: __dirname + "/.." });
+  db(`INSERT INTO users (email, name, pass_hash, salt, created_at) VALUES ('${te}', 'M Coach', '!', '', '2026-01-01')`);
+  db(`INSERT INTO teachers (user_id, name, title, active, owner, start_pw, created_at) SELECT id, 'M Coach', '', 1, 0, 1, '2026-01-01' FROM users WHERE email = '${te}'`);
+  r = await T("/api/teacher/login", { email: te, password: START });
+  ok(r.ok, "a coach signs in during maintenance");
+  r = await T("/"); ok(r.status === 200 && !r.text.includes("We will be back soon"), "a signed-in coach sees the real site");
+  r = await T("/admin"); ok(r.status === 200 && !r.text.includes("We will be back soon"), "and the coach dashboard");
+  db(`DELETE FROM teachers WHERE user_id IN (SELECT id FROM users WHERE email = '${te}')`); db(`DELETE FROM users WHERE email = '${te}'`);
 
   // owner takes every pass back
   const A = (p, b) => fetch(BASE + p, { method: b ? "POST" : "GET", headers: { "x-admin-key": KEY, "content-type": "application/json" }, body: b ? JSON.stringify(b) : undefined }).then((x) => x.json());
