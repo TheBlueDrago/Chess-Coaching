@@ -1,6 +1,6 @@
 // Phone layout check in a real (headless, muted) browser at 390 px wide, against a LOCAL server:
 //   npx wrangler dev --port 8799 --var MAINTENANCE:0   then   node tools/phone-check.cjs http://localhost:8799 [outDir]
-// Fails a page if it scrolls sideways; with outDir it also saves a screenshot of each page.
+// Fails a page if it scrolls sideways or has a field, image or button with no label or name; with outDir it also saves a screenshot of each page.
 const { spawn, execSync } = require("child_process");
 const fs = require("fs");
 const BASE = process.argv[2] || "http://localhost:8799", OUT = process.argv[3];
@@ -30,6 +30,8 @@ const done = () => {
     await send("Page.navigate", { url: BASE + path }, S); await sleep(1800);
     const r = await js(`(() => { const w = innerWidth, wide = [...document.querySelectorAll("body *")].filter((e) => { const b = e.getBoundingClientRect(); return b.width && b.right > w + 1 && getComputedStyle(e).position !== "fixed" && !e.closest("[data-scroll-x], .table-wrap, pre"); }).slice(0, 3).map((e) => e.tagName.toLowerCase() + (e.className ? "." + String(e.className).split(" ")[0] : "") + " " + Math.round(e.getBoundingClientRect().right)); return { sw: document.documentElement.scrollWidth, w, wide }; })()`);
     ok(r && r.sw <= r.w + 1, `${tag}${path} fits a phone (page ${r && r.sw}px${r && r.wide.length ? ", wide: " + r.wide.join(", ") : ""})`);
+    const a11y = await js(`(() => { const bad = []; document.querySelectorAll("img:not([alt])").forEach((e) => bad.push("img " + e.src.split("/").pop())); document.querySelectorAll("input:not([type=hidden]), select, textarea").forEach((e) => { if (e.offsetParent && !e.labels?.length && !e.getAttribute("aria-label") && !e.getAttribute("aria-labelledby") && !e.closest("label")) bad.push((e.id || e.name || e.tagName.toLowerCase()) + " has no label"); }); document.querySelectorAll("button, a[href]").forEach((e) => { if (e.offsetParent && !e.textContent.trim() && !e.getAttribute("aria-label") && !e.querySelector("img[alt]:not([alt=\\"\\"])")) bad.push(e.tagName.toLowerCase() + (e.id ? "#" + e.id : "." + (e.className || "?")) + " has no name"); }); return bad.slice(0, 6); })()`);
+    ok(!a11y.length, `${tag}${path} has labels and names${a11y.length ? ": " + a11y.join(", ") : ""}`);
     if (OUT) {
       const h = Math.min(4000, await js("document.documentElement.scrollHeight"));
       const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: 390, height: h, scale: 1 } }, S);
