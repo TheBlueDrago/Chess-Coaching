@@ -238,5 +238,8 @@
   form("creditForm", "/api/admin/credit");
   form("courseForm", "/api/admin/course");
   byId("keyForm").addEventListener("submit", (e) => { e.preventDefault(); KEY = byId("keyIn").value.trim(); byId("keyErr").textContent = ""; load(); });
+  // on phones the tables become cards: give each cell its column name so the card still reads well
+  const labelCells = (t) => { const hs = [...t.querySelectorAll("th")].map((h) => h.textContent.trim()); t.querySelectorAll("tr").forEach((tr) => [...tr.children].forEach((td, i) => { if (td.tagName === "TD" && hs[i] && td.colSpan === 1) td.dataset.label = hs[i]; })); };
+  document.querySelectorAll(".admin-table").forEach((t) => { labelCells(t); new MutationObserver(() => labelCells(t)).observe(t, { childList: true, subtree: false }); });
   load(!KEY); // a teacher account opens it straight away; otherwise it asks how to sign in
 })();

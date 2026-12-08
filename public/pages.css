@@ -460,14 +460,19 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
   .bk small, .bk-plan { grid-column: 1 / -1; }
   .bk button, .bk > a.btn { grid-column: 1 / -1; justify-self: start; }
 }
-@media (max-width: 640px) { /* coach lessons table on phones: one card per lesson, buttons underneath */
-  #bkTable, #bkTable tbody, #bkTable tr, #bkTable td { display: block; width: auto; }
-  #bkTable tr:first-child { display: none; }
-  #bkTable tr { padding: 12px 0; border-bottom: 1px solid var(--line-dark); }
-  #bkTable td { border: 0; padding: 3px 0; }
-  #bkTable td:first-child { font-weight: 700; }
+@media (max-width: 640px) { /* coach tables on phones: one card per row, buttons underneath */
+  .admin-table, .admin-table tbody, .admin-table tr, .admin-table td { display: block; width: auto; }
+  .admin-table tr:has(th) { display: none; }
+  .admin-table tr { padding: 12px 0; border-bottom: 1px solid var(--line-dark); }
+  .admin-table td { border: 0; padding: 3px 0; }
+  .admin-table td:first-child { font-weight: 700; }
   #bkTable td:first-child br { display: none; }
   #bkTable td:first-child small { margin-left: 6px; }
-  #bkTable td .inline { flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-  #bkTable tr.plan-row td { padding-top: 0; }
+  .admin-table td .inline { flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .admin-table tr.plan-row td { padding-top: 0; }
+}
+
+@media (max-width: 640px) {
+  .admin-table td:first-child small { font-weight: 400; }
+  .admin-table:not(#bkTable) td[data-label]:not(:first-child)::before { content: attr(data-label) ": "; color: var(--muted-light); font-size: .85rem; }
 }
