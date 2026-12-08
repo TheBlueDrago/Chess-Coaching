@@ -192,7 +192,19 @@
         ${b.status === "requested" ? `<button class="btn btn-gold btn-sm" data-act="accept" data-id="${b.id}">Accept</button><button class="btn btn-ghost btn-sm" data-act="decline" data-id="${b.id}">Decline</button>` : ""}
         ${b.status === "confirmed" && b.kind === "single" ? `<button class="btn btn-ghost btn-sm" data-act="paid" data-id="${b.id}">Mark paid</button>` : ""}
         ${["confirmed", "paid"].includes(b.status) ? `<button class="btn btn-gold btn-sm" data-class="b${b.id}">Start class</button><button class="btn btn-ghost btn-sm" data-act="done" data-id="${b.id}">Done</button>` : ""}
-        ${["confirmed", "paid"].includes(b.status) ? `<button class="btn btn-ghost btn-sm" data-act="cancel" data-id="${b.id}">Cancel</button>` : ""}</div></td></tr>`).join("") : `<tr><td colspan="5"><small>No upcoming lessons.</small></td></tr>`);
+        ${["confirmed", "paid"].includes(b.status) ? `<button class="btn btn-ghost btn-sm" data-act="cancel" data-id="${b.id}">Cancel</button>` : ""}
+        ${["confirmed", "paid", "done"].includes(b.status) ? `<button class="btn btn-ghost btn-sm" data-plan="${b.id}">${b.plan ? "Edit plan" : "Write plan"}</button>` : ""}</div>${b.plan ? `<small class="plan-saved">Plan: ${esc(b.plan.length > 90 ? b.plan.slice(0, 90) + "..." : b.plan)}</small>` : ""}</td></tr>`).join("") : `<tr><td colspan="5"><small>No upcoming lessons.</small></td></tr>`);
+    byId("bkTable").querySelectorAll("[data-plan]").forEach((btn) => (btn.onclick = () => {
+      const tr = btn.closest("tr"), bk = live.find((x) => x.id === +btn.dataset.plan);
+      if (tr.nextElementSibling && tr.nextElementSibling.classList.contains("plan-row")) return tr.nextElementSibling.remove();
+      const row = document.createElement("tr"); row.className = "plan-row";
+      row.innerHTML = `<td colspan="5"><label class="plan-label">Practice plan for ${esc(bk.student_name || bk.name)} (the family sees it on their account${bk.plan ? "" : " and gets it by email"})</label><textarea rows="4" maxlength="1500" placeholder="For example: 10 fork puzzles a day, review the Italian Game line we played, and play one 15 minute game before the next lesson.">${esc(bk.plan || "")}</textarea><div class="inline"><button class="btn btn-gold btn-sm">Save plan</button><small class="plan-msg"></small></div></td>`;
+      tr.after(row); const ta = row.querySelector("textarea"); ta.focus();
+      row.querySelector("button").onclick = async () => {
+        try { await call("/api/admin/booking", { id: bk.id, action: "plan", plan: ta.value }); say(ta.value.trim() ? "Plan saved. The family sees it on their account." : "Plan removed."); load(true); }
+        catch (e) { row.querySelector(".plan-msg").textContent = e.message; }
+      };
+    }));
     byId("bkTable").querySelectorAll("[data-act]").forEach((b) => (b.onclick = async () => {
       let reason;
       if (b.dataset.act === "cancel") { reason = prompt("Reason for canceling (the student sees this):", "Canceled by the coach"); if (reason === null) return; }

@@ -68,7 +68,7 @@
       const ready = b.status === "paid" || (b.status === "confirmed" && b.kind !== "single");
       if (ready && b.date >= new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date())) extra += `<button class="link-btn" data-ics="${b.id}">Add to calendar</button>`;
       return `<div class="bk"><b>${fmt(b.date)}, ${time} CT</b><span class="tag ${b.status}">${label[b.status] || b.status}</span>
-        <small>${what}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.reason ? ". " + esc(b.reason) : ""}</small>${extra}${canCancel ? `<button class="link-btn" data-cancel="${b.id}">Cancel</button>` : ""}</div>`;
+        <small>${what}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.reason ? ". " + esc(b.reason) : ""}</small>${b.plan ? `<div class="bk-plan"><b>Practice plan from the coach</b><p>${esc(b.plan)}</p></div>` : ""}${extra}${canCancel ? `<button class="link-btn" data-cancel="${b.id}">Cancel</button>` : ""}</div>`;
     }).join("");
     L.querySelectorAll("[data-ics]").forEach((btn) => (btn.onclick = () => {
       const b = bookings.find((x) => x.id === +btn.dataset.ics);

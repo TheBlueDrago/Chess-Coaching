@@ -51,7 +51,11 @@ function client() {
   ok((await A("/api/book", { studentName: "Test Kid", studentAge: 10, parentName: "Pat Kid", parentPhone: "555-123-4567", level: "Intermediate 2", len: 30, mode: "online", date: "2020-01-04", time: "10:00" })).status === 400, "past or non-weekend day refused");
   ok((await client()("/api/admin/overview")).status === 401, "coach tools need the key");
   let ov = await admin("/api/admin/overview"); ok(ov.bookings.some((x) => x.id === b1.id && x.status === "requested"), "coach sees the new request");
+  ok((await admin("/api/admin/booking", { id: b1.id, action: "plan", plan: "too early" })).status === 400, "no plan on a lesson that is not accepted yet");
   ok((await admin("/api/admin/booking", { id: b1.id, action: "accept" })).ok, "coach accepts");
+  ok((await admin("/api/admin/booking", { id: b1.id, action: "plan", plan: "  10 fork puzzles a day.\nPlay one 15 minute game.  " })).plan === "10 fork puzzles a day.\nPlay one 15 minute game.", "coach saves a practice plan");
+  ok((await A("/api/bookings")).bookings.find((x) => x.id === b1.id).plan === "10 fork puzzles a day.\nPlay one 15 minute game.", "the family sees the plan");
+  ok((await admin("/api/admin/booking", { id: b1.id, action: "plan", plan: "" })).ok && !(await A("/api/bookings")).bookings.find((x) => x.id === b1.id).plan, "an empty plan removes it");
   mine = (await A("/api/bookings")).bookings.find((x) => x.id === b1.id);
   ok(mine.status === "confirmed" && mine.canPay, "accepted single lesson can now be paid");
   ok((await admin("/api/admin/booking", { id: b1.id, action: "accept" })).status === 400, "cannot accept twice");

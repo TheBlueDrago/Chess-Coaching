@@ -616,7 +616,7 @@ export default {
       }
       if (route === "GET /api/bookings") {
         const u = need();
-        const rows = (await env.DB.prepare("SELECT b.id, b.date, b.time, b.len, b.mode, b.kind, b.price_cents, b.status, b.reason, b.level, b.student_name, t.name AS teacher, t.title AS teacher_title FROM bookings b LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.user_id = ? AND b.date >= ? ORDER BY b.date, b.time").bind(u.id, addDays(nowCT().date, -60)).all()).results;
+        const rows = (await env.DB.prepare("SELECT b.id, b.date, b.time, b.len, b.mode, b.kind, b.price_cents, b.status, b.reason, b.level, b.student_name, b.plan, t.name AS teacher, t.title AS teacher_title FROM bookings b LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.user_id = ? AND b.date >= ? ORDER BY b.date, b.time").bind(u.id, addDays(nowCT().date, -60)).all()).results;
         return json({ bookings: rows.map((b) => ({ ...b, payBy: b.kind === "single" ? payBy(b.date, b.time) : null, canPay: b.kind === "single" && b.status === "confirmed" && minutesUntil(b.date, b.time) > PAY_BY_HOURS * 60, joinable: ["confirmed", "paid"].includes(b.status) && joinWindow(b.date, b.time, b.len).open, room: "b" + b.id })) });
       }
       if (route === "POST /api/bookings/cancel") {
@@ -899,6 +899,15 @@ export default {
             const u = await env.DB.prepare("SELECT name, email FROM users WHERE id = ?").bind(b.user_id).first(), pb = payBy(b.date, b.time);
             if (u) await mail(env, u.email, "Your lesson is accepted", `<p>Hi ${escHTML(u.name)},</p><p>Your ${lessonText(b)} is accepted.</p>${b.kind === "single" ? `<p><b>Please pay $${b.price_cents / 100} by ${niceDay(pb.date)} at ${niceTime(pb.time)} Central Time</b> (24 hours before the lesson), or the lesson will be canceled. Pay on your account page: <a href="${url.origin}/account">${url.origin}/account</a></p>` : "<p>See you there!</p>"}${b.mode === "offline" ? "<p>The place is shared in the WhatsApp chat.</p>" : ""}`);
             return json({ ok: true });
+          }
+          if (body.action === "plan") { // the practice plan after a lesson: the family sees it on their account
+            if (!["confirmed", "paid", "done"].includes(b.status)) return err("A plan can be added to an accepted lesson.");
+            const plan = String(body.plan || "").replace(/\r/g, "").trim().slice(0, 1500);
+            await env.DB.prepare("UPDATE bookings SET plan = ? WHERE id = ?").bind(plan || null, b.id).run();
+            const u = plan && !b.plan ? await env.DB.prepare("SELECT name, email FROM users WHERE id = ?").bind(b.user_id).first() : null;
+            const T = b.teacher_id ? await env.DB.prepare("SELECT name FROM teachers WHERE user_id = ?").bind(b.teacher_id).first() : null;
+            if (u) await mail(env, u.email, "Your practice plan from the lesson", `<p>Hi ${escHTML(b.parent_name || u.name)},</p><p>${T ? escHTML(T.name) : "The coach"} wrote a practice plan${b.student_name ? ` for <b>${escHTML(b.student_name)}</b>` : ""} after the ${lessonText(b)}:</p><div style="border-left:3px solid #c9973f;padding:6px 14px;margin:12px 0;white-space:pre-wrap">${escHTML(plan)}</div><p><a href="${url.origin}/account" style="color:#8a5f1d;font-weight:bold">See it on your account</a></p>`);
+            return json({ ok: true, plan });
           }
           const status = { done: "done", paid: "paid" }[body.action];
           if (!status) return err("Unknown action.");

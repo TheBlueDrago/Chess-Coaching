@@ -448,3 +448,15 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .pick-first { flex: 1; padding: 22px 18px; border: 1.5px dashed var(--line-dark); border-radius: 14px; text-align: center; color: var(--muted-light); }
 .coach-top > .panel { margin-top: 0; } .grid2 + .panel, .panel + .grid2, .grid2 + .grid2, .coach-top + .panel, .coach-top + .grid2 { margin-top: 18px; }
 .app-head.nf p { margin-left: auto; margin-right: auto; }
+
+/* the coach's practice plan after a lesson */
+.bk-plan { grid-column: 1 / -1; border-left: 3px solid var(--gold, #c9973f); padding: 6px 12px; margin: 6px 0 2px; background: rgba(201, 151, 63, .08); border-radius: 0 8px 8px 0; }
+.bk-plan b { display: block; font-size: .85rem; }
+.bk-plan p { margin: 4px 0 0; white-space: pre-wrap; font-size: .9rem; }
+.plan-row textarea { width: 100%; box-sizing: border-box; margin: 6px 0; font: inherit; padding: 10px; border-radius: 10px; }
+.plan-label { font-size: .85rem; font-weight: 600; }
+.plan-saved { display: block; margin-top: 6px; opacity: .75; }
+@media (max-width: 520px) { /* lesson cards on phones: text across the card, buttons below it */
+  .bk small, .bk-plan { grid-column: 1 / -1; }
+  .bk button, .bk > a.btn { grid-column: 1 / -1; justify-self: start; }
+}

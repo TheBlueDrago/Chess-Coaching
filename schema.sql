@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   reason TEXT,
   pay_ref TEXT,                              -- Stripe payment intent, for refunds
   reminded INTEGER NOT NULL DEFAULT 0,       -- 1 once the 3 hour reminder email went out
+  plan TEXT,                                 -- the coach's practice plan after the lesson
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS bookings_date ON bookings(date);
@@ -142,3 +143,4 @@ CREATE TABLE IF NOT EXISTS site_passes (
   created_at TEXT NOT NULL
 );
 -- ALTER TABLE bookings ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0;  lesson reminder email (applied 2026-12-08)
+-- ALTER TABLE bookings ADD COLUMN plan TEXT;  coach's practice plan after a lesson (applied 2026-12-08)
