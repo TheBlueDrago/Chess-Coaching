@@ -190,11 +190,11 @@ page({ file: "play.html", title: "Play the bots", desc: "Members can play five c
     <div class="app-wrap" id="gate"></div>` });
 
 /* ---------- courses ---------- */
-page({ file: "courses.html", title: "Courses", desc: "Chess courses on tactics, openings and endgames.", on: "courses.html", board: true, scripts: ["js/engine.js", "js/board.js", "js/courses.js"], body: `
+page({ file: "courses.html", title: "Courses", desc: "Chess courses on tactics, openings and endgames: video lessons, quizzes and practice.", on: "courses.html", board: true, scripts: ["js/engine.js", "js/board.js", "js/lessonvideo.js", "js/courses.js"], body: `
     <div class="app-wrap">
       <div id="flash"></div>
       <div id="listView">
-        <div class="app-head"><h1>Courses</h1><p>Learn at your own pace with interactive lessons. Anyone with an account can buy a course. Starter members pay half price, and Master includes every course.</p></div>
+        <div class="app-head"><h1>Courses</h1><p>Every lesson is a short video, a quiz and practice on the board, like a real chess class. Anyone with an account can buy a course. Starter members pay half price, and Master includes every course.</p></div>
         <div class="course-list" id="courseList"><p class="muted">Loading...</p></div>
       </div>
       <div id="readView" hidden>
@@ -247,6 +247,9 @@ page({ file: "admin.html", title: "Coach dashboard", desc: "Coach dashboard.", s
           <form class="inline-form" id="hwForm"><input name="email" type="email" placeholder="Student email" required><input name="title" placeholder="Title, like Forks practice" maxlength="80"><input name="count" type="number" min="1" max="20" value="5" title="Number of puzzles"><input name="rating" type="number" min="400" max="2400" step="50" placeholder="Rating (blank: theirs)"><select name="kind"><option value="all">Both kinds</option><option value="mate">Checkmates</option><option value="win">Win material</option></select><input name="note" placeholder="Note for the student" maxlength="300"><button class="btn btn-gold btn-sm">Send homework</button></form>
           <div class="table-wrap"><table class="admin-table" id="hwTable"></table></div>
           <div class="table-wrap" style="margin-top:14px"><table class="admin-table" id="qzTable"></table></div></section>
+        <section class="panel" id="lvPanel"><h2>Lesson videos</h2><p>Every lesson already has a board video that plays by itself. To use your own video instead, upload it to YouTube (Unlisted is fine), paste the link here, and it plays in that lesson. Leave the link empty and save to go back to the board video.</p>
+          <form class="inline-form" id="lvForm"><select name="course" id="lvCourse" aria-label="Course"></select><select name="lesson" id="lvLesson" aria-label="Lesson"></select><input name="url" placeholder="YouTube link" maxlength="200"><button class="btn btn-gold btn-sm">Save video</button></form>
+          <div class="table-wrap"><table class="admin-table" id="lvTable"></table></div></section>
         <section class="panel"><h2>Students</h2><div class="table-wrap"><table class="admin-table" id="userTable"></table></div></section>
         <p class="form-err" id="adminMsg"></p>
       </div>

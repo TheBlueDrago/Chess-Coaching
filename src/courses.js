@@ -122,3 +122,7 @@ COURSES.push({
 
 // practice drills (checked by tools/check-drills.cjs) hang off the lesson with the same title
 for (const course of COURSES) for (const l of course.lessons) if (DRILLS[l.title]) l.drills = DRILLS[l.title];
+
+// every lesson gets its idea questions (the page adds "find the move" questions on the board)
+import { QUIZ } from "./course-quiz.js";
+for (const course of COURSES) for (const l of course.lessons) l.quiz = QUIZ[l.title] || [];

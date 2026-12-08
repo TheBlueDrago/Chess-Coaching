@@ -95,3 +95,12 @@ CREATE TABLE IF NOT EXISTS course_progress (user_id INTEGER NOT NULL, course TEX
 -- classroom quiz scores, and homework the coach assigns (items = puzzle numbers, progress = {index: true/false})
 CREATE TABLE IF NOT EXISTS quiz_results (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, room TEXT, title TEXT, score INTEGER, total INTEGER, at TEXT);
 CREATE TABLE IF NOT EXISTS assignments (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, title TEXT, note TEXT, items TEXT, total INTEGER, score INTEGER DEFAULT 0, progress TEXT, due TEXT, done_at TEXT, created_at TEXT);
+
+-- the coach's own lesson videos (YouTube ids), shown in place of the board video
+CREATE TABLE IF NOT EXISTS lesson_videos (
+  course TEXT NOT NULL,
+  lesson INTEGER NOT NULL,
+  yt TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (course, lesson)
+);

@@ -605,8 +605,11 @@ export default {
         if (!c) return err("Course not found.", 404);
         const u = user, ok = u && ((planActive(u) && u.plan === "master") || (await env.DB.prepare("SELECT 1 FROM courses_owned WHERE user_id = ? AND course = ?").bind(u.id, c.id).first()));
         // not bought yet: the first lesson is a free preview, the rest show only their titles
-        if (!ok) return json({ preview: true, course: { ...c, lessons: c.lessons.map((l, i) => (i === 0 ? l : { title: l.title, type: l.type, locked: true })) } });
-        return json({ course: c });
+        // the coach's own videos (YouTube links) play in place of the board video
+        const vids = {}; for (const r of (await env.DB.prepare("SELECT lesson, yt FROM lesson_videos WHERE course = ?").bind(c.id).all()).results) vids[r.lesson] = r.yt;
+        const withVid = (l, i) => (vids[i] ? { ...l, video: vids[i] } : l);
+        if (!ok) return json({ preview: true, course: { ...c, lessons: c.lessons.map((l, i) => (i === 0 ? withVid(l, i) : { title: l.title, type: l.type, locked: true })) } });
+        return json({ course: { ...c, lessons: c.lessons.map(withVid) } });
       }
 
       /* ----- coach tools ----- */
@@ -616,6 +619,20 @@ export default {
           const room = String(body.room || ""); if (!/^[bm]\d+$/.test(room) || !(await classInfo(env, room))) return err("Unknown class.");
           const e = Date.now() + 6 * 3600e3;
           return json({ room, e, t: await coachToken(env, room, e) });
+        }
+        if (route === "GET /api/admin/lesson-videos") {
+          const rows = (await env.DB.prepare("SELECT course, lesson, yt FROM lesson_videos ORDER BY course, lesson").all()).results;
+          return json({ courses: COURSES.map((c) => ({ id: c.id, title: c.title, lessons: c.lessons.map((l) => l.title) })), videos: rows });
+        }
+        if (route === "POST /api/admin/lesson-video") {
+          const c = COURSES.find((x) => x.id === String(body.course || "")); if (!c) return err("Pick a course.");
+          const i = Math.floor(+body.lesson); if (!(i >= 0 && i < c.lessons.length)) return err("Pick a lesson.");
+          const link = String(body.url || "").trim();
+          if (!link) { await env.DB.prepare("DELETE FROM lesson_videos WHERE course = ? AND lesson = ?").bind(c.id, i).run(); return json({ ok: true, removed: true }); }
+          const m = link.match(/^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[?&#/].*)?$/);
+          if (!m) return err("Paste a YouTube link, like https://youtu.be/abc123XYZ_0. Unlisted videos work.");
+          await env.DB.prepare("INSERT INTO lesson_videos (course, lesson, yt, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(course, lesson) DO UPDATE SET yt = excluded.yt, updated_at = excluded.updated_at").bind(c.id, i, m[1], nowISO()).run();
+          return json({ ok: true, yt: m[1] });
         }
         if (route === "POST /api/admin/assign") {
           const em = cleanEmail(body.email), u = await env.DB.prepare("SELECT id, name, puzzle_rating FROM users WHERE email = ?").bind(em).first();

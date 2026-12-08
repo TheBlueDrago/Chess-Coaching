@@ -52,6 +52,23 @@
     e.preventDefault(); const f = Object.fromEntries(new FormData(hwForm).entries());
     try { const r = await call("/api/admin/assign", f); say("Homework sent to " + r.name + ": " + r.total + " puzzles."); hwForm.reset(); load(); } catch (x) { say(x.message); }
   });
+  // lesson videos: the coach's own YouTube videos in place of the board videos
+  let LV = null;
+  async function loadVideos() {
+    const tb = byId("lvTable"); if (!tb) return;
+    try { LV = await call("/api/admin/lesson-videos"); } catch (e) { return; }
+    const cs = byId("lvCourse"), keep = cs.value;
+    cs.innerHTML = LV.courses.map((c) => `<option value="${c.id}">${esc(c.title)}</option>`).join(""); if (keep) cs.value = keep;
+    fillLessons();
+    tb.innerHTML = LV.videos.length ? `<tr><th>Course</th><th>Lesson</th><th>Video</th><th></th></tr>` + LV.videos.map((v) => { const c = LV.courses.find((x) => x.id === v.course); return `<tr><td>${esc(c ? c.title : v.course)}</td><td>${v.lesson + 1}. ${esc(c ? c.lessons[v.lesson] || "" : "")}</td><td><a href="https://youtu.be/${encodeURIComponent(v.yt)}" target="_blank" rel="noopener">youtu.be/${esc(v.yt)}</a></td><td><button class="btn btn-ghost btn-sm" type="button" data-lvdel="${v.course}|${v.lesson}">Remove</button></td></tr>`; }).join("") : `<tr><td class="muted">No videos of your own yet. Students see the board videos.</td></tr>`;
+    tb.querySelectorAll("[data-lvdel]").forEach((b) => (b.onclick = async () => { const [course, lesson] = b.dataset.lvdel.split("|"); try { await call("/api/admin/lesson-video", { course, lesson: +lesson, url: "" }); say("Video removed. That lesson shows the board video again."); loadVideos(); } catch (x) { say(x.message); } }));
+  }
+  function fillLessons() { const c = LV && LV.courses.find((x) => x.id === byId("lvCourse").value); byId("lvLesson").innerHTML = c ? c.lessons.map((t, i) => `<option value="${i}">${i + 1}. ${esc(t)}</option>`).join("") : ""; }
+  if (byId("lvCourse")) byId("lvCourse").onchange = fillLessons;
+  if (byId("lvForm")) byId("lvForm").addEventListener("submit", async (e) => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(byId("lvForm")).entries());
+    try { const r = await call("/api/admin/lesson-video", { course: f.course, lesson: +f.lesson, url: f.url }); say(r.removed ? "Video removed. That lesson shows the board video again." : "Saved. The lesson now plays your video."); byId("lvForm").url.value = ""; loadVideos(); } catch (x) { say(x.message); }
+  });
   const wire = (el) => el.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => act(+x.dataset.id, x.dataset.a)));
   function drawDash() {
     const t = today(), live = D.bookings.filter((b) => b.status !== "canceled"), up = live.filter((b) => b.date >= t && b.status !== "done");
@@ -102,6 +119,7 @@
     try { d = await call("/api/admin/overview"); } catch (e) { byId("keyErr").textContent = e.message; byId("adminBody").hidden = true; byId("keyPanel").hidden = false; return; }
     sessionStorage.setItem("rf-admin", KEY);
     byId("keyPanel").hidden = true; byId("adminBody").hidden = false;
+    if (!LV) loadVideos();
     D = d; drawDash(); drawHomework(d);
     const live = d.bookings.filter((b) => b.status !== "canceled");
     byId("bkTable").innerHTML = `<tr><th>When (CT)</th><th>Student</th><th>Lesson</th><th>Status</th><th></th></tr>` + (live.length ? live.map((b) => `<tr>
