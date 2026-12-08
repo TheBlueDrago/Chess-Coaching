@@ -542,6 +542,19 @@ export default {
         await env.DB.prepare("DELETE FROM login_fails WHERE email IN (?, ?)").bind(email, "t:" + email).run();
         return json({ ok: true }, 200, { "set-cookie": await startSession(env, u.id) });
       }
+      if (route === "POST /api/account/password") { // change the password while signed in (Google accounts can add one)
+        const u = need(), next = String(body.next || "");
+        if (u.pass_hash) {
+          const fails = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_fails WHERE email = ? AND ts > ?").bind(u.email, Date.now() - 15 * 60 * 1000).first();
+          if (fails.n >= 8) return err("Too many tries. Please wait 15 minutes and try again.", 429);
+          if (!safeEqual(await hashPass(String(body.current || ""), u.salt), u.pass_hash)) { await env.DB.prepare("INSERT INTO login_fails (email, ts) VALUES (?, ?)").bind(u.email, Date.now()).run(); return err("Your current password is not right.", 401); }
+        }
+        if (next.length < 8) return err("Your new password needs at least 8 characters.");
+        const salt = randHex(16), hash = await hashPass(next, salt);
+        await env.DB.prepare("UPDATE users SET pass_hash = ?, salt = ? WHERE id = ?").bind(hash, salt, u.id).run();
+        await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(u.id).run(); // signs out every other device
+        return json({ ok: true }, 200, { "set-cookie": await startSession(env, u.id) });
+      }
       if (route === "POST /api/teacher/login") {
         const email = cleanEmail(body.email), pass = String(body.password || ""), key = "t:" + email;
         const fails = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_fails WHERE email = ? AND ts > ?").bind(key, Date.now() - 15 * 60 * 1000).first();

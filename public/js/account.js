@@ -131,6 +131,13 @@
   }
   loadDash().catch(() => {});
 
+  // change the password (Google accounts can add one)
+  if (!u.hasPassword) { byId("pwCurL").hidden = true; document.querySelector(".pw-acct summary").textContent = "Add a password"; }
+  byId("pwForm2").addEventListener("submit", async (e) => {
+    e.preventDefault(); const er = byId("pwErr"); er.textContent = ""; er.classList.remove("ok-msg");
+    try { await api("/api/account/password", { current: byId("pwCur").value, next: byId("pwNew").value }); byId("pwCur").value = byId("pwNew").value = ""; er.textContent = "Saved. Other devices are signed out."; er.classList.add("ok-msg"); u.hasPassword = true; byId("pwCurL").hidden = false; }
+    catch (x) { er.textContent = x.message; }
+  });
   // delete the account (password, or type DELETE for Google accounts)
   if (!u.hasPassword) { byId("delPassL").hidden = true; byId("delTypeL").hidden = false; }
   byId("delForm").addEventListener("submit", async (e) => {

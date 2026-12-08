@@ -498,3 +498,6 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .del-form input { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-dark); background: rgba(0, 0, 0, .25); color: inherit; font: inherit; }
 .btn-danger { background: #a8412f; color: #fff; border: 0; justify-self: start; }
 .btn-danger:hover { background: #bd4c38; }
+.form-err.ok-msg { color: #8fd09f; }
+.pw-acct + .del-acct { margin-top: 6px; }
+.del-form { padding-bottom: 14px; }

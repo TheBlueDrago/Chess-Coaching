@@ -107,6 +107,11 @@ page({ file: "account.html", title: "My dashboard", desc: "Your Royal Fork Chess
           <section class="panel"><h2>Train</h2><div class="quick" id="quick"></div></section>
           <section class="panel"><h2>Class quiz scores</h2><div class="bk-list" id="qzList"><p class="muted">Loading...</p></div></section>
           <section class="panel"><h2>Account</h2><p id="acctEmail" class="muted"></p><button class="btn btn-ghost btn-sm" id="logoutBtn">Log out</button>
+            <details class="del-acct pw-acct"><summary>Change password</summary>
+              <form id="pwForm2" class="del-form"><label id="pwCurL">Current password<input type="password" id="pwCur" autocomplete="current-password"></label>
+                <label>New password (at least 8 characters)<input type="password" id="pwNew" autocomplete="new-password" minlength="8"></label>
+                <p class="form-err" id="pwErr" role="alert"></p>
+                <button class="btn btn-gold btn-sm" type="submit" style="justify-self:start">Save new password</button></form></details>
             <details class="del-acct"><summary>Delete my account</summary>
               <form id="delForm" class="del-form"><p class="muted">This deletes the account and everything saved with it: lessons, practice plans, homework, puzzle rating and courses. It cannot be undone. Upcoming lessons must be canceled first, and a paid membership canceled.</p>
                 <label id="delPassL">Password<input type="password" id="delPass" autocomplete="current-password"></label>

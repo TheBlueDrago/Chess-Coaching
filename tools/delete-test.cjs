@@ -1,4 +1,4 @@
-// Deleting an account against a LOCAL server with the site open:
+// Changing the password and deleting an account against a LOCAL server with the site open:
 //   npx wrangler dev --port 8799 --var MAINTENANCE:0   then   node tools/delete-test.cjs http://localhost:8799
 const { execSync } = require("child_process");
 const BASE = process.argv[2] || "http://localhost:8799", KEY = process.argv[3] || "local-test-key-123", CC = __dirname + "/..";
@@ -19,11 +19,18 @@ const rows = (sql) => JSON.parse(execSync(`npx wrangler d1 execute royal-fork-co
   const blocked = await A("/api/account/delete", { password: "password123" });
   ok(blocked.status === 400 && /upcoming lesson/.test(blocked.error), "an upcoming lesson must be canceled first");
   await K("/api/admin/booking", { id: b.id, action: "cancel", reason: "test" });
-  const gone = await A("/api/account/delete", { password: "password123" });
+  // change password while signed in
+  const B = client(); await B("/api/login", { email, password: "password123" });
+  ok((await A("/api/account/password", { current: "nope-nope", next: "newpass456" })).status === 401, "changing the password needs the current one");
+  ok((await A("/api/account/password", { current: "password123", next: "short" })).status === 400, "the new password needs 8 characters");
+  ok((await A("/api/account/password", { current: "password123", next: "newpass456" })).ok && (await A("/api/me")).user, "password changed, still signed in here");
+  ok((await B("/api/me")).user === null, "other devices are signed out");
+  ok((await client()("/api/login", { email, password: "password123" })).status === 401 && (await client()("/api/login", { email, password: "newpass456" })).ok, "the new password works, the old one does not");
+  const gone = await A("/api/account/delete", { password: "newpass456" });
   ok(gone.ok, "the account is deleted");
   ok((await A("/api/me")).user === null, "signed out after deleting");
   ok(!rows(`SELECT id FROM users WHERE email = '${email}'`).length, "the user row is gone");
   ok(!rows(`SELECT id FROM bookings WHERE id = ${b.id}`).length, "their lessons are gone");
-  ok((await client()("/api/login", { email, password: "password123" })).status === 401, "cannot log in again");
+  ok((await client()("/api/login", { email, password: "newpass456" })).status === 401, "cannot log in again");
   console.log(fails ? `${fails} FAILED` : "DELETE CHECKS PASSED"); process.exit(fails ? 1 : 0);
 })();
