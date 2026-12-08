@@ -163,6 +163,18 @@
     const links = [...byId("pfLinks").querySelectorAll(".link-row")].map((r) => ({ label: r.querySelector(".lk-label").value.trim(), url: r.querySelector(".lk-url").value.trim() })).filter((l) => l.label || l.url);
     try { await call("/api/admin/profile", { bio: byId("pfBio").value, links }); say("Your profile is saved."); } catch (x) { say(x.message); }
   });
+  // maintenance passes (owner only)
+  async function loadPasses() {
+    try {
+      const r = await call("/api/admin/passes");
+      byId("passInfo").innerHTML = (r.maintenance ? "The site is <b>closed for maintenance</b> right now. " : "The site is <b>open to everyone</b> right now. ") + `<b>${r.passes}</b> browser${r.passes === 1 ? " has" : "s have"} a pass.`;
+    } catch (e) { byId("passInfo").textContent = e.message; }
+  }
+  byId("passRevoke").onclick = async () => {
+    if (!confirm("Take back every pass? Everyone except signed-in coaches will see the maintenance page until they type the admin key again.")) return;
+    try { const r = await call("/api/admin/passes/revoke", {}); byId("passMsg").textContent = `Done: took back ${r.removed} pass${r.removed === 1 ? "" : "es"}.`; loadPasses(); }
+    catch (e) { byId("passMsg").textContent = e.message; }
+  };
   async function load(quiet) {
     let d;
     try { d = await call("/api/admin/overview"); } catch (e) { if (!quiet) byId("keyErr").textContent = e.message; byId("adminBody").hidden = true; byId("keyPanel").hidden = false; return; }
@@ -170,6 +182,7 @@
     if (!W) call("/api/admin/whoami").then(setupWho).catch(() => {});
     byId("keyPanel").hidden = true; byId("adminBody").hidden = false;
     if (!LV && d.boss) loadVideos();
+    if (d.boss) loadPasses();
     D = d; drawDash(); drawHomework(d);
     const live = d.bookings.filter((b) => b.status !== "canceled");
     byId("bkTable").innerHTML = `<tr><th>When (CT)</th><th>Student</th><th>Lesson</th><th>Status</th><th></th></tr>` + (live.length ? live.map((b) => `<tr>

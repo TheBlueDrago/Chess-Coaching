@@ -423,3 +423,5 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .ch-more { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .9rem; color: var(--muted-light); }
 .ch-more a { color: var(--gold-2); font-weight: 600; }
 .code-step input[name=code]::placeholder { letter-spacing: normal; font-size: 1rem; font-weight: 500; }
+.owner-done { text-align: center; } .owner-done h2 { margin: 0; } .owner-done p { margin: 0 0 6px; }
+.who-note { grid-column: 1 / -1; }

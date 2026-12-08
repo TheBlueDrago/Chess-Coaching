@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reset your password | Royal Fork Chess Coaching</title>
+  <meta name="description" content="Pick a new password for your Royal Fork Chess Coaching account.">
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="pages.css">
+</head>
+<body class="app-page">
+  <header class="nav">
+    <a class="brand" href="index.html" aria-label="Royal Fork Chess Coaching home"><img class="brand-logo" src="logo.svg" width="32" height="32" alt=""><span>Royal Fork Chess Coaching</span></a>
+    <button class="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
+    <nav class="nav-links">
+      <a href="book.html">Book</a>
+      <a href="puzzles.html">Puzzles</a>
+      <a href="play.html">Bots</a>
+      <a href="coaches.html">Coaches</a>
+      <a href="courses.html">Courses</a>
+      <span class="nav-account" data-account></span>
+    </nav>
+  </header>
+  <main class="app-main">
+
+    <div class="auth">
+      <h1>Reset your password</h1>
+      <p>Type your email and a new password. We will email you a 6 digit code to make sure it is you.</p>
+      <form class="form" id="resetForm" novalidate>
+        <label>Email<input name="email" type="email" autocomplete="email" required></label>
+        <label>New password<input name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters"></label>
+        <p class="form-err" id="formErr" role="alert"></p>
+        <button class="btn btn-gold" type="submit">Email me a code</button>
+        <p class="alt">Remembered it? <a href="login.html">Log in</a></p>
+      </form>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <a class="brand" href="index.html"><img class="brand-logo" src="logo.svg" width="28" height="28" alt=""><span>Royal Fork Chess Coaching</span></a>
+      <nav><a href="index.html">Home</a><a href="assessment.html">Assessment</a><a href="book.html">Book</a><a href="terms.html">Terms of Service</a></nav>
+      <small>&copy; <span data-year></span> Royal Fork Chess Coaching</small>
+    </div>
+  </footer>
+  <script src="js/config.js"></script>
+  <script src="js/site.js"></script>
+  <script src="js/codestep.js"></script>
+  <script src="js/reset.js"></script>
+</body>
+</html>

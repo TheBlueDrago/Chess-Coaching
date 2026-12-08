@@ -133,3 +133,10 @@ CREATE TABLE IF NOT EXISTS email_codes (
   used INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS email_codes_email ON email_codes (email, purpose);
+
+-- maintenance passes: a browser that entered the ADMIN_KEY at /__owner/vidishistuff (kept until the owner takes them back)
+CREATE TABLE IF NOT EXISTS site_passes (
+  token TEXT PRIMARY KEY,
+  key_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);

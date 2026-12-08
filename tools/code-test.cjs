@@ -51,6 +51,22 @@ function client() {
   r = await W("/api/signup", { ...kid, email: e2, code: CODE });
   ok(r.status === 401 && !r.cookie, "after 5 wrong codes even the right one is refused");
 
+  // forgot password
+  const R = client();
+  r = await R("/api/reset", { email, password: "short" });
+  ok(r.status === 400, "reset: a short new password is refused");
+  r = await R("/api/reset", { email, password: "newpass456" });
+  ok(r.needCode && !r.cookie, "reset asks for the emailed code");
+  r = await R("/api/reset", { email, password: "newpass456", code: "123123" });
+  ok(r.status === 401 && !r.cookie, "reset with a wrong code is refused");
+  r = await R("/api/reset", { email, password: "newpass456", code: CODE });
+  ok(r.ok && r.cookie, "reset with the code sets the new password");
+  ok((await L("/api/me")).user === null, "reset signs out the old sessions");
+  ok((await client()("/api/login", { email, password: "password123" })).status === 401, "the old password no longer works");
+  ok((await client()("/api/login", { email, password: "newpass456" })).needCode, "the new password works (then the code)");
+  r = await client()("/api/reset", { email: "nobody" + st + "@example.com", password: "newpass456" });
+  ok(r.needCode, "an email with no account gets the same answer");
+
   // teacher log in
   const te = `tcode${st}@example.com`, T = client();
   db(`INSERT INTO users (email, name, pass_hash, salt, created_at) VALUES ('${te}', 'Code Coach', '!', '', '2026-01-01')`);

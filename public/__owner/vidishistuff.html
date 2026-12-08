@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Owner | Royal Fork Chess Coaching</title>
+  <meta name="description" content="Owner access for Royal Fork Chess Coaching."><meta name="robots" content="noindex">
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="pages.css">
+</head>
+<body class="app-page">
+  <header class="nav">
+    <a class="brand" href="index.html" aria-label="Royal Fork Chess Coaching home"><img class="brand-logo" src="logo.svg" width="32" height="32" alt=""><span>Royal Fork Chess Coaching</span></a>
+    <button class="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
+    <nav class="nav-links">
+      <a href="book.html">Book</a>
+      <a href="puzzles.html">Puzzles</a>
+      <a href="play.html">Bots</a>
+      <a href="coaches.html">Coaches</a>
+      <a href="courses.html">Courses</a>
+      <span class="nav-account" data-account></span>
+    </nav>
+  </header>
+  <main class="app-main">
+
+    <div class="auth">
+      <p class="eyebrow">Owner</p><h1>Owner access</h1>
+      <p id="ownerIntro">Type the admin key to open the whole site on this browser, even while it is closed for maintenance. It stays open on this browser until the owner takes every pass back.</p>
+      <form class="form" id="ownerForm" novalidate>
+        <label>Admin key<input name="key" type="password" autocomplete="current-password" required></label>
+        <p class="form-err" id="formErr" role="alert"></p>
+        <button class="btn btn-gold" type="submit">Enter</button>
+        <p class="alt">A coach? <a href="__teacher/teacherlogin">Teacher sign-in</a></p>
+      </form>
+      <div class="form owner-done" id="ownerDone" hidden>
+        <h2>This browser has a pass</h2>
+        <p>You can use the whole site here, even during maintenance.</p>
+        <a class="btn btn-gold" href="index.html">Open the site</a>
+        <a class="btn btn-ghost" href="__teacher/teacherlogin">Coach dashboard</a>
+      </div>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <a class="brand" href="index.html"><img class="brand-logo" src="logo.svg" width="28" height="28" alt=""><span>Royal Fork Chess Coaching</span></a>
+      <nav><a href="index.html">Home</a><a href="assessment.html">Assessment</a><a href="book.html">Book</a><a href="terms.html">Terms of Service</a></nav>
+      <small>&copy; <span data-year></span> Royal Fork Chess Coaching</small>
+    </div>
+  </footer>
+  <script src="js/config.js"></script>
+  <script src="js/site.js"></script>
+  <script src="js/owner.js"></script>
+</body>
+</html>

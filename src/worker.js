@@ -347,10 +347,34 @@ function pickPuzzles(count, rating, kind) {
 }
 const puzzleItem = (i) => { const x = PUZZLES[i], side = x.fen.split(" ")[1] === "w" ? "White" : "Black"; return { fen: x.fen, line: x.line, mate: x.mate || 0, answers: x.answers || [], task: x.mate ? side + " to move. Checkmate in " + ["one", "two", "three", "four"][x.mate - 1] + "." : side + " to move and win material." }; };
 
+/* ---------------- maintenance ----------------
+   MAINTENANCE = "1" (wrangler.toml) shows the maintenance page to everyone except:
+   coaches signed in, and browsers holding a pass. A pass comes from entering the ADMIN_KEY at
+   /__owner/vidishistuff and lasts until the owner takes every pass back (or changes ADMIN_KEY). */
+const PASS = "rf_pass";
+const OPEN_IN_MAINTENANCE = /^\/reset(\.html)?$|^\/(__owner\/|__teacher\/|api\/(owner\/pass|teacher\/login|me|logout|reset|stripe\/webhook|auth\/google)(?=\/|$))|\.(css|js|svg|png|jpe?g|webp|ico|woff2?|txt|xml|webmanifest)$/;
+async function hasPass(req, env) {
+  const t = cookie(req, PASS);
+  if (!t || !/^[a-f0-9]{64}$/.test(t) || !env.ADMIN_KEY) return false;
+  const row = await env.DB.prepare("SELECT key_hash FROM site_passes WHERE token = ?").bind(t).first();
+  return !!row && row.key_hash === (await sha("pass:" + env.ADMIN_KEY));
+}
+async function maintenanceGate(req, env, url) {
+  const p = url.pathname;
+  if (OPEN_IN_MAINTENANCE.test(p)) return null;
+  if (env.ADMIN_KEY && safeEqual(req.headers.get("x-admin-key"), env.ADMIN_KEY)) return null;
+  if (await hasPass(req, env)) return null;
+  if (await teacherOf(env, await currentUser(req, env))) return null;
+  if (p.startsWith("/api/")) return err("Royal Fork Chess Coaching is closed for a short while to make it better. Please come back soon.", 503, { maintenance: true });
+  const page = await env.ASSETS.fetch(new Request(url.origin + "/maintenance"));
+  return new Response(page.body, { status: 503, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "retry-after": "3600" } });
+}
+
 export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(sweep(env)); },
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname;
+    if (env.MAINTENANCE === "1") { const closed = await maintenanceGate(req, env, url); if (closed) return closed; }
     if (!p.startsWith("/api/")) return env.ASSETS.fetch(req);
     try {
       if (req.method === "POST" && p !== "/api/stripe/webhook") {
@@ -470,6 +494,36 @@ export default {
         if (!ok) { await env.DB.prepare("INSERT INTO login_fails (email, ts) VALUES (?, ?)").bind(email, Date.now()).run(); return err("That email and password do not match.", 401); }
         await env.DB.prepare("DELETE FROM login_fails WHERE email = ?").bind(email).run();
         { const c = await needCode(env, email, "login", body.code); if (c) return c; }
+        return json({ ok: true }, 200, { "set-cookie": await startSession(env, u.id) });
+      }
+      // the owner's page (/__owner/vidishistuff): the ADMIN_KEY gives this browser a pass for good
+      if (route === "POST /api/owner/pass") {
+        const ip = "o:" + (req.headers.get("cf-connecting-ip") || "x");
+        const fails = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_fails WHERE email = ? AND ts > ?").bind(ip, Date.now() - 15 * 60 * 1000).first();
+        if (fails.n >= 8) return err("Too many tries. Please wait 15 minutes and try again.", 429);
+        if (!env.ADMIN_KEY) return err("The admin key has not been set yet.", 503);
+        if (!safeEqual(String(body.key || ""), env.ADMIN_KEY)) { await env.DB.prepare("INSERT INTO login_fails (email, ts) VALUES (?, ?)").bind(ip, Date.now()).run(); return err("That is not the right key.", 401); }
+        await env.DB.prepare("DELETE FROM login_fails WHERE email = ?").bind(ip).run();
+        const t = randHex(32);
+        await env.DB.prepare("INSERT INTO site_passes (token, key_hash, created_at) VALUES (?, ?, ?)").bind(t, await sha("pass:" + env.ADMIN_KEY), nowISO()).run();
+        return json({ ok: true }, 200, { "set-cookie": `${PASS}=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=315360000` });
+      }
+      if (route === "GET /api/owner/pass") return json({ pass: await hasPass(req, env), maintenance: env.MAINTENANCE === "1" });
+      // forgot password: new password + the code sent to the email (only once email works)
+      if (route === "POST /api/reset") {
+        const email = cleanEmail(body.email), pass = String(body.password || "");
+        if (!validEmail(email)) return err("Please enter a valid email.");
+        if (pass.length < 8) return err("Your new password needs at least 8 characters.");
+        if (!env.RESEND_API_KEY && !env.TEST_EMAIL_CODE) return err("Resetting a password by email is not switched on yet. Please ask your coach for help.", 503);
+        const u = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
+        // no account: answer the same way, so this can't be used to find out who has one
+        if (!u) return body.code ? err("That code is not right. Check the email and try again.", 401, { needCode: true }) : json({ needCode: true, sentTo: email });
+        { const c = await needCode(env, email, "reset", body.code); if (c) return c; }
+        const salt = randHex(16), hash = await hashPass(pass, salt);
+        await env.DB.prepare("UPDATE users SET pass_hash = ?, salt = ? WHERE id = ?").bind(hash, salt, u.id).run();
+        await env.DB.prepare("UPDATE teachers SET start_pw = 0 WHERE user_id = ?").bind(u.id).run();
+        await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(u.id).run();
+        await env.DB.prepare("DELETE FROM login_fails WHERE email IN (?, ?)").bind(email, "t:" + email).run();
         return json({ ok: true }, 200, { "set-cookie": await startSession(env, u.id) });
       }
       if (route === "POST /api/teacher/login") {
@@ -897,6 +951,14 @@ export default {
           const hit = (await env.DB.prepare(`SELECT b.* FROM bookings b WHERE b.date = ? AND b.status IN ('requested','confirmed','paid')${scope}`).bind(date).all()).results;
           for (const b of hit) await cancelBooking(env, b, "Canceled by the coach: " + reason, true);
           return json({ ok: true, canceled: hit.length });
+        }
+        if (route === "GET /api/admin/passes") { const no = bossOnly(); if (no) return no;
+          const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM site_passes").first();
+          return json({ passes: n.n, maintenance: env.MAINTENANCE === "1" });
+        }
+        if (route === "POST /api/admin/passes/revoke") { const no = bossOnly(); if (no) return no;
+          const r2 = await env.DB.prepare("DELETE FROM site_passes").run();
+          return json({ ok: true, removed: r2.meta.changes || 0 });
         }
         if (route === "POST /api/admin/sweep") return bossOnly() || json({ ok: true, changed: await sweep(env) });
       }

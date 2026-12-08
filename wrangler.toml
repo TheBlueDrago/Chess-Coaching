@@ -17,12 +17,15 @@ keep_vars = true
 HOURS = "10:00-18:00"
 # Course price in cents before discounts (Starter pays half, Master is included)
 COURSE_PRICE_CENTS = "2000"
+# "1" = maintenance: everyone sees the maintenance page except coaches and browsers with an owner pass
+# (enter the ADMIN_KEY at /__owner/vidishistuff). "0" = open to everyone. Deploy after changing it.
+MAINTENANCE = "1"
 
 [assets]
 directory = "./public"
 not_found_handling = "404-page"
 binding = "ASSETS"
-run_worker_first = ["/api/*"]
+run_worker_first = true
 
 [[d1_databases]]
 binding = "DB"
