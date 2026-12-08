@@ -126,6 +126,9 @@
     // fill in the student and parent from last time (or the account's name and age)
     let saved = {}; try { saved = JSON.parse(localStorage.getItem("rf-who") || "{}"); } catch (e) {}
     const u = ME && ME.user;
+    if (u && !saved.parentName) { // a new device: use the details from the last booking
+      try { const last = ((await api("/api/bookings")).bookings || []).filter((x) => x.parent_name).pop(); if (last) saved = { studentName: last.student_name, studentAge: last.student_age, parentName: last.parent_name, parentPhone: last.parent_phone }; } catch (e) {}
+    }
     byId("sName").value = saved.studentName || (u && u.name) || "";
     byId("sAge").value = saved.studentAge || (u && u.age) || "";
     byId("pName").value = saved.parentName || ""; byId("pPhone").value = saved.parentPhone || "";
