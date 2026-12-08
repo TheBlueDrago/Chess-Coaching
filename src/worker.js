@@ -60,11 +60,19 @@ function hours(env) { const [a, b] = String(env.HOURS || "10:00-18:00").split("-
 const planActive = (u) => u && u.plan !== "none" && PLANS[u.plan] && u.plan_until && u.plan_until >= nowCT().date;
 
 /* ---------------- email (optional: needs RESEND_API_KEY) ---------------- */
+const SITE = "https://royalfork.thebluedragonstriker.workers.dev";
+// every email: a dark header with the gold knight, the message on a light card, a small footer
+const mailHTML = (html) => `<div style="background:#efe8dc;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;border-collapse:collapse">
+<tr><td style="background:#14110f;border-radius:14px 14px 0 0;padding:16px 22px"><a href="${SITE}" style="text-decoration:none"><img src="${SITE}/email-logo.png" width="40" height="40" alt="" style="vertical-align:middle;border:0"><span style="color:#f7f2ea;font:bold 18px Georgia,serif;vertical-align:middle;margin-left:10px">Royal Fork Chess Coaching</span></a></td></tr>
+<tr><td style="background:#ffffff;padding:24px 22px;font-size:15px;line-height:1.6;color:#2b2420">${html}</td></tr>
+<tr><td style="background:#f7f2ea;border-radius:0 0 14px 14px;padding:12px 22px;font-size:12px;color:#8a7d70">Royal Fork Chess Coaching &middot; <a href="${SITE}" style="color:#8a5f1d">royalfork</a></td></tr>
+</table></div>`;
 async function mail(env, to, subject, html) {
   if (!env.RESEND_API_KEY || !to) return false;
   try {
     const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: "Bearer " + env.RESEND_API_KEY, "content-type": "application/json" },
-      body: JSON.stringify({ from: env.MAIL_FROM || "Royal Fork Chess Coaching <onboarding@resend.dev>", to: [to], subject, html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#2b2420">${html}<p style="color:#8a7d70;font-size:13px">Royal Fork Chess Coaching</p></div>` }) });
+      body: JSON.stringify({ from: env.MAIL_FROM || "Royal Fork Chess Coaching <onboarding@resend.dev>", to: [to], subject, html: mailHTML(html) }) });
     return r.ok;
   } catch (e) { return false; }
 }
