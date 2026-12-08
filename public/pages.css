@@ -447,3 +447,4 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .trainer.hw-missing { grid-template-columns: minmax(0, 520px); justify-content: center; } .trainer [hidden] { display: none !important; }
 .pick-first { flex: 1; padding: 22px 18px; border: 1.5px dashed var(--line-dark); border-radius: 14px; text-align: center; color: var(--muted-light); }
 .coach-top > .panel { margin-top: 0; } .grid2 + .panel, .panel + .grid2, .grid2 + .grid2, .coach-top + .panel, .coach-top + .grid2 { margin-top: 18px; }
+.app-head.nf p { margin-left: auto; margin-right: auto; }
