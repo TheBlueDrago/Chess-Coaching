@@ -1038,6 +1038,17 @@ async function handle(req, env) {
           return json({ ok: true, removed: r2.meta.changes || 0 });
         }
         if (route === "POST /api/admin/sweep") return bossOnly() || json({ ok: true, changed: await sweep(env) });
+        if (route === "GET /api/admin/checklist") { // owner only: which launch steps are done (yes or no only, never the values)
+          return bossOnly() || json({ items: [
+            { name: "Admin key (ADMIN_KEY)", done: !!env.ADMIN_KEY, how: "npx wrangler secret put ADMIN_KEY" },
+            { name: "Emails (RESEND_API_KEY)", done: !!env.RESEND_API_KEY, how: "npx wrangler secret put RESEND_API_KEY" },
+            { name: "Sender address on your own domain (MAIL_FROM)", done: !!env.MAIL_FROM, how: "npx wrangler secret put MAIL_FROM" },
+            { name: "Coach email for new bookings (COACH_EMAIL)", done: !!env.COACH_EMAIL, how: "npx wrangler secret put COACH_EMAIL" },
+            { name: "Card payments (STRIPE_SECRET_KEY)", done: !!env.STRIPE_SECRET_KEY, how: "npx wrangler secret put STRIPE_SECRET_KEY" },
+            { name: "Payment confirmations (STRIPE_WEBHOOK_SECRET)", done: !!env.STRIPE_WEBHOOK_SECRET, how: "npx wrangler secret put STRIPE_WEBHOOK_SECRET" },
+            { name: "Google sign-in", done: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), how: "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET" },
+          ], maintenance: env.MAINTENANCE === "1" });
+        }
       }
       return err("Not found", 404);
     } catch (e) {

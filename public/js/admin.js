@@ -171,6 +171,17 @@
     try { await call("/api/admin/profile", { bio: byId("pfBio").value, links }); say("Your profile is saved."); } catch (x) { say(x.message); }
   });
   // maintenance passes (owner only)
+  // owner only: which launch steps are done
+  async function loadLaunch() {
+    try {
+      const r = await call("/api/admin/checklist");
+      const items = r.items.concat([{ name: "WhatsApp group link for in-person lessons", done: !!(window.SITE && SITE.whatsapp), how: "put the link in public/js/config.js (whatsapp)" }]);
+      const left = items.filter((x) => !x.done).length;
+      byId("launchList").innerHTML = items.map((x) => `<li class="${x.done ? "done" : "todo"}"><span class="lc-mark">${x.done ? "Done" : "To do"}</span><div><b>${esc(x.name)}</b>${x.done ? "" : `<small><code>${esc(x.how)}</code></small>`}</div></li>`).join("")
+        + `<li class="${r.maintenance ? "todo" : "done"}"><span class="lc-mark">${r.maintenance ? "On" : "Off"}</span><div><b>Maintenance mode</b><small>${r.maintenance ? "The public sees the maintenance page. Turn it off only when the steps above are done." : "The site is open to everyone."}</small></div></li>`;
+      byId("launchPanel").querySelector("h2").textContent = left ? `Launch checklist: ${left} to do` : "Launch checklist: all done";
+    } catch (e) { byId("launchList").innerHTML = `<li>${esc(e.message)}</li>`; }
+  }
   async function loadPasses() {
     try {
       const r = await call("/api/admin/passes");
@@ -189,7 +200,7 @@
     if (!W) call("/api/admin/whoami").then(setupWho).catch(() => {});
     byId("keyPanel").hidden = true; byId("adminBody").hidden = false;
     if (!LV && d.boss) loadVideos();
-    if (d.boss) loadPasses();
+    if (d.boss) { loadPasses(); loadLaunch(); }
     D = d; drawDash(); drawHomework(d);
     const live = d.bookings.filter((b) => b.status !== "canceled");
     byId("bkTable").innerHTML = `<tr><th>When (CT)</th><th>Student</th><th>Lesson</th><th>Status</th><th></th></tr>` + (live.length ? live.map((b) => `<tr>

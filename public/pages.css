@@ -505,3 +505,13 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .plan-chips .chip { border: 1px solid var(--line-dark); background: rgba(201, 151, 63, .08); color: var(--muted-light); font: 500 .8rem var(--sans); padding: 6px 10px; border-radius: 999px; cursor: pointer; min-height: 32px; text-align: left; }
 .plan-chips .chip:hover { border-color: var(--gold); color: var(--paper); }
 @media (max-width: 640px) { .admin-table tr.plan-row td { font-weight: 400; } .plan-label { font-weight: 600; } }
+
+/* owner launch checklist */
+.launch-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.launch-list li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .22); }
+.launch-list li div { display: grid; gap: 4px; min-width: 0; }
+.launch-list small { color: var(--muted-light); overflow-wrap: anywhere; }
+.launch-list code { font-size: .8rem; }
+.lc-mark { flex: none; font-size: .75rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; min-width: 44px; text-align: center; }
+.launch-list li.done .lc-mark { background: rgba(95, 174, 118, .2); color: #8fd09f; }
+.launch-list li.todo .lc-mark { background: rgba(201, 151, 63, .2); color: var(--gold-2); }
