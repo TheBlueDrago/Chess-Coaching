@@ -85,7 +85,7 @@
       .map(([l, n, c]) => `<div class="stat ${c}"><b>${n}</b><span>${l}</span></div>`).join("");
     const nx = up.filter((b) => b.status !== "requested")[0];
     byId("nextCard").innerHTML = nx ? `<p class="eyebrow">Next class</p><h2>${longDay(nx.date)}</h2><p class="next-time">${fmtT(nx.time)} CT, ${nx.len === 60 ? "1 hour" : "30 minutes"} ${nx.mode === "offline" ? "in person" : "online"}</p>
-      <p><b>${esc(nx.student_name || nx.name)}</b>${nx.student_age ? ` <small class="muted">(age ${nx.student_age})</small>` : ""} <small class="muted">${esc(nx.email)}</small></p><p class="muted">${kindTxt(nx)}. ${stTxt(nx)}.${nx.notes ? " Notes: " + esc(nx.notes) : ""}</p>${nx.last_plan ? `<div class="bk-plan last-plan"><b>Plan from the last lesson</b><p>${esc(nx.last_plan)}</p></div>` : ""}<div class="inline-form">${actions(nx)}<button class="btn btn-ghost btn-sm" data-plan-go="${nx.id}">${nx.plan ? "Edit plan" : "Write plan"}</button></div>`
+      <p><button class="link-btn stu-open" data-student="${nx.user_id}">${esc(nx.student_name || nx.name)}</button>${nx.student_age ? ` <small class="muted">(age ${nx.student_age})</small>` : ""} <small class="muted">${esc(nx.email)}</small></p><p class="muted">${kindTxt(nx)}. ${stTxt(nx)}.${nx.notes ? " Notes: " + esc(nx.notes) : ""}</p>${nx.last_plan ? `<div class="bk-plan last-plan"><b>Plan from the last lesson</b><p>${esc(nx.last_plan)}</p></div>` : ""}<div class="inline-form">${actions(nx)}<button class="btn btn-ghost btn-sm" data-plan-go="${nx.id}">${nx.plan ? "Edit plan" : "Write plan"}</button></div>`
       : `<p class="eyebrow">Next class</p><h2>Nothing booked yet</h2><p class="muted">Accepted classes show up here. Share your booking page so students can pick a weekend day.</p>`;
     byId("reqList").innerHTML = req.length ? req.map((b) => `<div class="req"><div><b>${esc(b.student_name || b.name)}</b>${b.student_age ? ` <small class="muted" style="display:inline">(age ${b.student_age})</small>` : ""}<small>${longDay(b.date)}, ${fmtT(b.time)} CT. ${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}. ${kindTxt(b)}.${b.level ? " Level: " + esc(b.level) + "." : ""}${b.notes ? " " + esc(b.notes) : ""}</small></div><div class="inline-form">${actions(b)}</div></div>`).join("")
       : `<p class="muted">No new requests.${noPlan.length ? "" : " You are all caught up."}</p>`;
@@ -204,7 +204,7 @@
     D = d; drawDash(); drawHomework(d);
     const live = d.bookings.filter((b) => b.status !== "canceled");
     byId("bkTable").innerHTML = `<tr><th>When (CT)</th><th>Student</th><th>Lesson</th><th>Status</th><th></th></tr>` + (live.length ? live.map((b) => `<tr>
-      <td style="white-space:nowrap">${shortDay(b.date)}<br><small>${fmtT(b.time)}</small></td><td>${esc(b.student_name || b.name)}${b.student_age ? ` <small>(age ${b.student_age})</small>` : ""}<br><small>${esc(b.email)}</small>${b.parent_name ? `<br><small>Parent: ${esc(b.parent_name)}, <a href="tel:${esc(b.parent_phone.replace(/[^0-9+]/g, ""))}">${esc(b.parent_phone)}</a></small>` : ""}${b.level ? `<br><small class="lvl-chip">${esc(b.level)}</small>` : ""}${b.teacher ? `<br><small>Teacher: ${esc(b.teacher)}</small>` : ""}</td>
+      <td style="white-space:nowrap">${shortDay(b.date)}<br><small>${fmtT(b.time)}</small></td><td><button class="link-btn stu-open" data-student="${b.user_id}">${esc(b.student_name || b.name)}</button>${b.student_age ? ` <small>(age ${b.student_age})</small>` : ""}<br><small>${esc(b.email)}</small>${b.parent_name ? `<br><small>Parent: ${esc(b.parent_name)}, <a href="tel:${esc(b.parent_phone.replace(/[^0-9+]/g, ""))}">${esc(b.parent_phone)}</a></small>` : ""}${b.level ? `<br><small class="lvl-chip">${esc(b.level)}</small>` : ""}${b.teacher ? `<br><small>Teacher: ${esc(b.teacher)}</small>` : ""}</td>
       <td>${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}<br><small>${b.kind}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.notes ? ": " + esc(b.notes) : ""}</small></td>
       <td>${esc(((t) => t[0].toUpperCase() + t.slice(1))({ requested: "new request", confirmed: b.kind === "single" ? "accepted, not paid" : "accepted" }[b.status] || b.status))}${b.payBy && ["requested", "confirmed"].includes(b.status) ? `<br><small>pay by ${esc(b.payBy.date)} ${fmtT(b.payBy.time)}</small>` : ""}</td><td><div class="inline-form">
         ${b.status === "requested" ? `<button class="btn btn-gold btn-sm" data-act="accept" data-id="${b.id}">Accept</button><button class="btn btn-ghost btn-sm" data-act="decline" data-id="${b.id}">Decline</button>` : ""}
@@ -244,15 +244,39 @@
     byId("mcTable").querySelectorAll("[data-agree]").forEach((b) => (b.onclick = async () => { try { const r = await call("/api/admin/masterclass/agree", { id: +b.dataset.agree }); say(r.planned ? `Both coaches agreed. Announced to ${r.members} Master member(s)${r.sent ? `, ${r.sent} emailed` : ""}.` : "Agreed. Waiting for the other coach."); load(); } catch (x) { say(x.message); } }));
     byId("blockedList").innerHTML = d.blocked.length ? d.blocked.map((x) => `<div class="inline-form" style="margin-bottom:6px"><span>${esc(x.date)}: ${esc(x.reason || "")}</span><button class="link-btn" data-unblock="${x.date}">Open this day again</button></div>`).join("") : "";
     byId("blockedList").querySelectorAll("[data-unblock]").forEach((b) => (b.onclick = async () => { await call("/api/admin/block", { date: b.dataset.unblock, on: false }); load(); }));
-    byId("userTable").innerHTML = `<tr><th>Student</th><th>Level</th><th>Lessons done</th><th>Membership</th><th>Make-up</th><th>Member games</th><th>Joined</th></tr>` + d.users.map((u) => `<tr><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td>
+    byId("userTable").innerHTML = `<tr><th>Student</th><th>Level</th><th>Lessons done</th><th>Membership</th><th>Make-up</th><th>Member games</th><th>Joined</th></tr>` + d.users.map((u) => `<tr><td><button class="link-btn stu-open" data-student="${u.id}">${esc(u.name)}</button><br><small>${esc(u.email)}</small></td>
       <td>${u.test_level || u.book_level ? esc(u.test_level || u.book_level) + (u.test_level ? "<br><small>assessment</small>" : "<br><small>when booking</small>") : "<small>not known yet</small>"}</td><td>${u.lessons_done || 0}</td>
       <td>${u.plan !== "none" && u.plan_until ? `${esc(u.plan)}<br><small>through ${esc(u.plan_until)}${u.stripe_sub ? ", card" : ""}</small>` : "<small>none</small>"}</td>
       <td><small>${u.makeup30} x 30 min, ${u.makeup60} x 1 hour</small></td><td><small>${u.games_played ? `${u.games_played} played, rating ${u.pvp_rating}` : "none yet"}</small><br><button class="link-btn" data-gamesoff="${u.id}" data-off="${u.pvp_off ? 0 : 1}">${u.pvp_off ? "Turned off: turn back on" : "Turn off"}</button></td><td><small>${esc((u.created_at || "").slice(0, 10))}</small></td></tr>`).join("");
+    byId("userTable").querySelectorAll("[data-student]").forEach((b) => (b.onclick = () => openStudent(+b.dataset.student)));
     byId("userTable").querySelectorAll("[data-gamesoff]").forEach((b) => (b.onclick = async () => { const off = b.dataset.off === "1"; if (off && !confirm("Turn off games against other members for this student?")) return; await call("/api/admin/games-off", { id: +b.dataset.gamesoff, off }); say(off ? "Member games are off for this student." : "Member games are on again for this student."); load(); }));
     byId("liveGamesPanel").hidden = !(d.liveGames && d.liveGames.length);
     byId("liveGames").innerHTML = (d.liveGames || []).map((g) => `<div class="vs-seek"><span><b>${esc(g.white_name)}</b> vs <b>${esc(g.black_name)}</b></span><span>${esc(g.tc)}</span><a class="btn btn-ghost btn-sm" href="versus.html?g=${esc(g.id)}&watch=1" target="_blank" rel="noopener">Watch</a></div>`).join("");
     const setup = [d.stripe ? "" : "Online payment is off until the Stripe keys are added: mark single lessons paid by hand, and set memberships below.", d.email ? "" : "Emails are off until RESEND_API_KEY and COACH_EMAIL are added, so check this page for new requests."].filter(Boolean).join(" "); byId("setupNote").textContent = setup; byId("setupNote").hidden = !setup;
   }
+  // one student's whole picture: lessons and plans, homework, quizzes, assessments, puzzles and member games
+  async function openStudent(id) {
+    const dlg = byId("stuDialog"); byId("stuBody").innerHTML = "Loading..."; byId("stuName").textContent = "Student";
+    if (!dlg.open) dlg.showModal();
+    let d; try { d = await call("/api/admin/student?id=" + id); } catch (e) { byId("stuBody").textContent = e.message; return; }
+    const u = d.student, day = (x) => (x ? shortDay(String(x).slice(0, 10)) : "");
+    byId("stuName").textContent = u.name;
+    const facts = [u.age ? "Age " + u.age : "", u.member ? `${esc(u.plan)} member through ${esc(u.plan_until)}` : "No membership", "Joined " + day(u.created_at)].filter(Boolean).join(" | ");
+    const stat = (n, t) => `<div class="stu-stat"><b>${n}</b><span>${t}</span></div>`;
+    const done = d.lessons.filter((l) => l.status === "done").length;
+    byId("stuBody").innerHTML = `<p class="muted">${esc(u.email)}<br>${facts}</p>
+      <div class="stu-stats">${stat(done, "Lessons done")}${stat(u.puzzle_rating || 800, "Puzzle rating")}${stat(u.puzzles_solved || 0, "Puzzles solved")}${stat(u.pvp_rating || 800, "Game rating")}${stat(`${d.games.wins}/${d.games.played}`, "Member games won")}${stat(d.tests[0] ? esc(d.tests[0].level) : "-", "Last assessment")}</div>
+      <h3>Lessons and practice plans</h3>
+      ${d.lessons.length ? d.lessons.map((l) => `<div class="stu-lesson"><div><b>${day(l.date)}</b> <small>${esc(l.time)} CT, ${l.len} min ${esc(l.mode)}, ${esc(l.status)}${l.teacher ? ", " + esc(l.teacher) : ""}${l.student_name && l.student_name !== u.name ? ", for " + esc(l.student_name) : ""}</small></div>${l.notes ? `<p class="stu-note">Family: ${esc(l.notes)}</p>` : ""}${l.plan ? `<p class="stu-plan">${esc(l.plan)}</p>` : ""}</div>`).join("") : '<p class="muted">No lessons yet.</p>'}
+      <h3>Homework</h3>
+      ${d.homework.length ? '<ul class="stu-list">' + d.homework.map((a) => `<li>${esc(a.title || "Homework")} <small>${day(a.created_at)}</small> <b>${a.score || 0} / ${a.total}</b>${a.done_at ? "" : " <small>(not finished)</small>"}</li>`).join("") + "</ul>" : '<p class="muted">No homework yet.</p>'}
+      ${d.quizzes.length ? "<h3>Class quizzes</h3><ul class=\"stu-list\">" + d.quizzes.map((q) => `<li>${esc(q.title || "Quiz")} <small>${day(q.at)}</small> <b>${q.score} / ${q.total}</b></li>`).join("") + "</ul>" : ""}
+      ${d.tests.length > 1 ? "<h3>Assessments</h3><ul class=\"stu-list\">" + d.tests.map((t) => `<li>${esc(t.month)} <b>${esc(t.level)}</b></li>`).join("") + "</ul>" : ""}`;
+  }
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-student]"); if (b && !b.closest("#userTable")) openStudent(+b.dataset.student); });
+  byId("stuClose").onclick = () => byId("stuDialog").close();
+  byId("stuDialog").addEventListener("click", (e) => { if (e.target === byId("stuDialog")) byId("stuDialog").close(); });
+
   const form = (id, path, map) => byId(id).addEventListener("submit", async (e) => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target).entries());
     try { const r = await call(path, map ? map(f) : f); say(r.canceled !== undefined ? `Day off saved. ${r.canceled} lesson(s) canceled.` : r.planned === false ? "Date suggested. The other coach has to agree before Master members are told." : r.members !== undefined ? `Announced to ${r.members} Master member(s)${r.sent ? `, ${r.sent} emailed` : ""}.` : "Saved."); e.target.reset(); load(); } catch (x) { say(x.message); }

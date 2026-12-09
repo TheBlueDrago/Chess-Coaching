@@ -988,6 +988,18 @@ async function handle(req, env) {
           const ids = pickPuzzles(Math.max(1, Math.min(20, +body.count || 5)), +body.rating || 1000, body.kind);
           return json({ items: ids.map(puzzleItem) });
         }
+        if (route === "GET /api/admin/student") { // one student's whole picture for the coach
+          const id = +url.searchParams.get("id") || 0;
+          const u = await env.DB.prepare("SELECT id, name, email, age, plan, plan_until, created_at, puzzle_rating, puzzles_solved, puzzles_failed, puzzle_best, pvp_rating, pvp_off, makeup30, makeup60 FROM users WHERE id = ?").bind(id).first();
+          if (!u) return err("No such student.", 404);
+          if (tch && !tch.owner && !(await env.DB.prepare("SELECT 1 FROM bookings WHERE user_id = ? AND teacher_id = ?").bind(id, tch.user_id).first())) return err("This student has not booked you.", 403);
+          const lessons = (await env.DB.prepare(`SELECT b.id, b.date, b.time, b.len, b.mode, b.kind, b.status, b.plan, b.student_name, b.level, b.notes, t.name AS teacher FROM bookings b LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.user_id = ?${scope} ORDER BY b.date DESC, b.time DESC LIMIT 40`).bind(id).all()).results;
+          const homework = (await env.DB.prepare("SELECT title, total, score, done_at, created_at FROM assignments WHERE user_id = ? ORDER BY created_at DESC LIMIT 20").bind(id).all()).results;
+          const quizzes = (await env.DB.prepare("SELECT title, score, total, at FROM quiz_results WHERE user_id = ? ORDER BY at DESC LIMIT 20").bind(id).all()).results;
+          const tests = (await env.DB.prepare("SELECT month, level FROM assessments WHERE user_id = ? AND done = 1 AND level IS NOT NULL ORDER BY month DESC LIMIT 6").bind(id).all()).results;
+          const games = await env.DB.prepare("SELECT COUNT(*) AS n, SUM(CASE WHEN (result = '1-0' AND white_id = ?) OR (result = '0-1' AND black_id = ?) THEN 1 ELSE 0 END) AS w, SUM(CASE WHEN result = '1/2-1/2' THEN 1 ELSE 0 END) AS d FROM games WHERE white_id = ? OR black_id = ?").bind(id, id, id, id).first();
+          return json({ student: { ...u, member: !!planActive(u) }, lessons, homework, quizzes, tests, games: { played: games.n || 0, wins: games.w || 0, draws: games.d || 0 } });
+        }
         if (route === "GET /api/admin/overview") {
           const from = addDays(nowCT().date, -14);
           const homework = (await env.DB.prepare(`SELECT a.id, a.title, a.total, a.score, a.done_at, a.created_at, a.progress, u.name, u.email FROM assignments a JOIN users u ON u.id = a.user_id WHERE 1=1${tch ? ` AND (a.teacher_id = ${+tch.user_id}${tch.owner ? " OR a.teacher_id IS NULL" : ""})` : ""} ORDER BY a.id DESC LIMIT 40`).all()).results.map((a) => { let p = {}; try { p = JSON.parse(a.progress || "{}"); } catch (e) {} return { id: a.id, title: a.title, total: a.total, score: a.score, done: !!a.done_at, answered: Object.keys(p).length, name: a.name, email: a.email, created: a.created_at }; });

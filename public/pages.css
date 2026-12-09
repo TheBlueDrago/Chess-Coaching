@@ -618,3 +618,24 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
   .stats b { font-size: 1.45rem !important; }
   .stats span, .stats small { font-size: .74rem !important; line-height: 1.25; }
 }
+
+/* coach dashboard: one student's details */
+.stu-dialog { width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 40px); padding: 22px; border-radius: 18px; border: 1px solid var(--line-dark); background: var(--ink-2); color: var(--paper); }
+.stu-dialog::backdrop { background: rgba(0,0,0,.6); }
+.stu-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.stu-head h2 { margin: 0; }
+.stu-dialog h3 { margin: 20px 0 8px; font-size: 1.05rem; }
+.stu-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stu-stat { padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line-dark); }
+.stu-stat b { display: block; font: 700 1.3rem var(--serif); color: var(--gold); }
+.stu-stat span { font-size: .78rem; color: var(--muted-light); }
+.stu-lesson { padding: 10px 0; border-bottom: 1px solid var(--line-dark); }
+.stu-lesson small { color: var(--muted-light); }
+.stu-plan, .stu-note { margin: 6px 0 0; white-space: pre-wrap; font-size: .92rem; }
+.stu-plan { padding: 8px 10px; border-left: 3px solid var(--gold); background: rgba(201,151,63,.08); border-radius: 0 8px 8px 0; }
+.stu-note { color: var(--muted-light); }
+.stu-list { margin: 0; padding-left: 18px; }
+.stu-list li { margin: 4px 0; }
+.stu-list small { color: var(--muted-light); }
+.stu-open { font-weight: 600; text-align: left; }
+@media (max-width: 600px) { .stu-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stu-dialog { padding: 16px; } }
