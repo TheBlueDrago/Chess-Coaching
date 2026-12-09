@@ -20,7 +20,7 @@ const post = (u, p, body) => fetch(BASE + p, { method: "POST", headers: { cookie
 
 function sock(u, path) {
   const ws = new WebSocket(WSB + path, { headers: { cookie: u.cookie } }), q = [], waiters = [];
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); q.push(m); if (m.t === "state") c.last = m; waiters.splice(0).forEach((w) => w()); };
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); q.push(m); if (m.t === "state") c.last = m; if (m.t === "lobby") c.lobby = m; waiters.splice(0).forEach((w) => w()); };
   const c = { ws, q, closed: null, send: (m) => ws.send(JSON.stringify(m)),
     open: () => new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error("ws error")); }),
     // the next message that passes the test (state messages build up; keep the newest that matches)
@@ -54,9 +54,13 @@ const state = (pred) => (m) => m.t === "state" && pred(m);
   ok(ask1 && ask1.name === "Alice R." && ask1.tc === "10+0", "the challenged member is asked, with the time control");
   lb.send({ t: "answer", cid: ask1.cid, yes: false });
   ok(!!(await la.wait((m) => m.t === "declined")), "saying no tells the challenger");
-  la.send({ t: "challenge", to: bSid, tc: "3+2" });
-  const ask2 = await lb.wait((m) => m.t === "challenged");
-  lb.send({ t: "answer", cid: ask2.cid, yes: true });
+  la.send({ t: "challenge", to: bSid, tc: "10+0" });
+  const again = await la.wait((m) => m.t === "error");
+  ok(again && /said no thanks/.test(again.error) && !(await lb.wait((m) => m.t === "challenged", 600)), "no asking the same member again right after a no");
+  const aSid = lb.lobby.people.find((p) => p.name === "Alice R.").sid;
+  lb.send({ t: "challenge", to: aSid, tc: "3+2" });
+  const ask2 = await la.wait((m) => m.t === "challenged");
+  la.send({ t: "answer", cid: ask2.cid, yes: true });
   const ca = await la.wait((m) => m.t === "start"), cb = await lb.wait((m) => m.t === "start");
   ok(ca && cb && ca.game === cb.game, "saying yes starts a game for both");
   la.ws.close(); lb.ws.close();

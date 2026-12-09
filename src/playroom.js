@@ -52,6 +52,8 @@ export class PlayLobby {
     const bySid = (sid) => this.open().find((w) => w.deserializeAttachment().sid === sid);
     if (m.t === "challenge" && TIME_CONTROLS[m.tc]) { // ask one member who is here now
       const to = bySid(m.to); if (!to) return send(ws, { t: "error", error: "That member just left." });
+      const no = (to.deserializeAttachment().saidNo || {})[me.uid]; // no asking again right after a no thanks
+      if (no && Date.now() - no < 60000) return send(ws, { t: "error", error: "They just said no thanks. Try again in a minute, or find an open game." });
       if (me.ch) { const old = bySid(me.ch.to); if (old) send(old, { t: "withdrawn", cid: me.ch.id }); }
       const ch = { id: newId(), to: m.to, tc: m.tc }; ws.serializeAttachment({ ...me, ch });
       send(to, { t: "challenged", cid: ch.id, name: me.name, rating: me.rating, tc: m.tc });
@@ -62,7 +64,7 @@ export class PlayLobby {
       const from = this.open().find((w) => { const a = w.deserializeAttachment(); return a.ch && a.ch.id === m.cid && a.ch.to === me.sid; });
       if (!from) return send(ws, { t: "error", error: "That challenge was taken back." });
       const them = from.deserializeAttachment(); from.serializeAttachment({ ...them, ch: null });
-      if (!m.yes) { send(from, { t: "declined", name: me.name }); return this.push(); }
+      if (!m.yes) { ws.serializeAttachment({ ...me, saidNo: { ...(me.saidNo || {}), [them.uid]: Date.now() } }); send(from, { t: "declined", name: me.name }); return this.push(); }
       ws.serializeAttachment({ ...me, seek: null }); from.serializeAttachment({ ...them, ch: null, seek: null });
       const a = { uid: them.uid, name: them.name, rating: them.rating }, b = { uid: me.uid, name: me.name, rating: me.rating };
       const [white, black] = Math.random() < 0.5 ? [a, b] : [b, a];
