@@ -134,6 +134,7 @@
       if (first) history.replaceState(null, "", `versus.html?g=${id}${watch ? "&watch=1" : ""}`);
       const spect = m.you === "s";
       if (spect) { // a coach watching: White at the bottom, no buttons
+        byId("oppDot").className = "dot off"; document.querySelector(".player-tag .dot.you") && (document.querySelector(".player-tag .dot.you").className = "dot off");
         byId("oppName").textContent = (m.black || {}).name || ""; byId("oppRating").textContent = (m.black || {}).rating || "";
         byId("myName").textContent = (m.white || {}).name || ""; byId("myRating").textContent = (m.white || {}).rating || "";
         byId("gameMeta").textContent = `${tcText(m.tc)} | Watching`; byId("liveBtns").hidden = true; byId("overBtns").hidden = true; byId("sayBox").hidden = true;
@@ -144,7 +145,7 @@
       }
       byId("oppName").textContent = opp().name; byId("oppRating").textContent = opp().rating || "";
       byId("myName").textContent = `${mine().name} (you)`; byId("myRating").textContent = mine().rating;
-      byId("oppDot").className = "dot " + (m.oppHere ? "on" : "bot");
+      byId("oppDot").className = "dot " + (m.oppHere ? "on" : "off");
       byId("gameMeta").textContent = `${tcText(m.tc)} | You are ${m.you === "w" ? "White" : "Black"}`;
       moves(); caps(s);
       const myTurn = s.turn === m.you, live = m.status === "live";

@@ -57,6 +57,17 @@ let fails = 0; const ok = (c, t) => { console.log((c ? "PASS " : "FAIL ") + t); 
   await W.js(`document.querySelector('#sayBox [data-i="0"]').click()`); await sleep(700);
   ok((await Bk.js(`document.getElementById("gameNote").textContent`)).includes("Good luck!"), "a preset message shows for the other player");
   await W.shot(W === A ? "game-desktop" : "game-phone"); await Bk.shot(Bk === A ? "game-desktop" : "game-phone");
+  { // a coach watching the game
+    const C = await tab(1280), ec = await mk(C, "Coach Tester");
+    db(`INSERT INTO teachers (user_id, name, active, created_at) SELECT id, 'Coach Tester', 1, '2026-12-08' FROM users WHERE email = '${ec}'`);
+    const gq = await A.js("location.search");
+    await C.go("/versus.html" + gq + "&watch=1"); await sleep(800);
+    const st = await C.js(`document.getElementById("gameStatus").textContent + " / " + document.getElementById("gameMeta").textContent + " / " + document.getElementById("clockBottom").textContent`);
+    ok(st.includes("to move") && st.includes("Watching") && st.includes(":") && await C.js(`document.getElementById("liveBtns").hidden && document.getElementById("sayBox").hidden`), "a coach can watch, with clocks and no buttons (" + st + ")");
+    ok((await W.js(`document.getElementById("gameNote").textContent`)).includes("A coach is watching"), "the players see that a coach is watching");
+    await C.shot("watch-desktop");
+    db(`DELETE FROM teachers WHERE user_id IN (SELECT id FROM users WHERE email = '${ec}')`);
+  }
   await Bk.js(`window.confirm = () => true; document.getElementById("resignBtn").click()`); await sleep(1500);
   ok((await W.js(`document.getElementById("gameStatus").textContent`)).startsWith("You won by resignation"), "resigning shows the win to the other player");
   ok(await W.js(`!document.getElementById("overBtns").hidden && document.getElementById("gameNote").textContent.includes("Game rating")`), "the result shows Rematch and the new game rating");
