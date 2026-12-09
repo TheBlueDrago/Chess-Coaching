@@ -71,6 +71,7 @@ Other settings in `public/js/config.js`:
 ## Develop
 
 - `npx wrangler dev`: runs the site locally.
+- `node tools/test-all.cjs`: runs every test below that works against the normal local server (`npx wrangler dev --port 8799 --var MAINTENANCE:0`) and sums up. It clears the local schedule first.
 - `node tools/api-test.cjs http://localhost:8787 <ADMIN_KEY>`: end-to-end checks, including saving.
 - `node tools/coaches-test.cjs http://localhost:8787`: two coaches (teacher password sign-in, own classes, own times and days off, student + parent details, master classes both coaches agree on). Needs TEACHER_START_PASSWORD=local-start-pass-123 in .dev.vars.
 - `node tools/book-ui-test.cjs http://localhost:8799`: the booking page in a headless, muted browser (pick a coach, day and time, student and parent details, under-6 refused).
