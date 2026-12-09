@@ -1,5 +1,12 @@
 // Account page: membership, lessons, training links, log out.
-  const boardLine = (raw) => { let j; try { j = JSON.parse(raw || "null"); } catch (e) {} if (!j || !Array.isArray(j.moves) || !j.moves.length) return null; return { note: j.note || "", text: j.moves.map((m, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + m).join(" ") }; };
+  const boardLine = (raw) => { // numbered moves, counted back from the final position when it is known
+    let j; try { j = JSON.parse(raw || "null"); } catch (e) {} if (!j || !Array.isArray(j.moves) || !j.moves.length) return null;
+    const f = String(j.fen || "").split(" "), turn = f[1] === "b" ? "b" : "w", full = +f[5] || 0, L = j.moves.length, other = (c) => (c === "w" ? "b" : "w");
+    const first = full ? (L % 2 === 0 ? turn : other(turn)) : "w", blacks = first === "w" ? Math.floor(L / 2) : Math.ceil(L / 2);
+    let n = full ? Math.max(1, full - blacks) : 1, out = "";
+    j.moves.forEach((m, k) => { const c = k % 2 === 0 ? first : other(first); if (c === "w") out += n + ". "; else if (k === 0) out += n + "... "; out += m + " "; if (c === "b") n++; });
+    return { note: j.note || "", text: out.trim() };
+  };
 (async function () {
   const me = await meReady;
   if (!me.user) return (location.href = "login.html?next=" + encodeURIComponent("account.html" + location.search));

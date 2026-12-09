@@ -253,7 +253,7 @@ export class ClassRoom {
         // keep the moves from the shared board with the lesson, so the student can look at them later
         const bm = /^b(\d+)$/.exec(me.room || st.room || "");
         if (bm && st.board && (st.board.moves || []).length) {
-          try { await this.env.DB.prepare("UPDATE bookings SET board = ? WHERE id = ?").bind(JSON.stringify({ moves: st.board.moves.slice(-300), note: String(st.board.note || "").slice(0, 200) }), +bm[1]).run(); } catch (e) {}
+          try { await this.env.DB.prepare("UPDATE bookings SET board = ? WHERE id = ?").bind(JSON.stringify({ moves: st.board.moves.slice(-300), fen: st.board.fen, note: String(st.board.note || "").slice(0, 200) }), +bm[1]).run(); } catch (e) {}
         }
         this.broadcast({ t: "ended" }, me.id);
         for (const w of this.ctx.getWebSockets()) if (w !== ws) { try { w.close(4001, "Class ended"); } catch (e) {} }
