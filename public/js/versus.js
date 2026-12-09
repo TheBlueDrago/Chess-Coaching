@@ -170,7 +170,8 @@
         note(n);
         if (byId("accDraw")) { byId("accDraw").onclick = () => sendMsg({ t: "draw" }); byId("decDraw").onclick = () => sendMsg({ t: "decline" }); }
       } else {
-        board.lock(true); done = true; byId("reviewBar").hidden = !m.moves.length; if (!byId("reviewAt").textContent) byId("reviewAt").textContent = "Review the game";
+        board.lock(true); done = true;
+        if (m.result !== "aborted") try { localStorage.setItem("rf-vsday", JSON.stringify(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date()))); } catch (e) {} // the dashboard goal byId("reviewBar").hidden = !m.moves.length; if (!byId("reviewAt").textContent) byId("reviewAt").textContent = "Review the game";
         const won = (m.result === "1-0" && m.you === "w") || (m.result === "0-1" && m.you === "b");
         const why = { checkmate: "by checkmate", resign: "by resignation", time: "on time", left: "because the other player left", agreed: "by agreement", stalemate: "by stalemate", repetition: "by repetition", fifty: "by the 50-move rule", material: "with not enough pieces to checkmate" }[m.reason] || "";
         if (m.result === "aborted") status(m.reason === "nomove" ? "Game called off: the first move was not made in time." : "Game called off.");

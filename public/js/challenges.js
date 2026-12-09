@@ -62,6 +62,7 @@
       [daily.res[today] !== undefined, "Try the puzzle of the day", "#today"],
       [me.puzzlesToday >= 3, `Do 3 puzzles (${Math.min(3, me.puzzlesToday || 0)} of 3)`, "puzzles.html"],
       [load("rf-botday", "") === today, "Play a game against a bot", "play.html"],
+      member && [load("rf-vsday", "") === today, "Play a game against another member", "versus.html"],
       homeworkLeft > 0 && [false, `Work on your homework (${homeworkLeft} left)`, "#hwPanel"],
       !member && [false, "Book a lesson with a coach", "book.html"],
     ].filter(Boolean);
