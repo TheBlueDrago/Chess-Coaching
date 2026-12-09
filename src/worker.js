@@ -386,9 +386,26 @@ async function maintenanceGate(req, env, url) {
   return new Response(page.body, { status: 503, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "retry-after": "3600" } });
 }
 
+// safe defaults on every response: no MIME sniffing, no framing by other sites, camera and mic only for this site, HTTPS only
+const SECURITY_HEADERS = {
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "x-frame-options": "SAMEORIGIN",
+  "content-security-policy": "frame-ancestors 'self'",
+  "permissions-policy": "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(self)",
+  "strict-transport-security": "max-age=31536000",
+};
+function secure(res) {
+  if (!res || res.status === 101 || res.webSocket) return res; // classroom websockets pass through untouched
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
 export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(sweep(env)); },
-  async fetch(req, env) {
+  async fetch(req, env) { return secure(await handle(req, env)); },
+};
+async function handle(req, env) {
     const url = new URL(req.url), p = url.pathname;
     if (env.MAINTENANCE === "1") { const closed = await maintenanceGate(req, env, url); if (closed) return closed; }
     if (!p.startsWith("/api/")) return env.ASSETS.fetch(req);
@@ -1022,5 +1039,4 @@ export default {
     } catch (e) {
       return err(e.status ? e.message : "Something went wrong. Please try again.", e.status || 500);
     }
-  },
-};
+}
