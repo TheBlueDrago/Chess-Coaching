@@ -48,7 +48,8 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
   await js(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))`); await sleep(400);
   ok((await js(`document.getElementById("bMoves").textContent`)) === "1. e4 e5 2. Nf3 Nc6 3. Bb5", "Set position takes the moves of a game");
   await js(`document.getElementById("endClass").click()`); await sleep(1500);
-  const saved = (await A("/api/bookings")).bookings.find((x) => x.id === b.id).board;
+  const bAfter = (await A("/api/bookings")).bookings.find((x) => x.id === b.id), saved = bAfter.board;
+  ok(bAfter.class_ended && !bAfter.joinable, "after the coach ends the class, the family is no longer told to join it");
   ok(saved && JSON.parse(saved).moves.join(" ") === "e4 e5 Nf3 Nc6 Bb5" && JSON.parse(saved).start.startsWith("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w"), "ending the class keeps the board moves and where they start with the lesson");
   ok(await js(`document.getElementById("leftTitle").textContent === "Class ended" && ((document.getElementById("planAfter") || {}).href || "").endsWith("/admin.html?plan=${b.id}")`), "after ending, the coach is offered Write the practice plan");
   const hwHref = await js(`([...document.querySelectorAll("#left a")].find((x) => x.textContent === "Give homework") || {}).href || ""`);

@@ -161,3 +161,5 @@ CREATE TABLE IF NOT EXISTS live_games (id TEXT PRIMARY KEY, white_name TEXT, bla
 ALTER TABLE bookings ADD COLUMN board TEXT;
 -- the coaches' private notes about a student (coach dashboard and classroom only), added 2026-12-09
 ALTER TABLE users ADD COLUMN coach_notes TEXT;
+-- when the coach pressed End class (cleared if they start it again), so families are not told to join a finished class, added 2026-12-09
+ALTER TABLE bookings ADD COLUMN class_ended TEXT;

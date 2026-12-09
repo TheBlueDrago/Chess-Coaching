@@ -17,7 +17,11 @@ export class ClassRoom {
     if (req.headers.get("upgrade") !== "websocket") return new Response("Expected a websocket", { status: 426 });
     if (who.role !== "coach" && (st0.removed || {})[who.uid]) return new Response("The coach removed you from this class.", { status: 403 });
     if (who.role !== "coach" && !st0.live) return new Response("The coach has not started the class yet.", { status: 403 });
-    if (who.role === "coach" && !st0.live) { st0.live = true; await this.save(); }
+    if (who.role === "coach" && !st0.live) {
+      st0.live = true; await this.save();
+      const rb = /^b(\d+)$/.exec(who.room || ""); // the coach started it again: families see it as open
+      if (rb && st0.endedOnce) { try { await this.env.DB.prepare("UPDATE bookings SET class_ended = NULL WHERE id = ?").bind(+rb[1]).run(); } catch (e) {} }
+    }
     if (this.ctx.getWebSockets().length >= MAX_PEOPLE) return new Response("This class is full.", { status: 403 });
     // one connection per person: a second tab replaces the first
     for (const ws of this.ctx.getWebSockets()) { const a = ws.deserializeAttachment() || {}; if (a.uid === who.uid) { try { ws.close(4000, "Opened in another tab"); } catch (e) {} } }
@@ -254,6 +258,7 @@ export class ClassRoom {
         st.live = false; await this.save(); // students wait again until the coach starts it again
         // keep the moves from the shared board with the lesson, so the student can look at them later
         const bm = /^b(\d+)$/.exec(me.room || st.room || "");
+        if (bm) { st.endedOnce = true; await this.save(); try { await this.env.DB.prepare("UPDATE bookings SET class_ended = ? WHERE id = ?").bind(new Date().toISOString(), +bm[1]).run(); } catch (e) {} }
         if (bm && st.board && (st.board.moves || []).length) {
           try { await this.env.DB.prepare("UPDATE bookings SET board = ? WHERE id = ?").bind(JSON.stringify({ moves: st.board.moves.slice(-300), fen: st.board.fen, start: this.lineStart(st), note: String(st.board.note || "").slice(0, 200) }), +bm[1]).run(); } catch (e) {}
         }
