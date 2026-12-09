@@ -194,6 +194,18 @@
     try { const r = await call("/api/admin/passes/revoke", {}); byId("passMsg").textContent = `Done: took back ${r.removed} pass${r.removed === 1 ? "" : "es"}.`; loadPasses(); }
     catch (e) { byId("passMsg").textContent = e.message; }
   };
+  // the lessons table shows upcoming lessons first; Past and All are a click away
+  const todayCT = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+  let bkF = "up";
+  function bkShow(f) {
+    if (f) bkF = f;
+    byId("bkFilter").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.f === bkF));
+    const rows = [...byId("bkTable").querySelectorAll("tr[data-when]")];
+    rows.forEach((tr) => (tr.hidden = bkF !== "all" && tr.dataset.when !== bkF));
+    let empty = byId("bkEmpty"); if (!empty) { empty = document.createElement("p"); empty.id = "bkEmpty"; empty.className = "muted"; byId("bkTable").parentElement.after(empty); }
+    empty.textContent = rows.length && rows.every((tr) => tr.hidden) ? (bkF === "up" ? "No upcoming lessons. Past lessons are under Past." : "No past lessons in the last two weeks.") : "";
+  }
+  byId("bkFilter").addEventListener("click", (e) => { const b = e.target.closest("button[data-f]"); if (b) bkShow(b.dataset.f); });
   async function load(quiet) {
     let d;
     try { d = await call("/api/admin/overview"); } catch (e) { if (!quiet) byId("keyErr").textContent = e.message; byId("adminBody").hidden = true; byId("keyPanel").hidden = false; return; }
@@ -208,7 +220,7 @@
       if (bk && fm) { fm.elements.email.value = bk.email || ""; if (bk.student_name) fm.elements.note.placeholder = "Note for " + bk.student_name; setTimeout(() => { fm.scrollIntoView({ block: "center", behavior: "smooth" }); fm.elements.title.focus(); }, 300); }
     }
     const live = d.bookings.filter((b) => b.status !== "canceled");
-    byId("bkTable").innerHTML = `<tr><th>When (CT)</th><th>Student</th><th>Lesson</th><th>Status</th><th></th></tr>` + (live.length ? live.map((b) => `<tr>
+    byId("bkTable").innerHTML = `<tr><th>When (CT)</th><th>Student</th><th>Lesson</th><th>Status</th><th></th></tr>` + (live.length ? live.map((b) => `<tr data-when="${b.date >= todayCT() ? "up" : "past"}">
       <td style="white-space:nowrap">${shortDay(b.date)}<br><small>${fmtT(b.time)}</small></td><td><button class="link-btn stu-open" data-student="${b.user_id}">${esc(b.student_name || b.name)}</button>${b.student_age ? ` <small>(age ${b.student_age})</small>` : ""}<br><small>${esc(b.email)}</small>${b.parent_name ? `<br><small>Parent: ${esc(b.parent_name)}, <a href="tel:${esc(b.parent_phone.replace(/[^0-9+]/g, ""))}">${esc(b.parent_phone)}</a></small>` : ""}${b.level ? `<br><small class="lvl-chip">${esc(b.level)}</small>` : ""}${b.teacher ? `<br><small>Teacher: ${esc(b.teacher)}</small>` : ""}</td>
       <td>${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}<br><small>${b.kind}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.notes ? ": " + esc(b.notes) : ""}</small></td>
       <td>${esc(((t) => t[0].toUpperCase() + t.slice(1))({ requested: "new request", confirmed: b.kind === "single" ? "accepted, not paid" : "accepted" }[b.status] || b.status))}${b.payBy && ["requested", "confirmed"].includes(b.status) ? `<br><small>pay by ${esc(b.payBy.date)} ${fmtT(b.payBy.time)}</small>` : ""}</td><td><div class="inline-form">
@@ -236,6 +248,8 @@
       if (b.dataset.act === "decline") { reason = prompt("Reason for declining (the student sees this):", "The coach is not available at that time"); if (reason === null) return; }
       try { const r = await call("/api/admin/booking", { id: +b.dataset.id, action: b.dataset.act, reason }); say(r.refunded ? "Canceled and refunded." : r.credit ? "Done. The student got a make-up class." : b.dataset.act === "accept" ? "Accepted. The student is told (when email is on)." : b.dataset.act === "done" ? (planNext = +b.dataset.id, "Marked done. Write the practice plan for the family below.") : "Saved."); load(); } catch (e) { say(e.message); }
     }));
+    bkShow();
+    if (planNext) { const pr = byId("bkTable").querySelector(`[data-plan="${planNext}"]`); if (pr && pr.closest("tr").hidden) bkShow("all"); }
     if (planNext) { const pb = byId("bkTable").querySelector(`[data-plan="${planNext}"]`); planNext = null; if (pb) { pb.click(); pb.closest("tr").scrollIntoView({ block: "center", behavior: "smooth" }); } }
     const req = live.filter((b) => b.status === "requested").length;
     byId("reqCount").textContent = req ? req + " new" : "";
