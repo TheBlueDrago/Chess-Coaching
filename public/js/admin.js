@@ -255,6 +255,7 @@
     const setup = [d.stripe ? "" : "Online payment is off until the Stripe keys are added: mark single lessons paid by hand, and set memberships below.", d.email ? "" : "Emails are off until RESEND_API_KEY and COACH_EMAIL are added, so check this page for new requests."].filter(Boolean).join(" "); byId("setupNote").textContent = setup; byId("setupNote").hidden = !setup;
   }
   // one student's whole picture: lessons and plans, homework, quizzes, assessments, puzzles and member games
+  const boardLine = (raw) => { let j; try { j = JSON.parse(raw || "null"); } catch (e) {} if (!j || !Array.isArray(j.moves) || !j.moves.length) return null; return { note: j.note || "", text: j.moves.map((m, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + m).join(" ") }; };
   async function openStudent(id) {
     const dlg = byId("stuDialog"); byId("stuBody").innerHTML = "Loading..."; byId("stuName").textContent = "Student";
     if (!dlg.open) dlg.showModal();
@@ -268,7 +269,7 @@
       <p class="stu-actions"><button class="btn btn-gold btn-sm" type="button" id="stuHw">Give homework</button></p>
       <div class="stu-stats">${stat(done, "Lessons done")}${stat(u.puzzle_rating || 800, "Puzzle rating")}${stat(u.puzzles_solved || 0, "Puzzles solved")}${stat(u.pvp_rating || 800, "Game rating")}${stat(`${d.games.wins}/${d.games.played}`, "Member games won")}${stat(d.tests[0] ? esc(d.tests[0].level) : "-", "Last assessment")}</div>
       <h3>Lessons and practice plans</h3>
-      ${d.lessons.length ? d.lessons.map((l) => `<div class="stu-lesson"><div><b>${day(l.date)}</b> <small>${esc(l.time)} CT, ${l.len} min ${esc(l.mode)}, ${esc(l.status)}${l.teacher ? ", " + esc(l.teacher) : ""}${l.student_name && l.student_name !== u.name ? ", for " + esc(l.student_name) : ""}</small></div>${l.notes ? `<p class="stu-note">Family: ${esc(l.notes)}</p>` : ""}${l.plan ? `<p class="stu-plan">${esc(l.plan)}</p>` : ""}</div>`).join("") : '<p class="muted">No lessons yet.</p>'}
+      ${d.lessons.length ? d.lessons.map((l) => `<div class="stu-lesson"><div><b>${day(l.date)}</b> <small>${esc(l.time)} CT, ${l.len} min ${esc(l.mode)}, ${esc(l.status)}${l.teacher ? ", " + esc(l.teacher) : ""}${l.student_name && l.student_name !== u.name ? ", for " + esc(l.student_name) : ""}</small></div>${l.notes ? `<p class="stu-note">Family: ${esc(l.notes)}</p>` : ""}${l.plan ? `<p class="stu-plan">${esc(l.plan)}</p>` : ""}${boardLine(l.board) ? `<p class="stu-note">Board: ${esc(boardLine(l.board).text)}</p>` : ""}</div>`).join("") : '<p class="muted">No lessons yet.</p>'}
       <h3>Homework</h3>
       ${d.homework.length ? '<ul class="stu-list">' + d.homework.map((a) => `<li>${esc(a.title || "Homework")} <small>${day(a.created_at)}</small> <b>${a.score || 0} / ${a.total}</b>${a.done_at ? "" : " <small>(not finished)</small>"}</li>`).join("") + "</ul>" : '<p class="muted">No homework yet.</p>'}
       ${d.quizzes.length ? "<h3>Class quizzes</h3><ul class=\"stu-list\">" + d.quizzes.map((q) => `<li>${esc(q.title || "Quiz")} <small>${day(q.at)}</small> <b>${q.score} / ${q.total}</b></li>`).join("") + "</ul>" : ""}

@@ -696,7 +696,7 @@ async function handle(req, env) {
       }
       if (route === "GET /api/bookings") {
         const u = need();
-        const rows = (await env.DB.prepare("SELECT b.id, b.date, b.time, b.len, b.mode, b.kind, b.price_cents, b.status, b.reason, b.level, b.student_name, b.student_age, b.parent_name, b.parent_phone, b.plan, t.name AS teacher, t.title AS teacher_title FROM bookings b LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.user_id = ? AND b.date >= ? ORDER BY b.date, b.time").bind(u.id, addDays(nowCT().date, -60)).all()).results;
+        const rows = (await env.DB.prepare("SELECT b.id, b.date, b.time, b.len, b.mode, b.kind, b.price_cents, b.status, b.reason, b.level, b.student_name, b.student_age, b.parent_name, b.parent_phone, b.plan, b.board, t.name AS teacher, t.title AS teacher_title FROM bookings b LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.user_id = ? AND b.date >= ? ORDER BY b.date, b.time").bind(u.id, addDays(nowCT().date, -60)).all()).results;
         return json({ bookings: rows.map((b) => ({ ...b, canCancel: !["canceled", "done"].includes(b.status) && minutesUntil(b.date, b.time) >= 24 * 60, payBy: b.kind === "single" ? payBy(b.date, b.time) : null, canPay: b.kind === "single" && b.status === "confirmed" && minutesUntil(b.date, b.time) > PAY_BY_HOURS * 60, joinable: ["confirmed", "paid"].includes(b.status) && joinWindow(b.date, b.time, b.len).open, room: "b" + b.id })) });
       }
       if (route === "POST /api/bookings/cancel") {
@@ -993,7 +993,7 @@ async function handle(req, env) {
           const u = await env.DB.prepare("SELECT id, name, email, age, plan, plan_until, created_at, puzzle_rating, puzzles_solved, puzzles_failed, puzzle_best, pvp_rating, pvp_off, makeup30, makeup60 FROM users WHERE id = ?").bind(id).first();
           if (!u) return err("No such student.", 404);
           if (tch && !tch.owner && !(await env.DB.prepare("SELECT 1 FROM bookings WHERE user_id = ? AND teacher_id = ?").bind(id, tch.user_id).first())) return err("This student has not booked you.", 403);
-          const lessons = (await env.DB.prepare(`SELECT b.id, b.date, b.time, b.len, b.mode, b.kind, b.status, b.plan, b.student_name, b.level, b.notes, t.name AS teacher FROM bookings b LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.user_id = ?${scope} ORDER BY b.date DESC, b.time DESC LIMIT 40`).bind(id).all()).results;
+          const lessons = (await env.DB.prepare(`SELECT b.id, b.date, b.time, b.len, b.mode, b.kind, b.status, b.plan, b.board, b.student_name, b.level, b.notes, t.name AS teacher FROM bookings b LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.user_id = ?${scope} ORDER BY b.date DESC, b.time DESC LIMIT 40`).bind(id).all()).results;
           const homework = (await env.DB.prepare("SELECT title, total, score, done_at, created_at FROM assignments WHERE user_id = ? ORDER BY created_at DESC LIMIT 20").bind(id).all()).results;
           const quizzes = (await env.DB.prepare("SELECT title, score, total, at FROM quiz_results WHERE user_id = ? ORDER BY at DESC LIMIT 20").bind(id).all()).results;
           const tests = (await env.DB.prepare("SELECT month, level FROM assessments WHERE user_id = ? AND done = 1 AND level IS NOT NULL ORDER BY month DESC LIMIT 6").bind(id).all()).results;

@@ -1,4 +1,5 @@
 // Account page: membership, lessons, training links, log out.
+  const boardLine = (raw) => { let j; try { j = JSON.parse(raw || "null"); } catch (e) {} if (!j || !Array.isArray(j.moves) || !j.moves.length) return null; return { note: j.note || "", text: j.moves.map((m, i) => (i % 2 ? "" : (i / 2 + 1) + ". ") + m).join(" ") }; };
 (async function () {
   const me = await meReady;
   if (!me.user) return (location.href = "login.html?next=" + encodeURIComponent("account.html" + location.search));
@@ -71,7 +72,7 @@
       const ready = b.status === "paid" || (b.status === "confirmed" && b.kind !== "single");
       if (ready && b.date >= new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date())) extra += `<button class="link-btn" data-ics="${b.id}">Add to calendar</button>`;
       return `<div class="bk"><b>${fmt(b.date)}, ${time} CT</b><span class="tag ${b.status}">${label[b.status] || b.status}</span>
-        <small>${what}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.reason ? ". " + esc(b.reason) : ""}</small>${b.plan ? `<div class="bk-plan"><b>Practice plan from the coach</b><p>${esc(b.plan)}</p></div>` : ""}${extra}${canCancel ? `<button class="link-btn" data-cancel="${b.id}">Cancel</button>` : late ? `<small class="muted">Less than 24 hours to go: to cancel, message the coach.</small>` : ""}</div>`;
+        <small>${what}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.reason ? ". " + esc(b.reason) : ""}</small>${boardLine(b.board) ? `<div class="bk-plan"><b>From the board in class${boardLine(b.board).note ? ": " + esc(boardLine(b.board).note) : ""}</b><p>${esc(boardLine(b.board).text)}</p></div>` : ""}${b.plan ? `<div class="bk-plan"><b>Practice plan from the coach</b><p>${esc(b.plan)}</p></div>` : ""}${extra}${canCancel ? `<button class="link-btn" data-cancel="${b.id}">Cancel</button>` : late ? `<small class="muted">Less than 24 hours to go: to cancel, message the coach.</small>` : ""}</div>`;
     };
     const up = bookings.filter((b) => !isPast(b)), past = bookings.filter(isPast).reverse(); // upcoming soonest first, then past lessons newest first
     L.innerHTML = (up.length ? up.map(card).join("") : `<p class="muted">No upcoming lessons.</p>`) + (past.length ? `<h3 class="bk-past-h">Past lessons</h3>` + past.map(card).join("") : "");

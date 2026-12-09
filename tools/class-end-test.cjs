@@ -38,7 +38,11 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
   ok((await js(`document.getElementById("planMsg").textContent`)).startsWith("Saved") && (await A("/api/bookings")).bookings.find((x) => x.id === b.id).plan === "Ten fork puzzles", "the coach saves the practice plan during class and the family sees it");
   await js(`const l = document.getElementById("bLib"); l.value = "o0"; l.dispatchEvent(new Event("change"))`); await sleep(400);
   ok(await js(`document.getElementById("bNote").value === "Italian Game" && [...document.querySelectorAll("#sharedBoard .sq")].find((x) => x._i === Chess.sq("c5")).textContent.trim() !== ""`), "the Positions menu loads the Italian Game on the board");
+  await js(`window.prompt = () => "1. e4 e5 2. Nf3 Nc6 3. Bb5"; document.getElementById("bFen").click()`); await sleep(500);
+  ok((await js(`document.getElementById("bMoves").textContent`)) === "1. e4 e5 2. Nf3 Nc6 3. Bb5", "Set position takes the moves of a game");
   await js(`document.getElementById("endClass").click()`); await sleep(1500);
+  const saved = (await A("/api/bookings")).bookings.find((x) => x.id === b.id).board;
+  ok(saved && JSON.parse(saved).moves.join(" ") === "e4 e5 Nf3 Nc6 Bb5", "ending the class keeps the board moves with the lesson");
   ok(await js(`document.getElementById("leftTitle").textContent === "Class ended" && ((document.getElementById("planAfter") || {}).href || "").endsWith("/admin.html?plan=${b.id}")`), "after ending, the coach is offered Write the practice plan");
   console.log(fails ? `${fails} FAILED` : "CLASS END CHECKS PASSED");
   kill(); process.exit(fails ? 1 : 0);
