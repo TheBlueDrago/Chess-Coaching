@@ -272,6 +272,11 @@
     box.innerHTML = plan
       ? `<small>Your practice plan</small><p>${esc(plan)}</p>`
       : `<p class="muted">Your coach will write a short practice plan. It shows on your dashboard, and the family gets it by email.</p>`;
+    const moves = $("bMoves").textContent.trim(), note = $("boardNote").textContent.trim();
+    if (moves) {
+      box.insertAdjacentHTML("beforeend", `<small style="margin-top:12px">From the board${note ? ": " + esc(note) : ""}</small><p class="cl-end-moves">${esc(moves)}</p><button class="btn btn-ghost btn-sm" type="button" id="copyMoves">Copy the moves</button>`);
+      box.querySelector("#copyMoves").onclick = () => navigator.clipboard && navigator.clipboard.writeText(moves).then(() => toast("Moves copied."), () => {});
+    }
     $("leftMsg").after(box);
     const row = $("left").querySelector(".cl-row");
     if (row && !row.querySelector('a[href="book.html"]')) row.insertAdjacentHTML("beforeend", `<a class="btn btn-ghost" href="book.html">Book the next lesson</a>`);
