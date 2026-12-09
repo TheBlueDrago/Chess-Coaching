@@ -288,7 +288,8 @@
     let d; try { d = await call("/api/admin/student?id=" + id); } catch (e) { byId("stuBody").textContent = e.message; return; }
     const u = d.student, day = (x) => (x ? shortDay(String(x).slice(0, 10)) : "");
     byId("stuName").textContent = u.name;
-    const facts = [u.age ? "Age " + u.age : "", u.member ? `${esc(u.plan)} member through ${esc(u.plan_until)}` : "No membership", "Joined " + day(u.created_at)].filter(Boolean).join(" | ");
+    const today = todayCT(), nextL = d.lessons.filter((l) => l.date >= today && !["canceled", "declined", "done"].includes(l.status)).sort((x, y) => (x.date + x.time < y.date + y.time ? -1 : 1))[0];
+    const facts = [nextL ? "Next lesson " + day(nextL.date) + " " + esc(nextL.time) + " CT" : "", u.age ? "Age " + u.age : "", u.member ? `${esc(u.plan)} member through ${esc(u.plan_until)}` : "No membership", "Joined " + day(u.created_at)].filter(Boolean).join(" | ");
     const stat = (n, t) => `<div class="stu-stat"><b>${n}</b><span>${t}</span></div>`;
     const done = d.lessons.filter((l) => l.status === "done").length;
     byId("stuBody").innerHTML = `<p class="muted">${esc(u.email)}<br>${facts}</p>
