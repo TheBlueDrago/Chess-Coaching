@@ -84,6 +84,6 @@ Other settings in `public/js/config.js`:
 - `node tools/code-test.cjs http://localhost:8798`: emailed sign-in codes for sign up, log in and teacher log in. Start the server with `npx wrangler dev --port 8798 --var TEST_EMAIL_CODE:246810` (never set TEST_EMAIL_CODE on the live site).
 - `node tools/class-test.cjs http://localhost:8787 <ADMIN_KEY>`: classroom, co-hosts, breakout rooms, quizzes and homework.
 - `node tools/video-test.cjs ...`: real video between two headless browsers (muted, fake cameras).
-- `node tools/make-pages.cjs`: rebuilds the app pages.
+- `node tools/make-pages.cjs --force`: old page builder. Out of date since 2026-12-08 (the pages were edited by hand after), so it stops without --force; edit the pages in public/ directly.
 - `node tools/genpuzzles.cjs`: grows the members' puzzle bank.
 - `npx wrangler deploy`: publishes the site.
