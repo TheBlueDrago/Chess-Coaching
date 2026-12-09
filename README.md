@@ -52,6 +52,14 @@ npx wrangler secret put TURN_KEY_API_TOKEN    # (a free Cloudflare Realtime TURN
 
 The online classroom (class.html) needs `ADMIN_KEY`: the Start class buttons in the coach tools make a coach link from it. Students can join only after you start the class, from 15 minutes before it until 30 minutes after it ends. Video goes straight between browsers; without TURN keys a few students on school or work networks may not connect.
 
+Board tools for the coach in class:
+- Positions: common openings, endgames and tactics, ready to show.
+- Set position: paste a FEN, or the moves of a game (PGN). A game starts at move 1; Back and Forward (or the arrow keys) step through it.
+- The lesson panel shows the student's notes, last plan and recent member games (one click puts a game on the board), and saves this lesson's practice plan.
+- Who can move: only the coach, everyone, or one student, with any pieces or only White or only Black (to play a position out against the coach). The server checks every student move.
+- The move list under the board is the same for everyone; click it to copy. When the coach ends the class, the moves are kept with the lesson, on the student's dashboard and in the coach's student panel.
+- After the class: Write the practice plan and Give homework.
+
 Google sign-in uses this site's own Google app and its own accounts, separate from Nebulux. In Google Cloud Console, create an OAuth client (type Web application) with the authorized redirect URI `https://royalfork.thebluedragonstriker.workers.dev/api/auth/google/callback` (the site is at royalfork.thebluedragonstriker.workers.dev, served by the alias/ Worker; royalefork still works and sends Google sign-in to royalfork), then add its ID and secret above. The Google buttons stay hidden until both are set. On the OAuth consent screen, set Publishing status to "In production"; while it says "Testing", only the test users listed there can sign in. Local test: `node tools/google-test.cjs http://localhost:8799` (needs the stand-in Google values in `.dev.vars`, listed at the top of the script).
 
 The Stripe webhook needs these events: `checkout.session.completed`, `invoice.paid` and `customer.subscription.deleted`.
