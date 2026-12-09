@@ -461,10 +461,10 @@ async function handle(req, env) {
         if (route === "POST /api/class/plan") { const p = await savePlan(env, b, body.plan); return p.error ? err(p.error) : json(p); }
         const last = await env.DB.prepare("SELECT plan, date FROM bookings WHERE user_id = ? AND plan IS NOT NULL AND id != ? AND date <= ? ORDER BY date DESC, time DESC LIMIT 1").bind(b.user_id, b.id, b.date).first();
         const done = await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE user_id = ? AND status = 'done'").bind(b.user_id).first();
-        const u = await env.DB.prepare("SELECT name, puzzle_rating, pvp_rating FROM users WHERE id = ?").bind(b.user_id).first();
+        const u = await env.DB.prepare("SELECT name, puzzle_rating, pvp_rating, coach_notes FROM users WHERE id = ?").bind(b.user_id).first();
         const games = (await env.DB.prepare("SELECT white_id, white_name, black_name, tc, result, reason, moves, ended_at FROM games WHERE (white_id = ? OR black_id = ?) AND moves != '' ORDER BY ended_at DESC LIMIT 5").bind(b.user_id, b.user_id).all()).results
           .map((g) => ({ white: g.white_name, black: g.black_name, tc: g.tc, result: g.result, reason: g.reason, moves: g.moves, at: g.ended_at, color: g.white_id === b.user_id ? "w" : "b" }));
-        return json({ games, student: b.student_name || (u && u.name), age: b.student_age, level: b.level, notes: b.notes || "", plan: b.plan || "", lastPlan: last ? last.plan : "", lastDate: last ? last.date : null, lessonsDone: done.n, puzzleRating: u && u.puzzle_rating, gameRating: u && u.pvp_rating, status: b.status });
+        return json({ games, coachNotes: (u && u.coach_notes) || "", student: b.student_name || (u && u.name), age: b.student_age, level: b.level, notes: b.notes || "", plan: b.plan || "", lastPlan: last ? last.plan : "", lastDate: last ? last.date : null, lessonsDone: done.n, puzzleRating: u && u.puzzle_rating, gameRating: u && u.pvp_rating, status: b.status });
       }
       if (route === "GET /api/class/info") {
         const r = await classWho(req, env, url, user);
@@ -990,9 +990,16 @@ async function handle(req, env) {
           const ids = pickPuzzles(Math.max(1, Math.min(20, +body.count || 5)), +body.rating || 1000, body.kind);
           return json({ items: ids.map(puzzleItem) });
         }
+        if (route === "POST /api/admin/student-notes") { // the coaches' private notes about a student (never shown to the family)
+          const id = +body.id || 0, notes = String(body.notes || "").slice(0, 4000);
+          if (!(await env.DB.prepare("SELECT 1 FROM users WHERE id = ?").bind(id).first())) return err("No such student.", 404);
+          if (tch && !tch.owner && !(await env.DB.prepare("SELECT 1 FROM bookings WHERE user_id = ? AND teacher_id = ?").bind(id, tch.user_id).first())) return err("This student has not booked you.", 403);
+          await env.DB.prepare("UPDATE users SET coach_notes = ? WHERE id = ?").bind(notes || null, id).run();
+          return json({ ok: true });
+        }
         if (route === "GET /api/admin/student") { // one student's whole picture for the coach
           const id = +url.searchParams.get("id") || 0;
-          const u = await env.DB.prepare("SELECT id, name, email, age, plan, plan_until, created_at, puzzle_rating, puzzles_solved, puzzles_failed, puzzle_best, pvp_rating, pvp_off, makeup30, makeup60 FROM users WHERE id = ?").bind(id).first();
+          const u = await env.DB.prepare("SELECT id, name, email, age, plan, plan_until, created_at, puzzle_rating, puzzles_solved, puzzles_failed, puzzle_best, pvp_rating, pvp_off, makeup30, makeup60, coach_notes FROM users WHERE id = ?").bind(id).first();
           if (!u) return err("No such student.", 404);
           if (tch && !tch.owner && !(await env.DB.prepare("SELECT 1 FROM bookings WHERE user_id = ? AND teacher_id = ?").bind(id, tch.user_id).first())) return err("This student has not booked you.", 403);
           const lessons = (await env.DB.prepare(`SELECT b.id, b.date, b.time, b.len, b.mode, b.kind, b.status, b.plan, b.board, b.student_name, b.level, b.notes, t.name AS teacher FROM bookings b LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.user_id = ?${scope} ORDER BY b.date DESC, b.time DESC LIMIT 40`).bind(id).all()).results;

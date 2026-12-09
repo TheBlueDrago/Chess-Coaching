@@ -159,3 +159,5 @@ CREATE INDEX IF NOT EXISTS games_black ON games (black_id, ended_at);
 CREATE TABLE IF NOT EXISTS live_games (id TEXT PRIMARY KEY, white_name TEXT, black_name TEXT, tc TEXT, started_at TEXT, white_id INTEGER, black_id INTEGER);
 -- the moves from the classroom's shared board, saved when the coach ends the class (JSON: moves, note), added 2026-12-09
 ALTER TABLE bookings ADD COLUMN board TEXT;
+-- the coaches' private notes about a student (coach dashboard and classroom only), added 2026-12-09
+ALTER TABLE users ADD COLUMN coach_notes TEXT;

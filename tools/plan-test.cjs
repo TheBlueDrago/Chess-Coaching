@@ -19,11 +19,16 @@ const K = async (p, b) => (await fetch(BASE + p, { method: b ? "POST" : "GET", h
   console.log(stuOk ? "PASS the coach sees the student's lessons and plans" : "FAIL student panel " + JSON.stringify(sd).slice(0, 300));
   const noStu = await K("/api/admin/student?id=999999999");
   console.log(noStu.error ? "PASS an unknown student is refused" : "FAIL unknown student");
+  // the coaches' private notes about a student
+  await K("/api/admin/student-notes", { id: x1.user_id, notes: "Loves the London System. Rushes in time trouble." });
+  const sd2 = await K("/api/admin/student?id=" + x1.user_id), meNow = await A("/api/me");
+  const notesOk = sd2.student.coach_notes === "Loves the London System. Rushes in time trouble." && !JSON.stringify(meNow).includes("London System") && !!(await K("/api/admin/student-notes", { id: 999999999, notes: "x" })).error;
+  console.log(notesOk ? "PASS coach notes are saved for coaches and never sent to the family" : "FAIL coach notes " + JSON.stringify(sd2.student).slice(0, 200));
   // one account holds at most 6 open requests (b1 is accepted but unpaid, b2 is waiting: 2 so far)
   const more = []; for (let i = 2; i < 6; i++) more.push(await A("/api/book", { ...who, date: days[i].date, time: days[i].times[0] }));
   const seventh = await A("/api/book", { ...who, date: days[6].date, time: days[6].times[0] });
   const capped = more.every((r) => r.ok) && !seventh.ok && /already have 6 lessons/.test(seventh.error || "");
   console.log(capped ? "PASS the 7th open request is refused" : "FAIL open request cap: " + JSON.stringify(seventh));
   const ids = [b1.id, b2.id, ...more.map((r) => r.id)]; for (const id of ids) await K("/api/admin/booking", { id, action: "cancel", reason: "test cleanup" }); // free the days again
-  process.exit(pass && capped && stuOk && noStu.error ? 0 : 1);
+  process.exit(pass && capped && stuOk && noStu.error && notesOk ? 0 : 1);
 })();

@@ -294,6 +294,9 @@
     byId("stuBody").innerHTML = `<p class="muted">${esc(u.email)}<br>${facts}</p>
       <p class="stu-actions"><button class="btn btn-gold btn-sm" type="button" id="stuHw">Give homework</button></p>
       <div class="stu-stats">${stat(done, "Lessons done")}${stat(u.puzzle_rating || 800, "Puzzle rating")}${stat(u.puzzles_solved || 0, "Puzzles solved")}${stat(u.pvp_rating || 800, "Game rating")}${stat(`${d.games.wins}/${d.games.played}`, "Member games won")}${stat(d.tests[0] ? esc(d.tests[0].level) : "-", "Last assessment")}</div>
+      <h3>Coach notes <small class="muted">(only coaches see these)</small></h3>
+      <textarea class="stu-notes" id="stuNotes" maxlength="4000" rows="4" placeholder="Strengths, habits to fix, openings they play, anything to remember for the next lesson">${esc(u.coach_notes || "")}</textarea>
+      <p class="stu-actions"><button class="btn btn-ghost btn-sm" type="button" id="stuNotesSave" data-id="${u.id}">Save notes</button> <span class="muted" id="stuNotesMsg"></span></p>
       <h3>Lessons and practice plans</h3>
       ${d.lessons.length ? d.lessons.map((l) => `<div class="stu-lesson"><div><b>${day(l.date)}</b> <small>${esc(l.time)} CT, ${l.len} min ${esc(l.mode)}, ${esc(l.status)}${l.teacher ? ", " + esc(l.teacher) : ""}${l.student_name && l.student_name !== u.name ? ", for " + esc(l.student_name) : ""}</small></div>${l.notes ? `<p class="stu-note">Family: ${esc(l.notes)}</p>` : ""}${l.plan ? `<p class="stu-plan">${esc(l.plan)}</p>` : ""}${boardLine(l.board) ? `<p class="stu-note">Board: ${esc(boardLine(l.board).text)}</p>` : ""}</div>`).join("") : '<p class="muted">No lessons yet.</p>'}
       <h3>Homework</h3>
@@ -306,6 +309,13 @@
     if (!e.target.closest("#stuHw")) return;
     const em = byId("stuBody").querySelector("p.muted").firstChild.textContent.trim(), fm = byId("hwForm");
     byId("stuDialog").close(); fm.elements.email.value = em; fm.scrollIntoView({ behavior: "smooth", block: "center" }); fm.elements.title.focus();
+  });
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("#stuNotesSave"); if (!b) return;
+    b.disabled = true; byId("stuNotesMsg").textContent = "Saving...";
+    try { await call("/api/admin/student-notes", { id: +b.dataset.id, notes: byId("stuNotes").value }); byId("stuNotesMsg").textContent = "Saved."; }
+    catch (err) { byId("stuNotesMsg").textContent = err.message; }
+    b.disabled = false;
   });
   byId("stuClose").onclick = () => byId("stuDialog").close();
   byId("stuDialog").addEventListener("click", (e) => { if (e.target === byId("stuDialog")) byId("stuDialog").close(); });
