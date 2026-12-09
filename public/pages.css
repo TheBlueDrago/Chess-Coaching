@@ -594,3 +594,8 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .vs-ask { border-color: var(--gold); background: rgba(201,151,63,.12); }
 .vs-ask p { margin: 0 0 12px; font-size: 1.05rem; }
 .vs-ask .choices { margin: 0; }
+.vs-review { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; }
+.vs-review .btn { min-width: 42px; padding-left: 0; padding-right: 0; font-size: 1.1rem; }
+.vs-review span { flex: 1; text-align: center; font-size: .9rem; color: var(--muted-light); }
+#gameView .moves [data-ply] { cursor: default; border-radius: 6px; padding: 0 4px; }
+#gameView .moves [data-ply].on { background: rgba(201,151,63,.25); }

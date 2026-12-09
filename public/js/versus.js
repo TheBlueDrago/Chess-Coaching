@@ -87,7 +87,18 @@
   /* ---------------- a live game ---------------- */
   function playGame(id) {
     byId("gameView").hidden = false;
-    let G = null, ws = null, tries = 0, offset = 0, sentPly = -1, done = false;
+    let G = null, ws = null, tries = 0, offset = 0, sentPly = -1, done = false, review = null;
+    // after the game: step through the moves (ply 0 is the start position)
+    function goTo(n) {
+      n = Math.max(0, Math.min(G.moves.length, n)); review = n;
+      let s = Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+      for (let i = 0; i < n; i++) { const u = G.moves[i], m = Chess.legal(s).find((x) => uci(x) === u); if (!m) break; s = Chess.make(s, m); }
+      const u = n ? G.moves[n - 1] : null;
+      board.set(s, { last: u ? [Chess.sq(u.slice(0, 2)), Chess.sq(u.slice(2, 4))] : [] }); caps(s); moves();
+      byId("reviewAt").textContent = n ? `Move ${Math.ceil(n / 2)}${n % 2 ? "" : "..."} ${G.sans[n - 1]}` : "Start";
+    }
+    byId("reviewBar").querySelectorAll("[data-rv]").forEach((b) => (b.onclick = () => { if (!G || G.status !== "over") return; const at = review == null ? G.moves.length : review; goTo({ first: 0, prev: at - 1, next: at + 1, last: G.moves.length }[b.dataset.rv]); }));
+    document.addEventListener("keydown", (e) => { if (!G || G.status !== "over" || /input|textarea/i.test(e.target.tagName)) return; const at = review == null ? G.moves.length : review; if (e.key === "ArrowLeft") goTo(at - 1); if (e.key === "ArrowRight") goTo(at + 1); });
     const board = Board(byId("gameBoard"), { side: () => (G ? G.you : "w"), onMove: (m) => move(m), premove: () => !!(G && G.status === "live") });
     const status = (t) => (byId("gameStatus").textContent = t);
     const note = (h) => (byId("gameNote").innerHTML = h || "");
@@ -117,7 +128,7 @@
     const opp = () => (G.you === "w" ? G.black : G.white) || { name: "Waiting for a player", rating: "" };
     const mine = () => (G.you === "w" ? G.white : G.black);
     function show(m) {
-      const first = !G; G = m; offset = m.now - Date.now(); sentPly = -1;
+      const first = !G; G = m; offset = m.now - Date.now(); sentPly = -1; review = null;
       const s = Chess.fromFEN(m.fen), last = m.moves.length ? m.moves[m.moves.length - 1] : null;
       board.set(s, { flip: m.you === "b", last: last ? [Chess.sq(last.slice(0, 2)), Chess.sq(last.slice(2, 4))] : [] });
       if (first) history.replaceState(null, "", `versus.html?g=${id}`);
@@ -146,7 +157,7 @@
         note(n);
         if (byId("accDraw")) { byId("accDraw").onclick = () => sendMsg({ t: "draw" }); byId("decDraw").onclick = () => sendMsg({ t: "decline" }); }
       } else {
-        board.lock(true); done = true;
+        board.lock(true); done = true; byId("reviewBar").hidden = !m.moves.length; if (!byId("reviewAt").textContent) byId("reviewAt").textContent = "Review the game";
         const won = (m.result === "1-0" && m.you === "w") || (m.result === "0-1" && m.you === "b");
         const why = { checkmate: "by checkmate", resign: "by resignation", time: "on time", left: "because the other player left", agreed: "by agreement", stalemate: "by stalemate", repetition: "by repetition", fifty: "by the 50-move rule", material: "with not enough pieces to checkmate" }[m.reason] || "";
         if (m.result === "aborted") status(m.reason === "nomove" ? "Game called off: the first move was not made in time." : "Game called off.");
@@ -163,8 +174,10 @@
     }
     function moves() {
       let html = "";
-      for (let i = 0; i < G.sans.length; i += 2) html += `<span class="mn">${i / 2 + 1}.</span><span>${G.sans[i]}</span><span>${G.sans[i + 1] || ""}</span>`;
-      const ml = byId("moveList"); ml.innerHTML = html; ml.scrollTop = ml.scrollHeight;
+      const cell = (i) => (G.sans[i] ? `<span data-ply="${i + 1}" class="${review === i + 1 ? "on" : ""}">${G.sans[i]}</span>` : "<span></span>");
+      for (let i = 0; i < G.sans.length; i += 2) html += `<span class="mn">${i / 2 + 1}.</span>${cell(i)}${cell(i + 1)}`;
+      const ml = byId("moveList"); ml.innerHTML = html; if (review == null) ml.scrollTop = ml.scrollHeight;
+      if (G.status === "over") ml.querySelectorAll("[data-ply]").forEach((x) => (x.onclick = () => goTo(+x.dataset.ply)));
     }
     function caps(s) {
       const start = { p: 8, n: 2, b: 2, r: 2, q: 1 }, val = { p: 1, n: 3, b: 3, r: 5, q: 9 }, cnt = { w: {}, b: {} };
