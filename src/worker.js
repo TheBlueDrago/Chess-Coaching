@@ -11,6 +11,7 @@ const PLANS = {
   starter: { name: "Starter", price: 4000, total: 3, max60: 0, offline: 0, puzzlesPerDay: 25, courseDiscount: 0.5 },
   master: { name: "Master", price: 7000, total: 3, max60: 2, offline: 1, puzzlesPerDay: Infinity, courseDiscount: 1 },
 };
+const MAX_OPEN_REQUESTS = 6; // lessons waiting for the coach or for payment, per account
 const FREE_PUZZLES = 5, FREE_BOTS = 2; // free accounts: 5 puzzles a day, Pawn and Knight bots
 const coursePrice = (env) => +(env.COURSE_PRICE_CENTS || 2000);
 const TZ = "America/Chicago";
@@ -624,6 +625,10 @@ async function handle(req, env) {
         const u = need();
         const len = +body.len === 60 ? 60 : 30, mode = body.mode === "offline" ? "offline" : "online", date = String(body.date || ""), time = String(body.time || "");
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return err("Please pick a day and time.");
+        { // one account cannot hold many open days: a few open requests at a time
+          const open = await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE user_id = ? AND date >= ? AND (status = 'requested' OR (status = 'confirmed' AND kind = 'single'))").bind(u.id, nowCT().date).first();
+          if (open.n >= MAX_OPEN_REQUESTS) return err(`You already have ${open.n} lessons waiting for the coach or for payment. Once those are answered or paid, you can book more.`);
+        }
         // who the lesson is for: the student (6 or older) and a parent to contact
         const studentName = String(body.studentName || "").trim().slice(0, 80), parentName = String(body.parentName || "").trim().slice(0, 80), parentPhone = String(body.parentPhone || "").trim().slice(0, 30), studentAge = Math.floor(+body.studentAge || 0);
         if (!studentName) return err("Please enter the student's name.");

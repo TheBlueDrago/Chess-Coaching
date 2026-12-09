@@ -13,5 +13,11 @@ const K = async (p, b) => (await fetch(BASE + p, { method: b ? "POST" : "GET", h
   const ov = await K("/api/admin/overview"); const x2 = ov.bookings.find((b) => b.id === b2.id), x1 = ov.bookings.find((b) => b.id === b1.id);
   const pass = !!(x2 && x2.last_plan === "Practice back rank mates." && x1 && !x1.last_plan);
   console.log(x2 && x2.last_plan === "Practice back rank mates." && x1 && !x1.last_plan ? "PASS the next lesson shows the last plan, the first one has none" : "FAIL " + JSON.stringify([x1 && x1.last_plan, x2 && x2.last_plan]));
-  process.exit(pass ? 0 : 1);
+  // one account holds at most 6 open requests (b1 is accepted but unpaid, b2 is waiting: 2 so far)
+  const more = []; for (let i = 2; i < 6; i++) more.push(await A("/api/book", { ...who, date: days[i].date, time: days[i].times[0] }));
+  const seventh = await A("/api/book", { ...who, date: days[6].date, time: days[6].times[0] });
+  const capped = more.every((r) => r.ok) && !seventh.ok && /already have 6 lessons/.test(seventh.error || "");
+  console.log(capped ? "PASS the 7th open request is refused" : "FAIL open request cap: " + JSON.stringify(seventh));
+  const ids = [b1.id, b2.id, ...more.map((r) => r.id)]; for (const id of ids) await K("/api/admin/booking", { id, action: "cancel", reason: "test cleanup" }); // free the days again
+  process.exit(pass && capped ? 0 : 1);
 })();
