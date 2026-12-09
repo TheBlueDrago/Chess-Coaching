@@ -584,7 +584,7 @@
       $("lessonInfo").innerHTML = `<p><b>${esc(j.student || "Student")}</b> <small>${bits}</small></p>` +
         (j.notes ? `<p class="cl-lesson-note"><small>Note from the family</small>${esc(j.notes)}</p>` : "") +
         (j.lastPlan ? `<p class="cl-lesson-note"><small>Last plan${j.lastDate ? " (" + fmtD(j.lastDate) + ")" : ""}</small>${esc(j.lastPlan)}</p>` : "") +
-        (j.coachNotes ? `<p class="cl-lesson-note"><small>Coach notes (only coaches see these)</small>${esc(j.coachNotes)}</p>` : "");
+"";
       if (j.games && j.games.length) {
         $("lessonInfo").insertAdjacentHTML("beforeend", '<p class="cl-lesson-note"><small>Recent games against members</small></p><ul class="cl-games">' + j.games.map((g, i) => {
           const res = g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === (g.color === "w") ? "won" : "lost";
@@ -592,10 +592,18 @@
         }).join("") + "</ul>");
         $("lessonInfo").querySelectorAll("[data-game]").forEach((b) => (b.onclick = () => { const g = j.games[+b.dataset.game]; window.rfLoadGame(g.moves, `${g.white} vs ${g.black}`); }));
       }
-      $("planIn").value = j.plan || "";
+      $("planIn").value = j.plan || ""; $("notesIn").value = j.coachNotes || "";
       $("lessonPanel").hidden = false;
     } catch (e) {}
   }
+  $("notesSave").onclick = async () => {
+    const btn = $("notesSave"); btn.disabled = true; $("notesMsg").textContent = "Saving...";
+    try {
+      const r = await fetch(`/api/class/notes?room=${encodeURIComponent(room)}${auth}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ notes: $("notesIn").value }) });
+      const j = await r.json().catch(() => ({})); $("notesMsg").textContent = r.ok ? "Saved. Only coaches see these." : j.error || "Could not save.";
+    } catch (e) { $("notesMsg").textContent = "Could not save. Check your connection."; }
+    btn.disabled = false;
+  };
   $("planSave").onclick = async () => {
     const btn = $("planSave"); btn.disabled = true; $("planMsg").textContent = "Saving...";
     try {

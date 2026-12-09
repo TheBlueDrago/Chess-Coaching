@@ -452,13 +452,14 @@ async function handle(req, env) {
         const res = await stub.fetch(new Request("https://room/status", { headers: { "x-who": JSON.stringify(r.who) } }));
         return json(await res.json());
       }
-      if (route === "GET /api/class/lesson" || route === "POST /api/class/plan") { // the coach, inside a lesson
+      if (route === "GET /api/class/lesson" || route === "POST /api/class/plan" || route === "POST /api/class/notes") { // the coach, inside a lesson
         const r = await classWho(req, env, url, user);
         if (r.error) return err(r.error, r.status);
         const mb = /^b(\d+)$/.exec(r.room);
         if (r.who.role !== "coach" || !mb) return err("Only the coach can do this.", 403);
         const b = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(+mb[1]).first();
         if (route === "POST /api/class/plan") { const p = await savePlan(env, b, body.plan); return p.error ? err(p.error) : json(p); }
+        if (route === "POST /api/class/notes") { await env.DB.prepare("UPDATE users SET coach_notes = ? WHERE id = ?").bind(String(body.notes || "").slice(0, 4000) || null, b.user_id).run(); return json({ ok: true }); }
         const last = await env.DB.prepare("SELECT plan, date FROM bookings WHERE user_id = ? AND plan IS NOT NULL AND id != ? AND date <= ? ORDER BY date DESC, time DESC LIMIT 1").bind(b.user_id, b.id, b.date).first();
         const done = await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE user_id = ? AND status = 'done'").bind(b.user_id).first();
         const u = await env.DB.prepare("SELECT name, puzzle_rating, pvp_rating, coach_notes FROM users WHERE id = ?").bind(b.user_id).first();

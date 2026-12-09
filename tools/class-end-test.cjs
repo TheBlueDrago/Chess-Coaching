@@ -36,6 +36,8 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
   ok((await js(`document.getElementById("roomTitle").textContent`)) === "30 minute lesson with End Kid", "the coach title names the student");
   await js(`document.getElementById("planIn").value = "Ten fork puzzles"; document.getElementById("planSave").click()`); await sleep(1200);
   ok((await js(`document.getElementById("planMsg").textContent`)).startsWith("Saved") && (await A("/api/bookings")).bookings.find((x) => x.id === b.id).plan === "Ten fork puzzles", "the coach saves the practice plan during class and the family sees it");
+  await js(`document.getElementById("notesIn").value = "Rushes in time trouble"; document.getElementById("notesSave").click()`); await sleep(1200);
+  ok((await js(`document.getElementById("notesMsg").textContent`)).startsWith("Saved") && !JSON.stringify(await A("/api/me")).includes("Rushes in time trouble"), "the coach saves private notes in class, and the family does not see them");
   await js(`const l = document.getElementById("bLib"); l.value = "o0"; l.dispatchEvent(new Event("change"))`); await sleep(400);
   ok(await js(`document.getElementById("bNote").value === "Italian Game" && [...document.querySelectorAll("#sharedBoard .sq")].find((x) => x._i === Chess.sq("c5")).textContent.trim() !== ""`), "the Positions menu loads the Italian Game on the board");
   await js(`window.prompt = () => "1. e4 e5 2. Nf3 Nc6 3. Bb5"; document.getElementById("bFen").click()`); await sleep(500);
