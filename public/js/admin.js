@@ -13,6 +13,7 @@
   // quick lines for the practice plan box (tap to add, then edit)
   const PLAN_CHIPS = ["10 puzzles a day on the Puzzles page.", "Review the opening line we played.", "Play one slow game (15 minutes or more) and bring it to the next lesson.", "Practice the endgame we covered.", "Finish the homework puzzles I sent.", "Watch one lesson in the course."];
   let hwNext = +new URLSearchParams(location.search).get("hw") || null; // from the classroom: give homework to this lesson's student
+  const baseTitle = document.title; let lastReq = null;
   let D = null, calMonth = null, planNext = +new URLSearchParams(location.search).get("plan") || null; // planNext: open the plan box for this lesson after it is marked done
   byId("csvBtn").onclick = () => {
     if (!D) return;
@@ -253,6 +254,9 @@
     if (planNext) { const pb = byId("bkTable").querySelector(`[data-plan="${planNext}"]`); planNext = null; if (pb) { pb.click(); pb.closest("tr").scrollIntoView({ block: "center", behavior: "smooth" }); } }
     const req = live.filter((b) => b.status === "requested").length;
     byId("reqCount").textContent = req ? req + " new" : "";
+    document.title = (req ? `(${req}) ` : "") + baseTitle;
+    if (lastReq !== null && req > lastReq) say(req - lastReq === 1 ? "A new lesson request came in." : `${req - lastReq} new lesson requests came in.`);
+    lastReq = req;
     const mcStatus = (m) => m.status === "proposed" ? `Waiting for ${esc((m.waitingFor || []).join(" and ") || "the coaches")}${m.agreedBy && m.agreedBy.length ? `<br><small>Agreed: ${esc(m.agreedBy.join(", "))}</small>` : ""}` : esc(m.status);
     const mcBtns = (m) => m.status === "planned" ? `<button class="btn btn-gold btn-sm" data-class="m${m.id}">Start class</button> <button class="btn btn-ghost btn-sm" data-mc="${m.id}">Cancel</button>`
       : m.status === "proposed" ? (m.iAgreed ? `<button class="btn btn-ghost btn-sm" data-mc="${m.id}">Take it back</button>` : `<button class="btn btn-gold btn-sm" data-agree="${m.id}">Agree to this date</button> <button class="btn btn-ghost btn-sm" data-mcno="${m.id}">Say no</button>`) : "";
@@ -358,4 +362,12 @@
   setTimeout(buildNav, 0);
   document.querySelectorAll(".admin-table").forEach((t) => { labelCells(t); tidy(t); new MutationObserver(() => { labelCells(t); tidy(t); }).observe(t, { childList: true, subtree: false }); });
   load(!KEY); // a teacher account opens it straight away; otherwise it asks how to sign in
+  // look for new requests every minute while the page is open, unless the coach is in the middle of typing or reading something
+  setInterval(() => {
+    if (document.hidden || byId("adminBody").hidden) return;
+    const a = document.activeElement;
+    if (a && a.matches && a.matches("input, textarea, select")) return;
+    if (document.querySelector("dialog[open]") || document.querySelector("#bkTable textarea, .plan-box textarea")) return;
+    load(true);
+  }, 60000);
 })();
