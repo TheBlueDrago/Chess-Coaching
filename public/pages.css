@@ -501,3 +501,7 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .form-err.ok-msg { color: #8fd09f; }
 .pw-acct + .del-acct { margin-top: 6px; }
 .del-form { padding-bottom: 14px; }
+.plan-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.plan-chips .chip { border: 1px solid var(--line-dark); background: rgba(201, 151, 63, .08); color: var(--muted-light); font: 500 .8rem var(--sans); padding: 6px 10px; border-radius: 999px; cursor: pointer; min-height: 32px; text-align: left; }
+.plan-chips .chip:hover { border-color: var(--gold); color: var(--paper); }
+@media (max-width: 640px) { .admin-table tr.plan-row td { font-weight: 400; } .plan-label { font-weight: 600; } }

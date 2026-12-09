@@ -10,6 +10,8 @@
   let sayT; // a short message that pops up at the bottom of the screen, so it is seen wherever the coach is on the page
   const say = (t) => { const m = byId("adminMsg"); m.textContent = t; m.classList.toggle("show", !!t); clearTimeout(sayT); if (t) sayT = setTimeout(() => m.classList.remove("show"), 6000); };
   const fmtT = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+  // quick lines for the practice plan box (tap to add, then edit)
+  const PLAN_CHIPS = ["10 puzzles a day on the Puzzles page.", "Review the opening line we played.", "Play one slow game (15 minutes or more) and bring it to the next lesson.", "Practice the endgame we covered.", "Finish the homework puzzles I sent.", "Watch one lesson in the course."];
   let D = null, calMonth = null, planNext = +new URLSearchParams(location.search).get("plan") || null; // planNext: open the plan box for this lesson after it is marked done
   byId("csvBtn").onclick = () => {
     if (!D) return;
@@ -203,10 +205,11 @@
       const tr = btn.closest("tr"), bk = live.find((x) => x.id === +btn.dataset.plan);
       if (tr.nextElementSibling && tr.nextElementSibling.classList.contains("plan-row")) return tr.nextElementSibling.remove();
       const row = document.createElement("tr"); row.className = "plan-row";
-      row.innerHTML = `<td colspan="5"><label class="plan-label">Practice plan for ${esc(bk.student_name || bk.name)} (the family sees it on their account${bk.plan ? "" : " and gets it by email"})</label><textarea rows="4" maxlength="1500" placeholder="For example: 10 fork puzzles a day, review the Italian Game line we played, and play one 15 minute game before the next lesson.">${esc(bk.plan || "")}</textarea><div class="inline"><button class="btn btn-gold btn-sm">Save plan</button><small class="plan-msg muted">Ctrl+Enter saves too.</small></div></td>`;
+      row.innerHTML = `<td colspan="5"><label class="plan-label">Practice plan for ${esc(bk.student_name || bk.name)} (the family sees it on their account${bk.plan ? "" : " and gets it by email"})</label><textarea rows="4" maxlength="1500" placeholder="For example: 10 fork puzzles a day, review the Italian Game line we played, and play one 15 minute game before the next lesson.">${esc(bk.plan || "")}</textarea><div class="plan-chips">${PLAN_CHIPS.map((c) => `<button type="button" class="chip">${esc(c)}</button>`).join("")}</div><div class="inline"><button class="btn btn-gold btn-sm plan-save">Save plan</button><small class="plan-msg muted">Ctrl+Enter saves too.</small></div></td>`;
       tr.after(row); const ta = row.querySelector("textarea"); ta.focus();
-      ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); row.querySelector("button").click(); } }); // Ctrl+Enter saves
-      row.querySelector("button").onclick = async () => {
+      row.querySelectorAll(".plan-chips .chip").forEach((c) => (c.onclick = () => { ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n" : "") + c.textContent; ta.focus(); }));
+      ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); row.querySelector(".plan-save").click(); } }); // Ctrl+Enter saves
+      row.querySelector(".plan-save").onclick = async () => {
         try { await call("/api/admin/booking", { id: bk.id, action: "plan", plan: ta.value }); say(ta.value.trim() ? "Plan saved. The family sees it on their account." : "Plan removed."); load(true); }
         catch (e) { row.querySelector(".plan-msg").textContent = e.message; }
       };
