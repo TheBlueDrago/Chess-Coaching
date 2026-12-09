@@ -132,7 +132,9 @@ function sock(url, cookie) {
   MC.send({ t: "visit", group: g.groups[bId] }); await sleep(300); ok(MB.last("groups").groups[MC.last("welcome").you.id] === g.groups[bId], "the coach can join a breakout room");
   MC.send({ t: "breakout", move: aId, group: g.groups[bId] }); await sleep(300); ok(MB.last("groups").groups[aId] === g.groups[bId], "the coach can move someone to another room");
   MC.send({ t: "breakout-close" }); await sleep(700); const g2 = MA.last("groups"); ok(!g2.open && Object.values(g2.groups).every((x) => x === 0), "closing rooms brings everyone back");
-  MC.send({ t: "end" }); await sleep(300); try { MC.ws.close(); } catch (e) {}
+  MC.send({ t: "end" }); await sleep(500); try { MC.ws.close(); } catch (e) {}
+  const mcRow = ((await (await fetch(BASE + "/api/admin/overview", { headers: { "x-admin-key": KEY } })).json()).masters || []).find((x) => x.id === mc.id);
+  ok(mcRow && /Ben Roy/.test(mcRow.came || ""), "ending a master class keeps who came, for the coach");
 
   // homework
   const as = await admin("/api/admin/assign", { email, title: "Forks practice", count: 3, rating: 900, note: "Take your time" });

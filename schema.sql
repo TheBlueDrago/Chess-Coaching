@@ -163,3 +163,5 @@ ALTER TABLE bookings ADD COLUMN board TEXT;
 ALTER TABLE users ADD COLUMN coach_notes TEXT;
 -- when the coach pressed End class (cleared if they start it again), so families are not told to join a finished class, added 2026-12-09
 ALTER TABLE bookings ADD COLUMN class_ended TEXT;
+-- the students who came to a master class, saved when the coach ends it, added 2026-12-09
+ALTER TABLE master_classes ADD COLUMN came TEXT;
