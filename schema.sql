@@ -147,6 +147,7 @@ CREATE TABLE IF NOT EXISTS site_passes (
 
 -- members vs members: finished games and each account's game rating
 -- ALTER TABLE users ADD COLUMN pvp_rating INTEGER NOT NULL DEFAULT 800;
+-- ALTER TABLE users ADD COLUMN pvp_off INTEGER NOT NULL DEFAULT 0;  -- a coach turned member games off for this account
 CREATE TABLE IF NOT EXISTS games (
   id TEXT PRIMARY KEY, white_id INTEGER NOT NULL, black_id INTEGER NOT NULL, white_name TEXT, black_name TEXT,
   tc TEXT, result TEXT, reason TEXT, moves TEXT, white_change INTEGER, black_change INTEGER, ended_at TEXT

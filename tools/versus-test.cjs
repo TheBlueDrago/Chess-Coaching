@@ -106,6 +106,16 @@ const state = (pred) => (m) => m.t === "state" && pred(m);
   ok(rz && rz.reason === "resign" && rz.result === "1-0", "resigning gives the other player the win");
   ia.ws.close(); ib.ws.close();
 
+  // a coach can turn member games off for a student, and back on (the coach page shows games played)
+  const K = (p, b) => fetch(BASE + p, { method: b ? "POST" : "GET", headers: { "content-type": "application/json", "x-admin-key": "local-test-key-123" }, body: b ? JSON.stringify(b) : undefined }).then((r) => r.json());
+  const row = (await K("/api/admin/overview")).users.find((x) => x.email === D.email);
+  ok(row && row.games_played === 0 && row.pvp_off === 0, "the coach page lists member games for each student");
+  await K("/api/admin/games-off", { id: row.id, off: true });
+  const offMe = await get(D, "/api/versus/me");
+  ok(offMe.status === 403 && /turned off/.test(offMe.error || ""), "a student with member games turned off is kept out");
+  await K("/api/admin/games-off", { id: row.id, off: false });
+  ok((await get(D, "/api/versus/me")).status === 200, "turning member games back on lets the student play again");
+
   for (const u of [A, B, C, D]) db(`DELETE FROM games WHERE white_id IN (SELECT id FROM users WHERE email = '${u.email}') OR black_id IN (SELECT id FROM users WHERE email = '${u.email}')`);
   console.log(fails ? `${fails} VERSUS CHECKS FAILED` : "VERSUS CHECKS PASSED");
   process.exit(fails ? 1 : 0);

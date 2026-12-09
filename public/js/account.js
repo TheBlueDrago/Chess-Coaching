@@ -12,8 +12,8 @@
 
   /* membership */
   const PLANS = [
-    { id: "starter", name: "Starter", price: "$40", feat: false, items: ["3 classes a month: 30 min online", "Bots", "25 puzzles a day", "Half price courses"] },
-    { id: "master", name: "Master", price: "$70", feat: true, items: ["3 classes a month: one 1 hour + two 30 min", "Turn a 30 min class into 1 hour, or make one in person", "A free master class when the coach holds one", "Bots, unlimited puzzles, all courses"] },
+    { id: "starter", name: "Starter", price: "$40", feat: false, items: ["3 classes a month: 30 min online", "Bots and live games with other members", "25 puzzles a day", "Half price courses"] },
+    { id: "master", name: "Master", price: "$70", feat: true, items: ["3 classes a month: one 1 hour + two 30 min", "Turn a 30 min class into 1 hour, or make one in person", "A free master class when the coach holds one", "Bots, live games with other members, unlimited puzzles, all courses"] },
   ];
   const pb = byId("planBody");
   if (u.plan !== "none") {
@@ -43,6 +43,7 @@
   byId("quick").innerHTML = [
     ["puzzles.html", "Puzzles", me.puzzleLimit ? `${Math.max(0, me.puzzleLimit - me.puzzlesToday)} left today` : "Unlimited"],
     ["play.html", "Play the bots", member ? "5 bots" : "Pawn and Knight"],
+    ["versus.html", "Play other members", member ? "Live games" : "Members"],
     ["courses.html", "Courses", u.plan === "master" ? "All included" : me.courses.length ? `${me.courses.length} owned` : u.plan === "starter" ? "Half price" : "Buy a course"],
     ["assessment.html", "Skill assessment", lastLevel || "Free"],
   ].map(([h, t, s]) => `<a href="${h}" class="${s === "Members" ? "lock" : ""}">${t}<small>${s}</small></a>`).join("");

@@ -809,6 +809,7 @@ async function handle(req, env) {
         const u = need();
         const coach = await env.DB.prepare("SELECT 1 FROM teachers WHERE user_id = ? AND active = 1").bind(u.id).first();
         if (!planActive(u) && !coach) return err("Playing other members is for Starter and Master members.", 403);
+        if (u.pvp_off) return err("A coach has turned off games against other members for this account. Please talk to the coach.", 403);
         const parts = String(u.name || "Player").trim().split(/\s+/), who = { uid: u.id, name: parts[0].slice(0, 20) + (parts[1] ? " " + parts[1][0].toUpperCase() + "." : ""), rating: u.pvp_rating || 800 };
         const fwd = (stub) => { const h = new Headers(req.headers); h.set("x-who", JSON.stringify(who)); return stub.fetch(new Request(req.url, { headers: h })); };
         if (route === "GET /api/versus/lobby") return fwd(env.LOBBY.get(env.LOBBY.idFromName("main")));
@@ -965,7 +966,7 @@ async function handle(req, env) {
           const bookings = (await env.DB.prepare(`SELECT b.*, u.name, u.email, t.name AS teacher, (SELECT p.plan FROM bookings p WHERE p.user_id = b.user_id AND p.plan IS NOT NULL AND p.id != b.id AND COALESCE(p.student_name, '') = COALESCE(b.student_name, '') AND (p.date < b.date OR (p.date = b.date AND p.time < b.time)) ORDER BY p.date DESC, p.time DESC LIMIT 1) AS last_plan FROM bookings b JOIN users u ON u.id = b.user_id LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.date >= ?${scope} ORDER BY b.date, b.time`).bind(from).all()).results
             .map((b) => ({ ...b, payBy: b.kind === "single" ? payBy(b.date, b.time) : null }));
           // the owner sees every student; other teachers see the students who booked them
-          const users = (await env.DB.prepare(`SELECT id, name, email, age, plan, plan_until, makeup30, makeup60, created_at, stripe_sub, (SELECT COUNT(*) FROM bookings x WHERE x.user_id = u.id AND x.status = 'done') AS lessons_done, (SELECT a.level FROM assessments a WHERE a.user_id = u.id AND a.done = 1 AND a.level IS NOT NULL ORDER BY a.month DESC LIMIT 1) AS test_level, (SELECT x.level FROM bookings x WHERE x.user_id = u.id AND x.level IS NOT NULL ORDER BY x.date DESC LIMIT 1) AS book_level FROM users u WHERE 1=1${boss ? "" : ` AND id IN (SELECT user_id FROM bookings b WHERE 1=1${scope})`} ORDER BY id DESC LIMIT 500`).all()).results;
+          const users = (await env.DB.prepare(`SELECT id, name, email, age, plan, plan_until, makeup30, makeup60, created_at, stripe_sub, pvp_rating, pvp_off, (SELECT COUNT(*) FROM games g WHERE g.white_id = u.id OR g.black_id = u.id) AS games_played, (SELECT COUNT(*) FROM bookings x WHERE x.user_id = u.id AND x.status = 'done') AS lessons_done, (SELECT a.level FROM assessments a WHERE a.user_id = u.id AND a.done = 1 AND a.level IS NOT NULL ORDER BY a.month DESC LIMIT 1) AS test_level, (SELECT x.level FROM bookings x WHERE x.user_id = u.id AND x.level IS NOT NULL ORDER BY x.date DESC LIMIT 1) AS book_level FROM users u WHERE 1=1${boss ? "" : ` AND id IN (SELECT user_id FROM bookings b WHERE 1=1${scope})`} ORDER BY id DESC LIMIT 500`).all()).results;
           const rooms = new Set(bookings.map((b) => "b" + b.id));
           const quizzes = (await env.DB.prepare("SELECT q.title, q.score, q.total, q.at, q.room, u.name FROM quiz_results q JOIN users u ON u.id = q.user_id ORDER BY q.id DESC LIMIT 200").all()).results.filter((q) => boss || rooms.has(q.room)).slice(0, 40);
           const blocked = tch ? (await env.DB.prepare("SELECT date, reason FROM teacher_days_off WHERE teacher_id = ? AND date >= ? ORDER BY date").bind(tch.user_id, nowCT().date).all()).results
@@ -1054,6 +1055,12 @@ async function handle(req, env) {
           if (!u || !COURSES.some((c) => c.id === body.course)) return err("Check the email and course.");
           await env.DB.prepare("INSERT OR IGNORE INTO courses_owned (user_id, course, created_at) VALUES (?, ?, ?)").bind(u.id, body.course, nowISO()).run();
           return json({ ok: true });
+        }
+        if (route === "POST /api/admin/games-off") { // any coach can turn member games off (or back on) for a student
+          const t = await env.DB.prepare("SELECT id FROM users WHERE id = ?").bind(+body.id || 0).first();
+          if (!t) return err("No such student.", 404);
+          await env.DB.prepare("UPDATE users SET pvp_off = ? WHERE id = ?").bind(body.off ? 1 : 0, t.id).run();
+          return json({ ok: true, off: !!body.off });
         }
         if (route === "POST /api/admin/block") {
           const date = String(body.date || "");
