@@ -5,4 +5,6 @@ Disallow: /api/
 Disallow: /class
 Disallow: /homework
 Disallow: /reset
+Disallow: /owner
+Disallow: /versus
 Sitemap: https://royalfork.thebluedragonstriker.workers.dev/sitemap.xml
