@@ -5,7 +5,7 @@
 // google-test (stand-in Google URLs in .dev.vars) and video-test (needs a room and links).
 const { spawnSync, execSync } = require("child_process");
 const BASE = process.argv[2] || "http://localhost:8799", CC = __dirname + "/..";
-const TESTS = ["api-test", "board-test", "course-test", "coaches-test", "teacher-test", "class-test", "class-end-test", "book-ui-test", "plan-test", "plan-ui-test", "delete-test", "phone-check"];
+const TESTS = ["api-test", "board-test", "course-test", "coaches-test", "teacher-test", "class-test", "class-end-test", "book-ui-test", "plan-test", "plan-ui-test", "delete-test", "versus-test", "versus-ui-test", "phone-check"];
 if (!/localhost|127\.0\.0\.1/.test(BASE)) { console.log("Local servers only."); process.exit(1); }
 execSync(`npx wrangler d1 execute royal-fork-coaching --local --command "DELETE FROM bookings; DELETE FROM blocked_days; DELETE FROM master_rsvps; DELETE FROM master_classes"`, { cwd: CC, stdio: "ignore" });
 const bad = [];

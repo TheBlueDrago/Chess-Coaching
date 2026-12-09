@@ -2,7 +2,8 @@
 import { COURSES } from "./courses.js";
 import PUZZLES from "./puzzles.json";
 import { ClassRoom } from "./classroom.js";
-export { ClassRoom };
+import { PlayLobby, PlayMatch, TIME_CONTROLS, SAYINGS, createMatch } from "./playroom.js";
+export { ClassRoom, PlayLobby, PlayMatch };
 
 /* ---------------- prices and plans (server side, the only source of truth) ---------------- */
 const LESSON_PRICES = { online: { 30: 1500, 60: 2500 }, offline: { 30: 2500, 60: 4500 } };
@@ -608,7 +609,7 @@ async function handle(req, env) {
         const up = await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE user_id = ? AND status IN ('requested','confirmed','paid') AND date >= ?").bind(u.id, nowCT().date).first();
         if (up.n) return err(`You have ${up.n} upcoming lesson${up.n === 1 ? "" : "s"}. Cancel ${up.n === 1 ? "it" : "them"} on this page first, then delete the account.`);
         const del = (t, col = "user_id") => env.DB.prepare(`DELETE FROM ${t} WHERE ${col} = ?`).bind(col === "email" ? u.email : u.id);
-        await env.DB.batch([del("sessions"), del("puzzle_log"), del("courses_owned"), del("master_rsvps"), del("assessments"), del("course_progress"), del("quiz_results"), del("assignments"), del("bookings"), del("email_codes", "email"), del("login_fails", "email"), del("users", "id")]);
+        await env.DB.batch([del("sessions"), del("puzzle_log"), del("courses_owned"), del("master_rsvps"), del("assessments"), del("course_progress"), del("quiz_results"), del("assignments"), del("bookings"), env.DB.prepare("DELETE FROM games WHERE white_id = ?1 OR black_id = ?1").bind(u.id), del("email_codes", "email"), del("login_fails", "email"), del("users", "id")]);
         return json({ ok: true }, 200, { "set-cookie": "rf_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
       }
 
@@ -802,6 +803,32 @@ async function handle(req, env) {
         await env.DB.prepare("UPDATE users SET puzzle_rating = ?, puzzles_solved = puzzles_solved + ?, puzzles_failed = puzzles_failed + ?, puzzle_streak = ?, puzzle_best = MAX(puzzle_best, ?), last_puzzle = NULL WHERE id = ?")
           .bind(nr, ok ? 1 : 0, ok ? 0 : 1, streak, streak, u.id).run();
         return json({ ok: true, change: nr - R, stats: { rating: nr, solved: (u.puzzles_solved || 0) + (ok ? 1 : 0), streak, best: Math.max(u.puzzle_best || 0, streak) } });
+      }
+      /* ----- members vs members ----- */
+      if (p.startsWith("/api/versus/")) {
+        const u = need();
+        const coach = await env.DB.prepare("SELECT 1 FROM teachers WHERE user_id = ? AND active = 1").bind(u.id).first();
+        if (!planActive(u) && !coach) return err("Playing other members is for Starter and Master members.", 403);
+        const parts = String(u.name || "Player").trim().split(/\s+/), who = { uid: u.id, name: parts[0].slice(0, 20) + (parts[1] ? " " + parts[1][0].toUpperCase() + "." : ""), rating: u.pvp_rating || 800 };
+        const fwd = (stub) => { const h = new Headers(req.headers); h.set("x-who", JSON.stringify(who)); return stub.fetch(new Request(req.url, { headers: h })); };
+        if (route === "GET /api/versus/lobby") return fwd(env.LOBBY.get(env.LOBBY.idFromName("main")));
+        if (route === "GET /api/versus/ws") {
+          const g = url.searchParams.get("g") || "";
+          if (!/^[a-f0-9]{12}$/.test(g)) return new Response("No such game", { status: 404 });
+          return fwd(env.MATCHES.get(env.MATCHES.idFromName(g)));
+        }
+        if (route === "POST /api/versus/invite") {
+          if (!TIME_CONTROLS[body.tc]) return err("Pick a time control.");
+          const seat = Math.random() < 0.5;
+          return json({ game: await createMatch(env, seat ? who : null, seat ? null : who, body.tc, true) });
+        }
+        if (route === "GET /api/versus/me") {
+          const games = (await env.DB.prepare("SELECT id, white_id, white_name, black_name, tc, result, reason, white_change, black_change, ended_at FROM games WHERE white_id = ? OR black_id = ? ORDER BY ended_at DESC LIMIT 10").bind(u.id, u.id).all()).results;
+          const rec = await env.DB.prepare("SELECT SUM(CASE WHEN (result = '1-0' AND white_id = ?) OR (result = '0-1' AND black_id = ?) THEN 1 ELSE 0 END) AS w, SUM(CASE WHEN result = '1/2-1/2' THEN 1 ELSE 0 END) AS d, COUNT(*) AS n FROM games WHERE white_id = ? OR black_id = ?").bind(u.id, u.id, u.id, u.id).first();
+          return json({ name: who.name, rating: who.rating, record: { wins: rec.w || 0, draws: rec.d || 0, losses: (rec.n || 0) - (rec.w || 0) - (rec.d || 0) }, sayings: SAYINGS, timeControls: Object.keys(TIME_CONTROLS),
+            games: games.map((x) => { const white = x.white_id === u.id; return { white, opp: white ? x.black_name : x.white_name, tc: x.tc, reason: x.reason, change: white ? x.white_change : x.black_change, at: x.ended_at, out: x.result === "1/2-1/2" ? "draw" : (x.result === "1-0") === white ? "win" : "loss" }; }) });
+        }
+        return err("Not found", 404);
       }
       if (route === "GET /api/bots") {
         const u = need();

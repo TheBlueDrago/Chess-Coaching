@@ -144,3 +144,12 @@ CREATE TABLE IF NOT EXISTS site_passes (
 );
 -- ALTER TABLE bookings ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0;  lesson reminder email (applied 2026-12-08)
 -- ALTER TABLE bookings ADD COLUMN plan TEXT;  coach's practice plan after a lesson (applied 2026-12-08)
+
+-- members vs members: finished games and each account's game rating
+-- ALTER TABLE users ADD COLUMN pvp_rating INTEGER NOT NULL DEFAULT 800;
+CREATE TABLE IF NOT EXISTS games (
+  id TEXT PRIMARY KEY, white_id INTEGER NOT NULL, black_id INTEGER NOT NULL, white_name TEXT, black_name TEXT,
+  tc TEXT, result TEXT, reason TEXT, moves TEXT, white_change INTEGER, black_change INTEGER, ended_at TEXT
+);
+CREATE INDEX IF NOT EXISTS games_white ON games (white_id, ended_at);
+CREATE INDEX IF NOT EXISTS games_black ON games (black_id, ended_at);

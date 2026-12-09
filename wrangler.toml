@@ -49,3 +49,15 @@ tag = "v1"
 new_sqlite_classes = ["ClassRoom"]
 # Optional, for students on strict networks: Cloudflare TURN key (owner sets)
 #   npx wrangler secret put TURN_KEY_ID ; npx wrangler secret put TURN_KEY_API_TOKEN
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "PlayLobby"
+
+[[durable_objects.bindings]]
+name = "MATCHES"
+class_name = "PlayMatch"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["PlayLobby", "PlayMatch"]

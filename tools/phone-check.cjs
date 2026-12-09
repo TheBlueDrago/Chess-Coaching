@@ -7,7 +7,7 @@ const BASE = process.argv[2] || "http://localhost:8799", OUT = process.argv[3];
 const edge = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", port = 9500 + Math.floor(Math.random() * 90);
 const p = spawn(edge, ["--headless=new", "--mute-audio", "--disable-gpu", `--remote-debugging-port=${port}`, `--user-data-dir=${process.env.TEMP}/rfts${port}`, "about:blank"], { stdio: "ignore" });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const PAGES = ["/", "/assessment", "/book", "/coaches", "/login", "/signup", "/reset", "/terms", "/courses", "/homework", "/puzzles", "/play", "/account", "/admin", "/404-nothing-here", "/maintenance.html", "/__owner/vidishistuff", "/__teacher/teacherlogin"];
+const PAGES = ["/", "/assessment", "/book", "/coaches", "/login", "/signup", "/reset", "/terms", "/courses", "/homework", "/puzzles", "/play", "/versus", "/account", "/admin", "/404-nothing-here", "/maintenance.html", "/__owner/vidishistuff", "/__teacher/teacherlogin"];
 let fails = 0;
 const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
 const done = () => {
@@ -45,7 +45,7 @@ const done = () => {
     await send("Page.navigate", { url: BASE + "/login" }, S); await sleep(1200);
     const em = "phone" + Date.now() + "@example.com";
     await js(`fetch("/api/signup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Phone Check", email: "${em}", password: "password123", agree: true, age: 12 }) }).then((r) => r.status)`);
-    for (const path of ["/account", "/book", "/puzzles", "/play", "/courses", "/homework"]) await shoot(path, "in-");
+    for (const path of ["/account", "/book", "/puzzles", "/play", "/versus", "/courses", "/homework"]) await shoot(path, "in-");
   }
   console.log(fails ? `${fails} FAILED` : "PHONE CHECKS PASSED");
   done(); process.exit(fails ? 1 : 0);

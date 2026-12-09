@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Play other members | Royal Fork Chess Coaching</title>
+  <meta name="description" content="Live chess games between Royal Fork members, with clocks and a game rating.">
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>.gate-wait body{visibility:hidden}</style><script src="js/gate.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="assess.css">
+  <link rel="stylesheet" href="pages.css">
+</head>
+<body class="app-page" data-need-login>
+  <header class="nav">
+    <a class="brand" href="index.html" aria-label="Royal Fork Chess Coaching home"><img class="brand-logo" src="logo.svg" width="32" height="32" alt=""><span>Royal Fork Chess Coaching</span></a>
+    <button class="nav-toggle" aria-label="Open menu" aria-expanded="false"><span></span><span></span></button>
+    <nav class="nav-links">
+      <a href="book.html">Book</a>
+      <a href="puzzles.html">Puzzles</a>
+      <a href="play.html" class="on" aria-current="page">Play</a>
+      <a href="coaches.html">Coaches</a>
+      <a href="courses.html">Courses</a>
+      <span class="nav-account" data-account></span>
+    </nav>
+  </header>
+  <main class="app-main">
+    <div class="app-wrap" id="lobby" hidden>
+      <div class="app-head"><h1>Play other members</h1><p>Real games against other Royal Fork students. Every move is checked, the clocks are kept for you, and each game counts for your game rating.</p></div>
+      <div class="vs-tabs seg" role="group" aria-label="Who to play"><a href="play.html">Bots</a><a href="versus.html" class="on" aria-current="page">Members</a></div>
+      <section class="panel vs-me" id="vsMe"></section>
+      <section class="panel">
+        <h2 class="vs-h">Start a game</h2>
+        <p class="muted vs-sub">Pick a time: minutes each, plus seconds added after every move.</p>
+        <div class="vs-tcs" id="tcs" role="group" aria-label="Time control"></div>
+        <div class="choices vs-go">
+          <button class="btn btn-gold" id="seekBtn">Find a game</button>
+          <button class="btn btn-ghost" id="inviteBtn">Invite a friend</button>
+        </div>
+        <div class="vs-wait" id="waitBox" hidden><span class="vs-spin" aria-hidden="true"></span><span id="waitText">Waiting for another member...</span><button class="link-btn" id="cancelBtn">Cancel</button></div>
+        <div class="vs-invite" id="inviteBox" hidden></div>
+        <p class="form-err" id="lobbyErr" role="alert"></p>
+      </section>
+      <section class="panel">
+        <h2 class="vs-h">Open games <small class="muted" id="onlineCount"></small></h2>
+        <div id="seekList" class="vs-seeks"></div>
+      </section>
+      <section class="panel" id="recentPanel" hidden>
+        <h2 class="vs-h">Your recent games</h2>
+        <div id="recentList" class="vs-recent"></div>
+      </section>
+    </div>
+    <div class="trainer" id="gameView" hidden>
+      <div class="board-col">
+        <div class="player-tag"><span class="dot bot" id="oppDot"></span><b id="oppName">Opponent</b><small class="muted" id="oppRating"></small><span class="caps" id="capsTop"></span><span class="vs-clock" id="clockTop">--:--</span></div>
+        <div id="gameBoard"></div>
+        <div class="player-tag"><span class="dot you"></span><b id="myName">You</b><small class="muted" id="myRating"></small><span class="caps" id="capsBottom"></span><span class="vs-clock" id="clockBottom">--:--</span></div>
+      </div>
+      <aside class="side">
+        <p class="side-meta" id="gameMeta">Game</p>
+        <h2 class="side-title" id="gameStatus" aria-live="polite">Connecting...</h2>
+        <div class="vs-note" id="gameNote" aria-live="polite"></div>
+        <div class="moves" id="moveList"></div>
+        <div class="vs-say" id="sayBox" role="group" aria-label="Send a friendly message"></div>
+        <div class="side-btns" id="liveBtns">
+          <button class="btn btn-ghost btn-sm" id="drawBtn">Offer draw</button>
+          <button class="btn btn-ghost btn-sm" id="resignBtn">Resign</button>
+        </div>
+        <div class="side-btns" id="overBtns" hidden>
+          <button class="btn btn-gold btn-sm" id="rematchBtn">Rematch</button>
+          <a class="btn btn-ghost btn-sm" href="versus.html">Back to the lobby</a>
+        </div>
+      </aside>
+    </div>
+    <div class="app-wrap" id="gate"></div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <a class="brand" href="index.html"><img class="brand-logo" src="logo.svg" width="28" height="28" alt=""><span>Royal Fork Chess Coaching</span></a>
+      <nav><a href="index.html">Home</a><a href="assessment.html">Assessment</a><a href="book.html">Book</a><a href="terms.html">Terms of Service</a></nav>
+      <small>&copy; <span data-year></span> Royal Fork Chess Coaching</small>
+    </div>
+  </footer>
+  <script src="js/config.js"></script>
+  <script src="js/site.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/versus.js"></script>
+</body>
+</html>
