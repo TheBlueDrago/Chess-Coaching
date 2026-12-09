@@ -19,6 +19,7 @@
     a.download = "royal-fork-lessons-" + new Date().toISOString().slice(0, 10) + ".csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
+  const shortDay = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) + (d.slice(0, 4) !== String(new Date().getFullYear()) ? ", " + d.slice(0, 4) : "");
   const longDay = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
   const kindTxt = (b) => b.kind === "member" ? "Membership class" : b.kind === "makeup" ? "Make-up class" : "Single lesson, " + money(b.price_cents);
   const stTxt = (b) => ({ requested: "New request", confirmed: b.kind === "single" ? "Accepted, waiting for payment" : "Accepted", paid: "Paid", done: "Done", canceled: "Canceled" }[b.status] || b.status);
@@ -190,7 +191,7 @@
     D = d; drawDash(); drawHomework(d);
     const live = d.bookings.filter((b) => b.status !== "canceled");
     byId("bkTable").innerHTML = `<tr><th>When (CT)</th><th>Student</th><th>Lesson</th><th>Status</th><th></th></tr>` + (live.length ? live.map((b) => `<tr>
-      <td>${esc(b.date)}<br><small>${fmtT(b.time)}</small></td><td>${esc(b.student_name || b.name)}${b.student_age ? ` <small>(age ${b.student_age})</small>` : ""}<br><small>${esc(b.email)}</small>${b.parent_name ? `<br><small>Parent: ${esc(b.parent_name)}, <a href="tel:${esc(b.parent_phone.replace(/[^0-9+]/g, ""))}">${esc(b.parent_phone)}</a></small>` : ""}${b.level ? `<br><small class="lvl-chip">${esc(b.level)}</small>` : ""}${b.teacher ? `<br><small>Teacher: ${esc(b.teacher)}</small>` : ""}</td>
+      <td style="white-space:nowrap">${shortDay(b.date)}<br><small>${fmtT(b.time)}</small></td><td>${esc(b.student_name || b.name)}${b.student_age ? ` <small>(age ${b.student_age})</small>` : ""}<br><small>${esc(b.email)}</small>${b.parent_name ? `<br><small>Parent: ${esc(b.parent_name)}, <a href="tel:${esc(b.parent_phone.replace(/[^0-9+]/g, ""))}">${esc(b.parent_phone)}</a></small>` : ""}${b.level ? `<br><small class="lvl-chip">${esc(b.level)}</small>` : ""}${b.teacher ? `<br><small>Teacher: ${esc(b.teacher)}</small>` : ""}</td>
       <td>${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}<br><small>${b.kind}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.notes ? ": " + esc(b.notes) : ""}</small></td>
       <td>${esc({ requested: "new request", confirmed: b.kind === "single" ? "accepted, not paid" : "accepted" }[b.status] || b.status)}${b.payBy && ["requested", "confirmed"].includes(b.status) ? `<br><small>pay by ${esc(b.payBy.date)} ${fmtT(b.payBy.time)}</small>` : ""}</td><td><div class="inline-form">
         ${b.status === "requested" ? `<button class="btn btn-gold btn-sm" data-act="accept" data-id="${b.id}">Accept</button><button class="btn btn-ghost btn-sm" data-act="decline" data-id="${b.id}">Decline</button>` : ""}
