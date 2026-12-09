@@ -1,5 +1,8 @@
 // Writes the app pages (login, signup, account, book, puzzles, play, courses, terms, coach) with one shared header and footer.
 // Run: node tools/make-pages.cjs
+// OUT OF DATE since 2026-12-08: the pages in public/ were edited by hand after this was last run (pass panel, launch checklist,
+// delete account and more). Running it would overwrite those edits, so it stops unless you pass --force.
+if (!process.argv.includes("--force")) { console.log("make-pages is out of date and would overwrite hand edits in public/. Edit the pages directly, or pass --force."); process.exit(1); }
 const fs = require("fs"), path = require("path");
 const OUT = path.join(__dirname, "..", "public");
 const KNIGHT = `<img class="brand-logo" src="logo.svg" width="32" height="32" alt="">`; // golden knight facing left, with a crown
