@@ -2,4 +2,7 @@ User-agent: *
 Disallow: /admin
 Disallow: /account
 Disallow: /api/
+Disallow: /class
+Disallow: /homework
+Disallow: /reset
 Sitemap: https://royalfork.thebluedragonstriker.workers.dev/sitemap.xml
