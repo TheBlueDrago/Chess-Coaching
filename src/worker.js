@@ -670,7 +670,11 @@ async function handle(req, env) {
         const b = await env.DB.prepare("SELECT * FROM bookings WHERE id = ? AND user_id = ?").bind(+body.id, u.id).first();
         if (!b || b.status === "canceled") return err("Booking not found.");
         if (minutesUntil(b.date, b.time) < 24 * 60) return err("Lessons can be canceled online up to 24 hours before. Please message the coach.");
-        return json({ ok: true, ...(await cancelBooking(env, b, "Canceled by the student", false, false)) });
+        const res = await cancelBooking(env, b, "Canceled by the student", false, false);
+        // tell the coach, so the time is free again in their head too
+        const coachTo = b.teacher_id ? ((await env.DB.prepare("SELECT email FROM users WHERE id = ?").bind(b.teacher_id).first()) || {}).email || env.COACH_EMAIL : env.COACH_EMAIL;
+        await mail(env, coachTo, `Lesson canceled: ${b.student_name || u.name}, ${niceDay(b.date)} ${niceTime(b.time)}`, `<p><b>${escHTML(b.student_name || u.name)}</b> canceled the ${lessonText(b)}. The time is open for booking again.</p>${res.refunded ? "<p>The payment was refunded.</p>" : ""}<p><a href="${url.origin}/admin">Open your coach page</a></p>`);
+        return json({ ok: true, ...res });
       }
 
       /* ----- master classes (complimentary for Master members) ----- */
