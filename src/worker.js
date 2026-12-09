@@ -462,7 +462,9 @@ async function handle(req, env) {
         const last = await env.DB.prepare("SELECT plan, date FROM bookings WHERE user_id = ? AND plan IS NOT NULL AND id != ? AND date <= ? ORDER BY date DESC, time DESC LIMIT 1").bind(b.user_id, b.id, b.date).first();
         const done = await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE user_id = ? AND status = 'done'").bind(b.user_id).first();
         const u = await env.DB.prepare("SELECT name, puzzle_rating, pvp_rating FROM users WHERE id = ?").bind(b.user_id).first();
-        return json({ student: b.student_name || (u && u.name), age: b.student_age, level: b.level, notes: b.notes || "", plan: b.plan || "", lastPlan: last ? last.plan : "", lastDate: last ? last.date : null, lessonsDone: done.n, puzzleRating: u && u.puzzle_rating, gameRating: u && u.pvp_rating, status: b.status });
+        const games = (await env.DB.prepare("SELECT white_id, white_name, black_name, tc, result, reason, moves, ended_at FROM games WHERE (white_id = ? OR black_id = ?) AND moves != '' ORDER BY ended_at DESC LIMIT 5").bind(b.user_id, b.user_id).all()).results
+          .map((g) => ({ white: g.white_name, black: g.black_name, tc: g.tc, result: g.result, reason: g.reason, moves: g.moves, at: g.ended_at, color: g.white_id === b.user_id ? "w" : "b" }));
+        return json({ games, student: b.student_name || (u && u.name), age: b.student_age, level: b.level, notes: b.notes || "", plan: b.plan || "", lastPlan: last ? last.plan : "", lastDate: last ? last.date : null, lessonsDone: done.n, puzzleRating: u && u.puzzle_rating, gameRating: u && u.pvp_rating, status: b.status });
       }
       if (route === "GET /api/class/info") {
         const r = await classWho(req, env, url, user);

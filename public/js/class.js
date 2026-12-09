@@ -414,6 +414,12 @@
     $("bNote").value = name; pushBoard();
   };
   // moves from a PGN (or a plain list like "1. e4 e5 2. Nf3"), played from the start; null if a move does not fit
+  function loadGame(sans, note) {
+    bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = Chess.fromFEN(START); bSans = []; bLast = []; ahead = sans.slice();
+    if (note != null) $("bNote").value = note;
+    board.set(bs, { last: [] }); board.lock(false); pushBoard(); toast("Game loaded. Use Forward or the Right arrow to play it move by move.");
+  }
+  window.rfLoadGame = (text, note) => { const g = fromPGN(text); if (g) loadGame(g.sans, note); return !!g; };
   function fromPGN(text) {
     const clean = (x) => x.replace(/[+#!?]/g, "").replace(/0/g, "O");
     const toks = text.replace(/\[[^\]]*\]/g, " ").replace(/\{[^}]*\}/g, " ").replace(/\([^)]*\)/g, " ").replace(/\$\d+/g, " ")
@@ -433,8 +439,7 @@
       return;
     }
     const g = fromPGN(f); if (!g) { toast("Those moves could not be read."); return; }
-    bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = Chess.fromFEN(START); bSans = []; bLast = []; ahead = g.sans.slice();
-    board.set(bs, { last: [] }); board.lock(false); pushBoard(); toast("Game loaded. Use Forward or the Right arrow to play it move by move.");
+    loadGame(g.sans);
   };
   $("bMoves").title = "Click to copy the moves";
   $("bMoves").onclick = () => { const t = $("bMoves").textContent.trim(); if (t && navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast("Moves copied."), () => {}); };
@@ -574,6 +579,13 @@
       $("lessonInfo").innerHTML = `<p><b>${esc(j.student || "Student")}</b> <small>${bits}</small></p>` +
         (j.notes ? `<p class="cl-lesson-note"><small>Note from the family</small>${esc(j.notes)}</p>` : "") +
         (j.lastPlan ? `<p class="cl-lesson-note"><small>Last plan${j.lastDate ? " (" + fmtD(j.lastDate) + ")" : ""}</small>${esc(j.lastPlan)}</p>` : "");
+      if (j.games && j.games.length) {
+        $("lessonInfo").insertAdjacentHTML("beforeend", '<p class="cl-lesson-note"><small>Recent games against members</small></p><ul class="cl-games">' + j.games.map((g, i) => {
+          const res = g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === (g.color === "w") ? "won" : "lost";
+          return `<li><button class="link-btn" type="button" data-game="${i}">${esc(g.white)} vs ${esc(g.black)}</button> <small>${res}, ${g.moves.split(" ").length} moves, ${esc(g.tc || "")}</small></li>`;
+        }).join("") + "</ul>");
+        $("lessonInfo").querySelectorAll("[data-game]").forEach((b) => (b.onclick = () => { const g = j.games[+b.dataset.game]; window.rfLoadGame(g.moves, `${g.white} vs ${g.black}`); }));
+      }
       $("planIn").value = j.plan || "";
       $("lessonPanel").hidden = false;
     } catch (e) {}
