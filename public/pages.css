@@ -639,3 +639,4 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .stu-list small { color: var(--muted-light); }
 .stu-open { font-weight: 600; text-align: left; }
 @media (max-width: 600px) { .stu-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stu-dialog { padding: 16px; } }
+.stu-actions { margin: 10px 0 14px; }

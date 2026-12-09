@@ -265,6 +265,7 @@
     const stat = (n, t) => `<div class="stu-stat"><b>${n}</b><span>${t}</span></div>`;
     const done = d.lessons.filter((l) => l.status === "done").length;
     byId("stuBody").innerHTML = `<p class="muted">${esc(u.email)}<br>${facts}</p>
+      <p class="stu-actions"><button class="btn btn-gold btn-sm" type="button" id="stuHw">Give homework</button></p>
       <div class="stu-stats">${stat(done, "Lessons done")}${stat(u.puzzle_rating || 800, "Puzzle rating")}${stat(u.puzzles_solved || 0, "Puzzles solved")}${stat(u.pvp_rating || 800, "Game rating")}${stat(`${d.games.wins}/${d.games.played}`, "Member games won")}${stat(d.tests[0] ? esc(d.tests[0].level) : "-", "Last assessment")}</div>
       <h3>Lessons and practice plans</h3>
       ${d.lessons.length ? d.lessons.map((l) => `<div class="stu-lesson"><div><b>${day(l.date)}</b> <small>${esc(l.time)} CT, ${l.len} min ${esc(l.mode)}, ${esc(l.status)}${l.teacher ? ", " + esc(l.teacher) : ""}${l.student_name && l.student_name !== u.name ? ", for " + esc(l.student_name) : ""}</small></div>${l.notes ? `<p class="stu-note">Family: ${esc(l.notes)}</p>` : ""}${l.plan ? `<p class="stu-plan">${esc(l.plan)}</p>` : ""}</div>`).join("") : '<p class="muted">No lessons yet.</p>'}
@@ -274,6 +275,11 @@
       ${d.tests.length > 1 ? "<h3>Assessments</h3><ul class=\"stu-list\">" + d.tests.map((t) => `<li>${esc(t.month)} <b>${esc(t.level)}</b></li>`).join("") + "</ul>" : ""}`;
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-student]"); if (b && !b.closest("#userTable")) openStudent(+b.dataset.student); });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#stuHw")) return;
+    const em = byId("stuBody").querySelector("p.muted").firstChild.textContent.trim(), fm = byId("hwForm");
+    byId("stuDialog").close(); fm.email.value = em; fm.scrollIntoView({ behavior: "smooth", block: "center" }); fm.title.focus();
+  });
   byId("stuClose").onclick = () => byId("stuDialog").close();
   byId("stuDialog").addEventListener("click", (e) => { if (e.target === byId("stuDialog")) byId("stuDialog").close(); });
 
