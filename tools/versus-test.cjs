@@ -47,6 +47,18 @@ const state = (pred) => (m) => m.t === "state" && pred(m);
   lb.send({ t: "accept", id: seen.seeks.find((s) => s.name === "Alice R.").id });
   const sa = await la.wait((m) => m.t === "start"), sb = await lb.wait((m) => m.t === "start");
   ok(sa && sb && sa.game === sb.game, "both players are sent to the same game");
+  // a direct challenge to a member who is here: first a no, then a yes
+  const bSid = (await la.wait((m) => m.t === "lobby" && m.people.some((p) => p.name === "Bobby K."))).people.find((p) => p.name === "Bobby K.").sid;
+  la.send({ t: "challenge", to: bSid, tc: "10+0" });
+  const ask1 = await lb.wait((m) => m.t === "challenged");
+  ok(ask1 && ask1.name === "Alice R." && ask1.tc === "10+0", "the challenged member is asked, with the time control");
+  lb.send({ t: "answer", cid: ask1.cid, yes: false });
+  ok(!!(await la.wait((m) => m.t === "declined")), "saying no tells the challenger");
+  la.send({ t: "challenge", to: bSid, tc: "3+2" });
+  const ask2 = await lb.wait((m) => m.t === "challenged");
+  lb.send({ t: "answer", cid: ask2.cid, yes: true });
+  const ca = await la.wait((m) => m.t === "start"), cb = await lb.wait((m) => m.t === "start");
+  ok(ca && cb && ca.game === cb.game, "saying yes starts a game for both");
   la.ws.close(); lb.ws.close();
 
   const g = sa.game, ga = sock(A, "/api/versus/ws?g=" + g), gb = sock(B, "/api/versus/ws?g=" + g);

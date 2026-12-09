@@ -29,7 +29,7 @@ export class PlayLobby {
     for (const ws of this.open()) { const a = ws.deserializeAttachment(); if (a.uid === who.uid) { ws.serializeAttachment({ ...a, dead: true, seek: null }); try { ws.close(4000, "Opened in another tab"); } catch (e) {} } }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ uid: who.uid, name: who.name, rating: who.rating, seek: null, at: 0 });
+    server.serializeAttachment({ uid: who.uid, name: who.name, rating: who.rating, seek: null, at: 0, sid: newId(), ch: null });
     this.push();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -38,7 +38,9 @@ export class PlayLobby {
       .sort((x, y) => x.seek.at - y.seek.at);
     for (const ws of all) {
       const me = ws.deserializeAttachment();
-      send(ws, { t: "lobby", online: new Set(all.map((w) => w.deserializeAttachment().uid)).size, mine: me.seek ? me.seek.tc : null,
+      const people = all.map((w) => w.deserializeAttachment()).filter((a) => a.uid !== me.uid);
+      send(ws, { t: "lobby", online: new Set(all.map((w) => w.deserializeAttachment().uid)).size, mine: me.seek ? me.seek.tc : null, challenging: me.ch ? me.ch.to : null,
+        people: people.map((a) => ({ sid: a.sid, name: a.name, rating: a.rating })),
         seeks: seeks.filter((a) => a.uid !== me.uid).map((a) => ({ id: a.seek.id, name: a.name, rating: a.rating, tc: a.seek.tc })) });
     }
   }
@@ -47,6 +49,27 @@ export class PlayLobby {
     const me = ws.deserializeAttachment(); if (!me || me.dead) return;
     if (m.t === "seek" && TIME_CONTROLS[m.tc]) { ws.serializeAttachment({ ...me, seek: { id: newId(), tc: m.tc, at: Date.now() } }); return this.push(); }
     if (m.t === "cancel") { ws.serializeAttachment({ ...me, seek: null }); return this.push(); }
+    const bySid = (sid) => this.open().find((w) => w.deserializeAttachment().sid === sid);
+    if (m.t === "challenge" && TIME_CONTROLS[m.tc]) { // ask one member who is here now
+      const to = bySid(m.to); if (!to) return send(ws, { t: "error", error: "That member just left." });
+      if (me.ch) { const old = bySid(me.ch.to); if (old) send(old, { t: "withdrawn", cid: me.ch.id }); }
+      const ch = { id: newId(), to: m.to, tc: m.tc }; ws.serializeAttachment({ ...me, ch });
+      send(to, { t: "challenged", cid: ch.id, name: me.name, rating: me.rating, tc: m.tc });
+      return this.push();
+    }
+    if (m.t === "unchallenge" && me.ch) { const to = bySid(me.ch.to); if (to) send(to, { t: "withdrawn", cid: me.ch.id }); ws.serializeAttachment({ ...me, ch: null }); return this.push(); }
+    if (m.t === "answer") { // yes or no to a challenge
+      const from = this.open().find((w) => { const a = w.deserializeAttachment(); return a.ch && a.ch.id === m.cid && a.ch.to === me.sid; });
+      if (!from) return send(ws, { t: "error", error: "That challenge was taken back." });
+      const them = from.deserializeAttachment(); from.serializeAttachment({ ...them, ch: null });
+      if (!m.yes) { send(from, { t: "declined", name: me.name }); return this.push(); }
+      ws.serializeAttachment({ ...me, seek: null }); from.serializeAttachment({ ...them, ch: null, seek: null });
+      const a = { uid: them.uid, name: them.name, rating: them.rating }, b = { uid: me.uid, name: me.name, rating: me.rating };
+      const [white, black] = Math.random() < 0.5 ? [a, b] : [b, a];
+      try { const game = await createMatch(this.env, white, black, them.ch.tc, false); send(from, { t: "start", game }); send(ws, { t: "start", game }); }
+      catch (e) { send(ws, { t: "error", error: "The game could not start. Please try again." }); }
+      return this.push();
+    }
     if (m.t === "accept") {
       const other = this.open().find((w) => { const a = w.deserializeAttachment(); return a.seek && a.seek.id === m.id; });
       if (!other) return send(ws, { t: "error", error: "That game was just taken. Pick another one." });
@@ -62,7 +85,12 @@ export class PlayLobby {
       return this.push();
     }
   }
-  async webSocketClose(ws) { try { ws.close(); } catch (e) {} const a = ws.deserializeAttachment(); if (a) ws.serializeAttachment({ ...a, dead: true, seek: null }); this.push(); }
+  async webSocketClose(ws) {
+    try { ws.close(); } catch (e) {}
+    const a = ws.deserializeAttachment(); if (!a) return;
+    if (a.ch) { const to = this.open().find((w) => w.deserializeAttachment().sid === a.ch.to); if (to) send(to, { t: "withdrawn", cid: a.ch.id }); }
+    ws.serializeAttachment({ ...a, dead: true, seek: null, ch: null }); this.push();
+  }
   async webSocketError(ws) { return this.webSocketClose(ws); }
 }
 

@@ -33,6 +33,7 @@
     <div class="app-wrap" id="lobby" hidden>
       <div class="app-head"><h1>Play other members</h1><p>Real games against other Royal Fork students. Every move is checked, the clocks are kept for you, and each game counts for your game rating.</p></div>
       <div class="vs-tabs seg" role="group" aria-label="Who to play"><a href="play.html">Bots</a><a href="versus.html" class="on" aria-current="page">Members</a></div>
+      <div id="incoming" class="vs-incoming" aria-live="assertive"></div>
       <section class="panel vs-me" id="vsMe"></section>
       <section class="panel">
         <h2 class="vs-h">Start a game</h2>
@@ -49,6 +50,15 @@
       <section class="panel">
         <h2 class="vs-h">Open games <small class="muted" id="onlineCount"></small></h2>
         <div id="seekList" class="vs-seeks"></div>
+      </section>
+      <section class="panel">
+        <h2 class="vs-h">Members here now</h2>
+        <p class="muted vs-sub">Challenge someone to a game with the time you picked above.</p>
+        <div id="peopleList" class="vs-seeks"></div>
+      </section>
+      <section class="panel" id="topPanel" hidden>
+        <h2 class="vs-h">Top players</h2>
+        <ol id="topList" class="vs-top"></ol>
       </section>
       <section class="panel" id="recentPanel" hidden>
         <h2 class="vs-h">Your recent games</h2>

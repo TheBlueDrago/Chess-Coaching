@@ -28,11 +28,22 @@
     const tcs = byId("tcs");
     tcs.innerHTML = info.timeControls.map((t) => `<button class="vs-tc${t === tc ? " on" : ""}" data-tc="${t}" aria-pressed="${t === tc}"><b>${tcText(t)}</b><small>${TC_NAMES[t] || ""}</small></button>`).join("");
     tcs.querySelectorAll("button").forEach((b) => (b.onclick = () => { tc = b.dataset.tc; localStorage.setItem("rf-vs-tc", tc); tcs.querySelectorAll("button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); }));
+    if (info.top && info.top.length) {
+      byId("topPanel").hidden = false;
+      byId("topList").innerHTML = info.top.map((p) => `<li class="${p.you ? "you" : ""}"><b>${esc(p.name)}${p.you ? " (you)" : ""}</b><span>${p.rating}</span><small class="muted">${p.games} game${p.games === 1 ? "" : "s"}</small></li>`).join("");
+    }
     if (info.games.length) {
       byId("recentPanel").hidden = false;
       byId("recentList").innerHTML = info.games.map((g) => `<div class="vs-game ${g.out}"><span class="vs-out">${g.out === "win" ? "Won" : g.out === "loss" ? "Lost" : "Draw"}</span><span>vs <b>${esc(g.opp)}</b> <small class="muted">${g.white ? "as White" : "as Black"}, ${tcText(g.tc)}, ${{ checkmate: "checkmate", resign: "resigned", time: "on time", agreed: "agreed draw", stalemate: "stalemate", repetition: "repetition", fifty: "50-move rule", material: "not enough pieces", left: "left the game" }[g.reason] || ""}</small></span><span class="vs-chg">${g.change > 0 ? "+" : ""}${g.change || 0}</span></div>`).join("");
     }
-    let ws = null, waiting = null, tries = 0;
+    let ws = null, waiting = null, tries = 0, challenging = null;
+    const asks = {};
+    function drawAsks() {
+      const box = byId("incoming"), list = Object.values(asks);
+      box.innerHTML = list.map((a) => `<div class="panel vs-ask"><p><b>${esc(a.name)}</b> (${a.rating}) challenges you to a ${tcText(a.tc)} game.</p><div class="choices"><button class="btn btn-gold btn-sm" data-yes="${a.cid}">Play</button><button class="btn btn-ghost btn-sm" data-no="${a.cid}">No thanks</button></div></div>`).join("");
+      box.querySelectorAll("[data-yes],[data-no]").forEach((b) => (b.onclick = () => { const cid = b.dataset.yes || b.dataset.no; delete asks[cid]; drawAsks(); ws.send(JSON.stringify({ t: "answer", cid, yes: !!b.dataset.yes })); }));
+      document.title = list.length ? `Challenge from ${list[0].name} | Royal Fork` : "Play other members | Royal Fork Chess Coaching";
+    }
     const err = (t) => (byId("lobbyErr").textContent = t || "");
     const setWait = (t) => { waiting = t; byId("waitBox").hidden = !t; byId("seekBtn").disabled = !!t; if (t) byId("waitText").textContent = `Waiting for another member to accept your ${tcText(t)} game...`; };
     function connect() {
@@ -42,8 +53,15 @@
         const m = JSON.parse(e.data);
         if (m.t === "start") { location.href = `versus.html?g=${m.game}`; return; }
         if (m.t === "error") return err(m.error);
+        if (m.t === "challenged") { asks[m.cid] = m; return drawAsks(); }
+        if (m.t === "withdrawn") { delete asks[m.cid]; return drawAsks(); }
+        if (m.t === "declined") return err(`${m.name} said no thanks this time.`);
         if (m.t !== "lobby") return;
-        setWait(m.mine);
+        setWait(m.mine); challenging = m.challenging;
+        byId("peopleList").innerHTML = m.people.length ? m.people.map((p) => `<div class="vs-seek"><span><b>${esc(p.name)}</b> <small class="muted">${p.rating}</small></span><span>${p.sid === challenging ? "Waiting for an answer..." : ""}</span>${p.sid === challenging ? `<button class="btn btn-ghost btn-sm" data-unch="1">Take back</button>` : `<button class="btn btn-ghost btn-sm" data-ch="${p.sid}">Challenge</button>`}</div>`).join("")
+          : `<p class="muted vs-empty">No other members are on this page right now.</p>`;
+        byId("peopleList").querySelectorAll("[data-ch]").forEach((b) => (b.onclick = () => { err(""); ws.send(JSON.stringify({ t: "challenge", to: b.dataset.ch, tc })); }));
+        byId("peopleList").querySelectorAll("[data-unch]").forEach((b) => (b.onclick = () => ws.send(JSON.stringify({ t: "unchallenge" }))));
         byId("onlineCount").textContent = m.online > 1 ? `${m.online} members here now` : "";
         byId("seekList").innerHTML = m.seeks.length ? m.seeks.map((s) => `<div class="vs-seek"><span><b>${esc(s.name)}</b> <small class="muted">${s.rating}</small></span><span>${tcText(s.tc)}</span><button class="btn btn-gold btn-sm" data-accept="${s.id}">Play</button></div>`).join("")
           : `<p class="muted vs-empty">No open games right now. Press <b>Find a game</b> and yours shows here for other members, or invite a friend.</p>`;
@@ -109,6 +127,7 @@
       byId("gameMeta").textContent = `${tcText(m.tc)} | You are ${m.you === "w" ? "White" : "Black"}`;
       moves(); caps(s);
       const myTurn = s.turn === m.you, live = m.status === "live";
+      document.title = live && myTurn ? `Your move | ${opp().name}` : m.status === "over" ? "Game over | Royal Fork" : `Playing ${opp().name} | Royal Fork`;
       board.lock(!live || !myTurn);
       if (!live) board.clearPremove();
       byId("liveBtns").hidden = m.status === "over"; byId("overBtns").hidden = m.status !== "over";
