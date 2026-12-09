@@ -1024,7 +1024,8 @@ async function handle(req, env) {
           const quizzes = (await env.DB.prepare("SELECT title, score, total, at FROM quiz_results WHERE user_id = ? ORDER BY at DESC LIMIT 20").bind(id).all()).results;
           const tests = (await env.DB.prepare("SELECT month, level FROM assessments WHERE user_id = ? AND done = 1 AND level IS NOT NULL ORDER BY month DESC LIMIT 6").bind(id).all()).results;
           const games = await env.DB.prepare("SELECT COUNT(*) AS n, SUM(CASE WHEN (result = '1-0' AND white_id = ?) OR (result = '0-1' AND black_id = ?) THEN 1 ELSE 0 END) AS w, SUM(CASE WHEN result = '1/2-1/2' THEN 1 ELSE 0 END) AS d FROM games WHERE white_id = ? OR black_id = ?").bind(id, id, id, id).first();
-          return json({ student: { ...u, member: !!planActive(u) }, lessons, homework, quizzes, tests, games: { played: games.n || 0, wins: games.w || 0, draws: games.d || 0 } });
+          const botGames = (await env.DB.prepare("SELECT bot, color, result, moves, ended_at FROM bot_games WHERE user_id = ? ORDER BY id DESC LIMIT 8").bind(id).all()).results.map((g) => ({ ...g, moves: undefined, length: g.moves.split(" ").length }));
+          return json({ student: { ...u, member: !!planActive(u) }, lessons, homework, quizzes, tests, botGames, games: { played: games.n || 0, wins: games.w || 0, draws: games.d || 0 } });
         }
         if (route === "GET /api/admin/overview") {
           const from = addDays(nowCT().date, -14);

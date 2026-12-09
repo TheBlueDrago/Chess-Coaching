@@ -307,6 +307,7 @@
       <h3>Homework</h3>
       ${d.homework.length ? '<ul class="stu-list">' + d.homework.map((a) => `<li>${esc(a.title || "Homework")} <small>${day(a.created_at)}</small> <b>${a.score || 0} / ${a.total}</b>${a.done_at ? "" : " <small>(not finished)</small>"}</li>`).join("") + "</ul>" : '<p class="muted">No homework yet.</p>'}
       ${d.quizzes.length ? "<h3>Class quizzes</h3><ul class=\"stu-list\">" + d.quizzes.map((q) => `<li>${esc(q.title || "Quiz")} <small>${day(q.at)}</small> <b>${q.score} / ${q.total}</b></li>`).join("") + "</ul>" : ""}
+      ${(d.botGames || []).length ? "<h3>Recent bot games</h3><ul class=\"stu-list\">" + d.botGames.map((g) => `<li>${esc(g.bot)} bot, ${g.color === "w" ? "as White" : "as Black"} <small>${day(g.ended_at)}, ${g.length} moves</small> <b>${esc(g.result)}</b></li>`).join("") + "</ul>" : ""}
       ${d.tests.length > 1 ? "<h3>Assessments</h3><ul class=\"stu-list\">" + d.tests.map((t) => `<li>${esc(t.month)} <b>${esc(t.level)}</b></li>`).join("") + "</ul>" : ""}`;
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-student]"); if (b && !b.closest("#userTable")) openStudent(+b.dataset.student); });
