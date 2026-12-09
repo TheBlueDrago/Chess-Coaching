@@ -592,6 +592,11 @@
         }).join("") + "</ul>");
         $("lessonInfo").querySelectorAll("[data-game]").forEach((b) => (b.onclick = () => { const g = j.games[+b.dataset.game]; window.rfLoadGame(g.moves, `${g.white} vs ${g.black}`); }));
       }
+      if (j.botGames && j.botGames.length) {
+        $("lessonInfo").insertAdjacentHTML("beforeend", '<p class="cl-lesson-note"><small>Recent games against the bots</small></p><ul class="cl-games">' + j.botGames.map((g, i) =>
+          `<li><button class="link-btn" type="button" data-botgame="${i}">${esc(g.bot)} bot, ${g.color === "w" ? "as White" : "as Black"}</button> <small>${esc(g.result)}, ${g.moves.split(" ").length} moves</small></li>`).join("") + "</ul>");
+        $("lessonInfo").querySelectorAll("[data-botgame]").forEach((b) => (b.onclick = () => { const g = j.botGames[+b.dataset.botgame]; window.rfLoadGame(g.moves, `${j.student || "Student"} vs the ${g.bot} bot`); }));
+      }
       $("planIn").value = j.plan || ""; $("notesIn").value = j.coachNotes || "";
       $("lessonPanel").hidden = false;
     } catch (e) {}

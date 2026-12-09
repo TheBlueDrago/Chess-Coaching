@@ -2,6 +2,7 @@
 import { COURSES } from "./courses.js";
 import PUZZLES from "./puzzles.json";
 import { ClassRoom } from "./classroom.js";
+import Chess from "../public/js/engine.js";
 import { PlayLobby, PlayMatch, TIME_CONTROLS, SAYINGS, createMatch } from "./playroom.js";
 export { ClassRoom, PlayLobby, PlayMatch };
 
@@ -465,7 +466,8 @@ async function handle(req, env) {
         const u = await env.DB.prepare("SELECT name, puzzle_rating, pvp_rating, coach_notes FROM users WHERE id = ?").bind(b.user_id).first();
         const games = (await env.DB.prepare("SELECT white_id, white_name, black_name, tc, result, reason, moves, ended_at FROM games WHERE (white_id = ? OR black_id = ?) AND moves != '' ORDER BY ended_at DESC LIMIT 5").bind(b.user_id, b.user_id).all()).results
           .map((g) => ({ white: g.white_name, black: g.black_name, tc: g.tc, result: g.result, reason: g.reason, moves: g.moves, at: g.ended_at, color: g.white_id === b.user_id ? "w" : "b" }));
-        return json({ games, coachNotes: (u && u.coach_notes) || "", student: b.student_name || (u && u.name), age: b.student_age, level: b.level, notes: b.notes || "", plan: b.plan || "", lastPlan: last ? last.plan : "", lastDate: last ? last.date : null, lessonsDone: done.n, puzzleRating: u && u.puzzle_rating, gameRating: u && u.pvp_rating, status: b.status });
+        const botGames = (await env.DB.prepare("SELECT bot, color, result, moves, ended_at FROM bot_games WHERE user_id = ? ORDER BY id DESC LIMIT 5").bind(b.user_id).all()).results;
+        return json({ games, botGames, coachNotes: (u && u.coach_notes) || "", student: b.student_name || (u && u.name), age: b.student_age, level: b.level, notes: b.notes || "", plan: b.plan || "", lastPlan: last ? last.plan : "", lastDate: last ? last.date : null, lessonsDone: done.n, puzzleRating: u && u.puzzle_rating, gameRating: u && u.pvp_rating, status: b.status });
       }
       if (route === "GET /api/class/info") {
         const r = await classWho(req, env, url, user);
@@ -636,7 +638,7 @@ async function handle(req, env) {
         const up = await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE user_id = ? AND status IN ('requested','confirmed','paid') AND date >= ?").bind(u.id, nowCT().date).first();
         if (up.n) return err(`You have ${up.n} upcoming lesson${up.n === 1 ? "" : "s"}. Cancel ${up.n === 1 ? "it" : "them"} on this page first, then delete the account.`);
         const del = (t, col = "user_id") => env.DB.prepare(`DELETE FROM ${t} WHERE ${col} = ?`).bind(col === "email" ? u.email : u.id);
-        await env.DB.batch([del("sessions"), del("puzzle_log"), del("courses_owned"), del("master_rsvps"), del("assessments"), del("course_progress"), del("quiz_results"), del("assignments"), del("bookings"), env.DB.prepare("DELETE FROM games WHERE white_id = ?1 OR black_id = ?1").bind(u.id), del("email_codes", "email"), del("login_fails", "email"), del("users", "id")]);
+        await env.DB.batch([del("sessions"), del("puzzle_log"), del("courses_owned"), del("master_rsvps"), del("assessments"), del("course_progress"), del("quiz_results"), del("assignments"), del("bookings"), env.DB.prepare("DELETE FROM games WHERE white_id = ?1 OR black_id = ?1").bind(u.id), del("bot_games"), del("email_codes", "email"), del("login_fails", "email"), del("users", "id")]);
         return json({ ok: true }, 200, { "set-cookie": "rf_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
       }
 
@@ -861,6 +863,20 @@ async function handle(req, env) {
             games: games.map((x) => { const white = x.white_id === u.id; return { white, opp: white ? x.black_name : x.white_name, tc: x.tc, reason: x.reason, change: white ? x.white_change : x.black_change, at: x.ended_at, out: x.result === "1/2-1/2" ? "draw" : (x.result === "1-0") === white ? "win" : "loss" }; }) });
         }
         return err("Not found", 404);
+      }
+      if (route === "POST /api/bots/game") { // keep a finished bot game, so the coach can look at it in a lesson (last 20 per student)
+        const u = need();
+        const BOTN = ["Pawn", "Knight", "Bishop", "Rook", "Queen"], bot = BOTN.includes(body.bot) ? body.bot : null, color = body.color === "b" ? "b" : "w";
+        const result = ["won", "lost", "draw", "resigned"].includes(body.result) ? body.result : null;
+        const sans = String(body.moves || "").trim().split(/\s+/).filter(Boolean).slice(0, 600);
+        if (!bot || !result || sans.length < 4) return err("That game could not be saved.");
+        let s = Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+        for (const t of sans) { const m = Chess.legal(s).find((x) => Chess.san(s, x) === t); if (!m) return err("That game could not be saved."); s = Chess.make(s, m); }
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO bot_games (user_id, bot, color, result, moves, ended_at) VALUES (?, ?, ?, ?, ?, ?)").bind(u.id, bot, color, result, sans.join(" "), nowISO()),
+          env.DB.prepare("DELETE FROM bot_games WHERE user_id = ? AND id NOT IN (SELECT id FROM bot_games WHERE user_id = ? ORDER BY id DESC LIMIT 20)").bind(u.id, u.id),
+        ]);
+        return json({ ok: true });
       }
       if (route === "GET /api/bots") {
         const u = need();

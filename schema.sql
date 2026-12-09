@@ -165,3 +165,6 @@ ALTER TABLE users ADD COLUMN coach_notes TEXT;
 ALTER TABLE bookings ADD COLUMN class_ended TEXT;
 -- the students who came to a master class, saved when the coach ends it, added 2026-12-09
 ALTER TABLE master_classes ADD COLUMN came TEXT;
+-- finished games against the bots (last 20 per student), for the coach to go over in a lesson, added 2026-12-09
+CREATE TABLE IF NOT EXISTS bot_games (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, bot TEXT, color TEXT, result TEXT, moves TEXT, ended_at TEXT);
+CREATE INDEX IF NOT EXISTS bot_games_user ON bot_games (user_id, id);

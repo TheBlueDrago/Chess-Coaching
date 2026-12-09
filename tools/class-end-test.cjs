@@ -16,6 +16,8 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
   const s = await A("/api/slots?len=30"), d = s.days.find((x) => x.times.length && !x.closed);
   const b = await A("/api/book", { studentName: "End Kid", studentAge: 12, parentName: "End Parent", parentPhone: "555-111-9999", level: "Beginner 1", len: 30, mode: "online", date: d.date, time: d.times[0], teacher: s.teachers && s.teachers[0] ? s.teachers[0].id : 0 });
   await K("/api/admin/booking", { id: b.id, action: "accept" });
+  const bg = await A("/api/bots/game", { bot: "Knight", color: "w", result: "won", moves: "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#" }), bgBad = await A("/api/bots/game", { bot: "Knight", color: "w", result: "won", moves: "e4 e5 Ke3 Ke6 Kf9" });
+  ok(bg.ok && !bgBad.ok, "a finished bot game is kept, and a made-up one is refused");
   const tk = await K("/api/admin/class-token", { room: "b" + b.id });
   let ver; for (let i = 0; i < 40; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); break; } catch (e) { await sleep(250); } }
   const ws = new WebSocket(ver.webSocketDebuggerUrl); let id = 0; const wait = {};
@@ -32,7 +34,7 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
   await js(`document.getElementById("joinBtn").click()`); await sleep(3000);
   ok(await js(`!document.getElementById("room").hidden && !document.getElementById("endClass").hidden`), "in the class with an End class button");
   await sleep(800);
-  ok(await js(`!document.getElementById("lessonPanel").hidden && document.getElementById("lessonInfo").textContent.includes("End Kid")`), "the coach sees the lesson panel with the student");
+  ok(await js(`!document.getElementById("lessonPanel").hidden && document.getElementById("lessonInfo").textContent.includes("End Kid") && document.getElementById("lessonInfo").textContent.includes("Knight bot, as White")`), "the coach sees the lesson panel with the student and their bot games");
   ok((await js(`document.getElementById("roomTitle").textContent`)) === "30 minute lesson with End Kid", "the coach title names the student");
   await js(`document.getElementById("planIn").value = "Ten fork puzzles"; document.getElementById("planSave").click()`); await sleep(1200);
   ok((await js(`document.getElementById("planMsg").textContent`)).startsWith("Saved") && (await A("/api/bookings")).bookings.find((x) => x.id === b.id).plan === "Ten fork puzzles", "the coach saves the practice plan during class and the family sees it");

@@ -61,6 +61,11 @@
   }
   function end(st, resigned) {
     G.over = true; board.lock(true);
+    // keep the game with the account, so the coach can go over it in a lesson
+    if (G.sans.length >= 4) {
+      const result = resigned ? "resigned" : st && st.kind === "checkmate" ? (st.winner === G.you ? "won" : "lost") : "draw";
+      fetch("/api/bots/game", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ bot: BOTS[bot].name, color: G.you, result, moves: G.sans.join(" ") }) }).catch(() => {});
+    }
     // the dashboard ladder and goals: a game played today, and which bots you have beaten
     const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
     try { localStorage.setItem("rf-botday", JSON.stringify(day)); if (!resigned && st && st.kind === "checkmate" && st.winner === G.you) { const b = JSON.parse(localStorage.getItem("rf-beaten") || "[]"); if (!b.includes(bot)) { b.push(bot); localStorage.setItem("rf-beaten", JSON.stringify(b)); } } } catch (e) {}
