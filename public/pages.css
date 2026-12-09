@@ -45,7 +45,7 @@
 .mini-plan h3 { margin: 0; font-size: 1.2rem; }
 .mini-plan .pr { font: 700 1.6rem var(--serif); color: var(--paper); }
 .mini-plan .pr small { font: 500 .85rem var(--sans); color: var(--muted-light); }
-.mini-plan ul { margin: 0 0 10px; padding-left: 18px; color: var(--muted-light); font-size: .92rem; display: grid; gap: 4px; flex: 1; }
+.mini-plan ul { margin: 0 0 10px; padding-left: 18px; color: var(--muted-light); font-size: .92rem; display: grid; gap: 4px; flex: 1; align-content: start; }
 .quick { display: grid; gap: 10px; }
 .quick a { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px; border-radius: 14px; border: 1px solid var(--line-dark); background: rgba(255, 255, 255, .03); text-decoration: none; font-weight: 600; }
 .quick a:hover { border-color: var(--gold); }
