@@ -69,6 +69,19 @@ const state = (pred) => (m) => m.t === "state" && pred(m);
   // a third member cannot get in
   const gd = sock(D, "/api/versus/ws?g=" + g); await gd.open().catch(() => {}); await sleep(600);
   ok(gd.ws.readyState !== 1, "a third member cannot join a game between two others");
+  const gd2 = sock(D, "/api/versus/ws?g=" + g + "&watch=1"); await gd2.open().catch(() => {}); await sleep(500);
+  ok(gd2.ws.readyState !== 1, "a member who is not a coach cannot watch");
+  // a coach can watch: sees the game, cannot move, and the players are told
+  const E = await signup("Coach Watcher", false);
+  db(`INSERT INTO teachers (user_id, name, active, created_at) SELECT id, 'Coach Watcher', 1, '2026-12-08' FROM users WHERE email = '${E.email}'`);
+  const liveList = (await fetch(BASE + "/api/admin/overview", { headers: { "x-admin-key": "local-test-key-123" } }).then((r) => r.json())).liveGames || [];
+  ok(liveList.some((x) => x.id === g), "the coach page lists the live game");
+  const ge = sock(E, "/api/versus/ws?g=" + g + "&watch=1"); await ge.open();
+  const seenE = await ge.wait(state(() => true));
+  ok(seenE && seenE.you === "s", "a coach can watch a live game");
+  ok(!!(await ga.wait(state((m) => m.watching === 1))), "the players see that a coach is watching");
+  ge.send({ t: "move", uci: "e2e4", ply: 0 }); await sleep(400);
+  ok(ge.last.moves.length === 0, "a watching coach cannot move");
 
   black.send({ t: "move", uci: "e7e5", ply: 0 }); await sleep(400);
   ok(white.last.moves.length === 0 && black.last.moves.length === 0, "a move out of turn is refused");
@@ -129,6 +142,7 @@ const state = (pred) => (m) => m.t === "state" && pred(m);
   ok((await get(D, "/api/versus/me")).status === 200, "turning member games back on lets the student play again");
 
   for (const u of [A, B, C, D]) db(`DELETE FROM games WHERE white_id IN (SELECT id FROM users WHERE email = '${u.email}') OR black_id IN (SELECT id FROM users WHERE email = '${u.email}')`);
+  db(`DELETE FROM teachers WHERE user_id IN (SELECT id FROM users WHERE email = '${E.email}')`);
   console.log(fails ? `${fails} VERSUS CHECKS FAILED` : "VERSUS CHECKS PASSED");
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

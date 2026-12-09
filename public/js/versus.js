@@ -11,7 +11,7 @@
 
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  const gameId = new URLSearchParams(location.search).get("g");
+  const gameId = new URLSearchParams(location.search).get("g"), watch = new URLSearchParams(location.search).get("watch") === "1";
   const TC_NAMES = { "3+2": "Blitz", "5+0": "Blitz", "10+0": "Rapid", "15+10": "Rapid", "30+0": "Classical" };
   const tcText = (tc) => { const [m, s] = tc.split("+"); return `${m} min${+s ? ` + ${s}s` : ""}`; };
 
@@ -106,7 +106,7 @@
     byId("sayBox").querySelectorAll("button").forEach((b) => (b.onclick = () => ws && ws.readyState === 1 && ws.send(JSON.stringify({ t: "say", i: +b.dataset.i }))));
     const sendMsg = (m) => ws && ws.readyState === 1 && ws.send(JSON.stringify(m));
     function connect() {
-      ws = new WebSocket(`${proto}//${location.host}/api/versus/ws?g=${encodeURIComponent(id)}`);
+      ws = new WebSocket(`${proto}//${location.host}/api/versus/ws?g=${encodeURIComponent(id)}${watch ? "&watch=1" : ""}`);
       ws.onopen = () => (tries = 0);
       ws.onmessage = (e) => {
         const m = JSON.parse(e.data);
@@ -122,7 +122,7 @@
     }
     function bubble(m) {
       const mine = G && m.from === G.you, el = document.createElement("div");
-      el.className = "vs-bubble" + (mine ? " mine" : ""); el.textContent = `${mine ? "You" : opp().name}: ${info.sayings[m.i]}`;
+      el.className = "vs-bubble" + (mine ? " mine" : ""); el.textContent = `${mine ? "You" : ((m.from === "w" ? G.white : G.black) || {}).name}: ${info.sayings[m.i]}`;
       const box = byId("gameNote"); box.appendChild(el); setTimeout(() => el.remove(), 6000);
     }
     const opp = () => (G.you === "w" ? G.black : G.white) || { name: "Waiting for a player", rating: "" };
@@ -131,7 +131,17 @@
       const first = !G; G = m; offset = m.now - Date.now(); sentPly = -1; review = null;
       const s = Chess.fromFEN(m.fen), last = m.moves.length ? m.moves[m.moves.length - 1] : null;
       board.set(s, { flip: m.you === "b", last: last ? [Chess.sq(last.slice(0, 2)), Chess.sq(last.slice(2, 4))] : [] });
-      if (first) history.replaceState(null, "", `versus.html?g=${id}`);
+      if (first) history.replaceState(null, "", `versus.html?g=${id}${watch ? "&watch=1" : ""}`);
+      const spect = m.you === "s";
+      if (spect) { // a coach watching: White at the bottom, no buttons
+        byId("oppName").textContent = (m.black || {}).name || ""; byId("oppRating").textContent = (m.black || {}).rating || "";
+        byId("myName").textContent = (m.white || {}).name || ""; byId("myRating").textContent = (m.white || {}).rating || "";
+        byId("gameMeta").textContent = `${tcText(m.tc)} | Watching`; byId("liveBtns").hidden = true; byId("overBtns").hidden = true; byId("sayBox").hidden = true;
+        board.lock(true); moves(); caps(s);
+        const who = { "1-0": `${m.white.name} won`, "0-1": `${m.black.name} won`, "1/2-1/2": "Draw", aborted: "Game called off" }[m.result];
+        status(m.status === "over" ? `${who}${m.reason && m.result !== "aborted" ? ` (${m.reason})` : ""}.` : `${s.turn === "w" ? m.white.name : m.black.name} to move`);
+        byId("reviewBar").hidden = m.status !== "over" || !m.moves.length; tick(); return;
+      }
       byId("oppName").textContent = opp().name; byId("oppRating").textContent = opp().rating || "";
       byId("myName").textContent = `${mine().name} (you)`; byId("myRating").textContent = mine().rating;
       byId("oppDot").className = "dot " + (m.oppHere ? "on" : "bot");
@@ -153,6 +163,7 @@
         let n = "";
         if (m.draw && m.draw !== m.you) n += `<div class="vs-offer"><b>${esc(opp().name)} offers a draw.</b><button class="btn btn-gold btn-sm" id="accDraw">Accept</button><button class="btn btn-ghost btn-sm" id="decDraw">No thanks</button></div>`;
         if (!m.oppHere && m.goneSince) n += `<p class="vs-gone" id="goneLine">${esc(opp().name)} left the game.</p>`;
+        if (m.watching) n += `<p class="muted">A coach is watching this game.</p>`;
         if (m.firstBy) n += `<p class="muted">${m.moves.length === 0 ? "White" : "Black"} has until the countdown ends to make the first move, or the game is called off.</p>`;
         note(n);
         if (byId("accDraw")) { byId("accDraw").onclick = () => sendMsg({ t: "draw" }); byId("decDraw").onclick = () => sendMsg({ t: "decline" }); }
@@ -183,7 +194,7 @@
       const start = { p: 8, n: 2, b: 2, r: 2, q: 1 }, val = { p: 1, n: 3, b: 3, r: 5, q: 9 }, cnt = { w: {}, b: {} };
       for (const p of s.b) if (p && !"kK".includes(p)) { const c = p === p.toUpperCase() ? "w" : "b"; cnt[c][p.toLowerCase()] = (cnt[c][p.toLowerCase()] || 0) + 1; }
       const took = (c) => { const o = c === "w" ? "b" : "w"; let out = "", pts = 0; for (const t of "qrbnp") { const n = Math.max(0, start[t] - (cnt[o][t] || 0)); pts += n * val[t]; out += pieceHTML(o === "w" ? t.toUpperCase() : t).repeat(n); } return { out, pts }; };
-      const a = took(G.you), b = took(G.you === "w" ? "b" : "w"), d = a.pts - b.pts;
+      const bot = G.you === "b" ? "b" : "w", a = took(bot), b = took(bot === "w" ? "b" : "w"), d = a.pts - b.pts;
       byId("capsBottom").innerHTML = a.out + (d > 0 ? ` <em>+${d}</em>` : "");
       byId("capsTop").innerHTML = b.out + (d < 0 ? ` <em>+${-d}</em>` : "");
     }
@@ -198,12 +209,12 @@
       if (!G) return;
       const turn = G.fen.split(" ")[1], now = Date.now() + offset;
       const left = (c) => G.clock[c] - (G.status === "live" && G.clockOn && turn === c ? now - G.turnAt : 0);
-      const top = G.you === "w" ? "b" : "w";
-      for (const [el, c] of [[byId("clockTop"), top], [byId("clockBottom"), G.you]]) {
+      const bot = G.you === "b" ? "b" : "w", top = bot === "w" ? "b" : "w";
+      for (const [el, c] of [[byId("clockTop"), top], [byId("clockBottom"), bot]]) {
         const ms = left(c); el.textContent = fmt(ms);
         el.classList.toggle("run", G.status === "live" && turn === c && G.clockOn); el.classList.toggle("low", ms < 20000 && G.status !== "over");
       }
-      if (G.status === "live" && G.firstBy) { const s = Math.max(0, Math.ceil((G.firstBy - now) / 1000)); byId(turn === G.you ? "clockBottom" : "clockTop").textContent = `${s}s`; }
+      if (G.status === "live" && G.firstBy) { const s = Math.max(0, Math.ceil((G.firstBy - now) / 1000)); byId(turn === bot ? "clockBottom" : "clockTop").textContent = `${s}s`; }
       const gl = byId("goneLine");
       if (gl && G.goneSince) {
         const wait = Math.ceil((G.goneSince + 60000 - now) / 1000);

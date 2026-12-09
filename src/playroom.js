@@ -108,7 +108,7 @@ export class PlayMatch {
       this.st = { id: b.id, tc: b.tc, base: min * 60000, inc: inc * 1000, white: b.white || null, black: b.black || null, priv: b.priv,
         fen: START, moves: [], sans: [], hist: [], clock: { w: min * 60000, b: min * 60000 }, turnAt: Date.now(), created: Date.now(),
         status: b.white && b.black ? "live" : "waiting", result: null, reason: null, draw: null, rematch: {}, next: null, gone: {}, change: null };
-      if (this.st.status === "live") await this.ctx.storage.setAlarm(Date.now() + FIRST_MOVE_MS);
+      if (this.st.status === "live") { await this.ctx.storage.setAlarm(Date.now() + FIRST_MOVE_MS); await this.listLive(); }
       await this.save();
       return Response.json({ ok: true });
     }
@@ -117,15 +117,16 @@ export class PlayMatch {
     if (req.headers.get("upgrade") !== "websocket") return new Response("Expected a websocket", { status: 426 });
     const who = JSON.parse(req.headers.get("x-who") || "{}");
     let color = st.white && st.white.uid === who.uid ? "w" : st.black && st.black.uid === who.uid ? "b" : null;
+    if (!color && who.coach && url.searchParams.get("watch")) color = "s"; // a coach watching: sees the game, cannot move or send messages
     if (!color && st.status === "waiting") { // a friend opening the invite link takes the empty seat
       color = st.white ? "b" : "w";
       st[color === "w" ? "white" : "black"] = { uid: who.uid, name: who.name, rating: who.rating };
       st.status = "live"; st.turnAt = Date.now();
-      await this.ctx.storage.setAlarm(Date.now() + FIRST_MOVE_MS);
+      await this.ctx.storage.setAlarm(Date.now() + FIRST_MOVE_MS); await this.listLive();
     }
     if (!color) return new Response("This game is between two other players.", { status: 403 });
-    for (const ws of this.sockets()) { const a = ws.deserializeAttachment(); if (a.color === color) { ws.serializeAttachment({ ...a, dead: true }); try { ws.close(4000, "Opened in another tab"); } catch (e) {} } }
-    delete st.gone[color]; await this.save();
+    if (color !== "s") for (const ws of this.sockets()) { const a = ws.deserializeAttachment(); if (a.color === color) { ws.serializeAttachment({ ...a, dead: true }); try { ws.close(4000, "Opened in another tab"); } catch (e) {} } }
+    if (color !== "s") { delete st.gone[color]; await this.save(); }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ color, said: 0 });
@@ -139,14 +140,16 @@ export class PlayMatch {
     return { t: "state", you: color, id: st.id, tc: st.tc, white: pub(st.white), black: pub(st.black), fen: st.fen, moves: st.moves, sans: st.sans,
       clock: st.clock, turnAt: st.turnAt, now: Date.now(), clockOn: st.moves.length >= 2, status: st.status, result: st.result, reason: st.reason,
       draw: st.draw, rematch: st.rematch, next: st.next, oppHere: here.has(opp), canClaim: !!(st.gone[opp] && Date.now() - st.gone[opp] >= GONE_CLAIM_MS),
-      goneSince: st.gone[opp] || null, change: st.change, firstBy: st.moves.length < 2 ? st.turnAt + FIRST_MOVE_MS : null };
+      goneSince: st.gone[opp] || null, watching: this.sockets().filter((w) => w.deserializeAttachment().color === "s").length, change: st.change, firstBy: st.moves.length < 2 ? st.turnAt + FIRST_MOVE_MS : null };
   }
+  async listLive() { const st = this.st; try { await this.env.DB.prepare("INSERT OR REPLACE INTO live_games (id, white_name, black_name, tc, started_at) VALUES (?, ?, ?, ?, ?)").bind(st.id, st.white.name, st.black.name, st.tc, new Date().toISOString()).run(); } catch (e) {} }
   pushAll() { for (const ws of this.sockets()) send(ws, this.view(ws.deserializeAttachment().color)); }
 
   async end(result, reason) {
     const st = this.st; if (st.status === "over") return;
     st.status = "over"; st.result = result; st.reason = reason; st.draw = null;
     await this.ctx.storage.deleteAlarm();
+    try { await this.env.DB.prepare("DELETE FROM live_games WHERE id = ?").bind(st.id).run(); } catch (e) {}
     if (result !== "aborted") {
       try {
         const db = this.env.DB, w = await db.prepare("SELECT pvp_rating FROM users WHERE id = ?").bind(st.white.uid).first(), b = await db.prepare("SELECT pvp_rating FROM users WHERE id = ?").bind(st.black.uid).first();
@@ -170,6 +173,7 @@ export class PlayMatch {
   async webSocketMessage(ws, raw) {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     const me = ws.deserializeAttachment(); if (!me || me.dead) return;
+    if (me.color === "s") return; // watchers only watch
     const st = await this.state(), c = me.color, opp = c === "w" ? "b" : "w", win = c === "w" ? "1-0" : "0-1", lose = c === "w" ? "0-1" : "1-0";
     if (m.t === "say") { if (Date.now() - me.said < 2000 || !SAYINGS[m.i]) return; ws.serializeAttachment({ ...me, said: Date.now() }); for (const w of this.sockets()) send(w, { t: "say", from: c, i: m.i }); return; }
     if (m.t === "rematch" && st.status === "over" && st.result !== "aborted" && !st.next) {
@@ -214,7 +218,7 @@ export class PlayMatch {
     const a = ws.deserializeAttachment(); if (!a || a.dead) return;
     ws.serializeAttachment({ ...a, dead: true });
     const st = await this.state();
-    if (st && st.status === "live" && !this.sockets().some((w) => w.deserializeAttachment().color === a.color)) { st.gone[a.color] = Date.now(); await this.save(); }
+    if (st && a.color !== "s" && st.status === "live" && !this.sockets().some((w) => w.deserializeAttachment().color === a.color)) { st.gone[a.color] = Date.now(); await this.save(); }
     this.pushAll();
   }
   async webSocketError(ws) { return this.webSocketClose(ws); }
