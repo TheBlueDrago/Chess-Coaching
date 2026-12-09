@@ -23,6 +23,7 @@
       $("clTitle").textContent = j.title || "Online class";
       if (j.date) $("clWhen").textContent = `${fmtD(j.date)}, ${fmtT(j.time)} CT`;
       const m = $("clMsg"); m.hidden = false; m.textContent = j.error || "This class can't be opened.";
+      if (/opens 15 minutes/.test(j.error || "")) m.insertAdjacentHTML("beforeend", " <a href=\"puzzles.html\" target=\"_blank\" rel=\"noopener\">Warm up with a puzzle</a> while you wait.");
       if (/opens 15 minutes/.test(j.error || "")) setTimeout(loadInfo, 30000); // check again until it opens
       return false;
     }
@@ -631,7 +632,7 @@
       if (r.removed) { $("clMsg").hidden = false; $("clMsg").textContent = "The coach removed you from this class."; return false; }
       if (r.live) return true;
       if (r.error) { $("clMsg").hidden = false; $("clMsg").textContent = r.error; return false; }
-      $("clMsg").hidden = false; $("clMsg").textContent = "Waiting for the coach to start the class. You will go in by yourself as soon as it starts.";
+      $("clMsg").hidden = false; $("clMsg").innerHTML = "Waiting for the coach to start the class. You will go in by yourself as soon as it starts. <a href=\"puzzles.html\" target=\"_blank\" rel=\"noopener\">Warm up with a puzzle</a> while you wait.";
       $("joinBtn").textContent = "Waiting for the coach...";
       await new Promise((ok) => setTimeout(ok, 4000));
     }
