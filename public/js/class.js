@@ -82,6 +82,7 @@
         me = m.you; sendState();
         roster.clear(); for (const p of m.peers) roster.set(p.id, { ...p, state: { mic: p.mic, cam: p.cam, hand: p.hand, screen: p.screen } });
         bo = m.breakout || { open: false, count: 0 };
+        if (me.role === "coach" && /^b\d+$/.test(room)) loadLesson();
         $("coachPanel").hidden = me.role !== "coach"; $("coachBoardTools").hidden = me.role !== "coach"; $("hand").hidden = me.role === "coach";
         // the coach hosts; students get a simpler view without the host controls
         document.body.classList.toggle("role-coach", me.role === "coach"); document.body.classList.toggle("role-student", me.role !== "coach");
@@ -202,7 +203,7 @@
     const s = p.state, hasVideo = p.stream.getVideoTracks().some((t) => t.readyState === "live" && !t.muted);
     p.el.classList.toggle("nocam", !(s.cam || s.screen) || !hasVideo);
     p.el.classList.toggle("hand", !!s.hand);
-    p.el.querySelector(".cl-name").innerHTML = `${esc(p.name)}${p.role === "coach" ? " (coach)" : p.cohost ? " (co-host)" : ""}${s.mic ? "" : ' <i class="cl-muted">Muted</i>'}${s.hand ? ' <i class="cl-handi">Hand up</i>' : ""}${s.screen ? ' <i class="cl-handi">Sharing screen</i>' : ""}`;
+    p.el.querySelector(".cl-name").innerHTML = `${esc(p.name)}${p.role === "coach" && p.name !== "Coach" ? " (coach)" : p.cohost ? " (co-host)" : ""}${s.mic ? "" : ' <i class="cl-muted">Muted</i>'}${s.hand ? ' <i class="cl-handi">Hand up</i>' : ""}${s.screen ? ' <i class="cl-handi">Sharing screen</i>' : ""}`;
   }
 
   /* ---------- bottom bar ---------- */
@@ -319,7 +320,7 @@
   function addChat(l, live) {
     const d = document.createElement("p"); d.className = "cl-msg" + (l.role === "coach" ? " coach" : "");
     if (me && me.role !== "coach" && (l.group || 0) !== (me.group || 0)) return;
-    d.innerHTML = `${l.group && me && me.role === "coach" ? '<i class="cl-room-tag">Room ' + l.group + "</i> " : ""}<b>${esc(l.from)}${l.role === "coach" ? " (coach)" : ""}</b> ${esc(l.text)}`;
+    d.innerHTML = `${l.group && me && me.role === "coach" ? '<i class="cl-room-tag">Room ' + l.group + "</i> " : ""}<b>${esc(l.from)}${l.role === "coach" && l.from !== "Coach" ? " (coach)" : ""}</b> ${esc(l.text)}`;
     $("chatLog").appendChild(d); $("chatLog").scrollTop = $("chatLog").scrollHeight;
     if (live && l.from !== (me && me.name)) { const r = $("chatLog").getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || !r.height) toast(l.from + ": " + (l.text.length > 80 ? l.text.slice(0, 80) + "..." : l.text), 3500); }
   }
@@ -473,6 +474,32 @@
   }
   $("qEnd").onclick = () => send({ t: "quiz-end" });
 
+  /* ---------- the coach's lesson panel: the student, the family's notes, the last plan, today's plan ---------- */
+  let lessonLoaded = false;
+  async function loadLesson() {
+    if (lessonLoaded) return; lessonLoaded = true;
+    try {
+      const r = await fetch(`/api/class/lesson?room=${encodeURIComponent(room)}${auth}`, { credentials: "same-origin" }), j = await r.json();
+      if (!r.ok) return;
+      const bits = [j.age ? `age ${j.age}` : "", j.level ? esc(j.level) : "", `${j.lessonsDone} lesson${j.lessonsDone === 1 ? "" : "s"} done`, j.puzzleRating ? `puzzles ${j.puzzleRating}` : ""].filter(Boolean).join(", ");
+      $("lessonInfo").innerHTML = `<p><b>${esc(j.student || "Student")}</b> <small>${bits}</small></p>` +
+        (j.notes ? `<p class="cl-lesson-note"><small>Note from the family</small>${esc(j.notes)}</p>` : "") +
+        (j.lastPlan ? `<p class="cl-lesson-note"><small>Last plan${j.lastDate ? " (" + fmtD(j.lastDate) + ")" : ""}</small>${esc(j.lastPlan)}</p>` : "");
+      $("planIn").value = j.plan || "";
+      $("lessonPanel").hidden = false;
+    } catch (e) {}
+  }
+  $("planSave").onclick = async () => {
+    const btn = $("planSave"); btn.disabled = true; $("planMsg").textContent = "Saving...";
+    try {
+      const r = await fetch(`/api/class/plan?room=${encodeURIComponent(room)}${auth}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plan: $("planIn").value }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || "Could not save");
+      $("planMsg").textContent = j.plan ? "Saved. The family sees it on their account." : "Plan cleared.";
+    } catch (e) { $("planMsg").textContent = e.message; }
+    btn.disabled = false;
+  };
+  $("planIn").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("planSave").click(); });
+
   /* ---------- class timer ---------- */
   setInterval(() => {
     if (!info) return;
@@ -480,7 +507,10 @@
     const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
     const start = guess + (guess - Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute)), now = Date.now();
     const mm = (x) => `${Math.floor(x / 60000)}:${String(Math.floor((x % 60000) / 1000)).padStart(2, "0")}`;
-    $("roomTimer").textContent = now < start ? `Starts in ${mm(start - now)}` : now < start + info.len * 60000 ? `${mm(start + info.len * 60000 - now)} left` : "Overtime";
+    const end = start + info.len * 60000, el = $("roomTimer");
+    el.textContent = now < start - 3600000 ? `Starts ${fmtD(info.date)}, ${fmtT(info.time)} CT` : now < start ? `Starts in ${mm(start - now)}` : now < end ? `${mm(end - now)} left` : `Over time by ${Math.ceil((now - end) / 60000)} min`;
+    el.classList.toggle("soon", now >= start && end - now <= 5 * 60000); // the last 5 minutes stand out
+    el.classList.toggle("over", now >= end);
   }, 1000);
 
   /* ---------- go ---------- */

@@ -154,3 +154,12 @@
 }
 @media (min-width: 901px) { .cl-coachbar input { flex: 1 1 100px; min-width: 0; } .cl-note:empty { display: none; } .cl-drawbar, .cl-coachbar { margin-top: 8px; } .cl-note { margin-top: 6px; } }
 .cl-hurry { color: #ff9c8a !important; font-weight: 700; }
+.cl-timer.soon { color: #f0b860; font-weight: 700; }
+.cl-timer.over { color: #e58a7a; font-weight: 700; }
+.cl-lesson-info p { margin: 0 0 8px; }
+.cl-lesson-info small { color: var(--muted-light, #b7ab98); }
+.cl-lesson-note { padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); white-space: pre-wrap; font-size: .92rem; }
+.cl-lesson-note small { display: block; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--gold, #c9973f); margin-bottom: 2px; }
+.cl-plan-label { display: block; font-size: .85rem; margin: 10px 0 4px; color: var(--muted-light, #b7ab98); }
+#planIn { width: 100%; box-sizing: border-box; resize: vertical; min-height: 84px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(201,151,63,.3); background: rgba(0,0,0,.25); color: inherit; font: inherit; font-size: .92rem; }
+.cl-plan-msg { font-size: .85rem; color: var(--muted-light, #b7ab98); align-self: center; }

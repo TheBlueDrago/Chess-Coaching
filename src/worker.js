@@ -311,9 +311,11 @@ async function coachToken(env, room, exp) {
 async function classInfo(env, room) {
   const mb = /^b(\d+)$/.exec(room), mm = /^m(\d+)$/.exec(room);
   if (mb) {
-    const b = await env.DB.prepare("SELECT b.*, u.name FROM bookings b JOIN users u ON u.id = b.user_id WHERE b.id = ?").bind(+mb[1]).first();
+    const b = await env.DB.prepare("SELECT b.*, u.name, t.name AS tname FROM bookings b JOIN users u ON u.id = b.user_id LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.id = ?").bind(+mb[1]).first();
     if (!b) return null;
-    return { kind: "lesson", title: (b.len === 60 ? "1 hour" : "30 minute") + " lesson with " + (b.student_name || b.name).split(" ")[0], date: b.date, time: b.time, len: b.len, owner: b.user_id, teacher: b.teacher_id || null, ok: ["confirmed", "paid"].includes(b.status), status: b.status, booking: b.id };
+    const len = b.len === 60 ? "1 hour" : "30 minute";
+    // the family sees the coach name, the coach sees the student name
+    return { kind: "lesson", title: `${len} lesson with ${b.tname || "your coach"}`, coachTitle: `${len} lesson with ${b.student_name || b.name}`, date: b.date, time: b.time, len: b.len, owner: b.user_id, teacher: b.teacher_id || null, ok: ["confirmed", "paid"].includes(b.status), status: b.status, booking: b.id };
   }
   if (mm) {
     const c = await env.DB.prepare("SELECT * FROM master_classes WHERE id = ?").bind(+mm[1]).first();
@@ -339,6 +341,16 @@ function safeLinks(raw) { try { const a = JSON.parse(raw || "[]"); return Array.
 async function teacherOf(env, user) {
   if (!user) return null;
   return await env.DB.prepare("SELECT * FROM teachers WHERE user_id = ? AND active = 1").bind(user.id).first();
+}
+// the practice plan after a lesson: the family sees it on their account and gets it by email the first time
+async function savePlan(env, b, text) {
+  if (!["confirmed", "paid", "done"].includes(b.status)) return { error: "A plan can be added to an accepted lesson." };
+  const plan = String(text || "").replace(/\r/g, "").trim().slice(0, 1500);
+  await env.DB.prepare("UPDATE bookings SET plan = ? WHERE id = ?").bind(plan || null, b.id).run();
+  const u = plan && !b.plan ? await env.DB.prepare("SELECT name, email FROM users WHERE id = ?").bind(b.user_id).first() : null;
+  const T = b.teacher_id ? await env.DB.prepare("SELECT name FROM teachers WHERE user_id = ?").bind(b.teacher_id).first() : null;
+  if (u) await mail(env, u.email, "Your practice plan from the lesson", `<p>Hi ${escHTML(b.parent_name || u.name)},</p><p>${T ? escHTML(T.name) : "The coach"} wrote a practice plan${b.student_name ? ` for <b>${escHTML(b.student_name)}</b>` : ""} after the ${lessonText(b)}:</p><div style="border-left:3px solid #c9973f;padding:6px 14px;margin:12px 0;white-space:pre-wrap">${escHTML(plan)}</div><p><a href="${SITE}/account" style="color:#8a5f1d;font-weight:bold">See it on your account</a></p>`);
+  return { ok: true, plan };
 }
 async function classWho(req, env, url, user) {
   const room = String(url.searchParams.get("room") || ""), info = await classInfo(env, room);
@@ -440,10 +452,22 @@ async function handle(req, env) {
         const res = await stub.fetch(new Request("https://room/status", { headers: { "x-who": JSON.stringify(r.who) } }));
         return json(await res.json());
       }
+      if (route === "GET /api/class/lesson" || route === "POST /api/class/plan") { // the coach, inside a lesson
+        const r = await classWho(req, env, url, user);
+        if (r.error) return err(r.error, r.status);
+        const mb = /^b(\d+)$/.exec(r.room);
+        if (r.who.role !== "coach" || !mb) return err("Only the coach can do this.", 403);
+        const b = await env.DB.prepare("SELECT * FROM bookings WHERE id = ?").bind(+mb[1]).first();
+        if (route === "POST /api/class/plan") { const p = await savePlan(env, b, body.plan); return p.error ? err(p.error) : json(p); }
+        const last = await env.DB.prepare("SELECT plan, date FROM bookings WHERE user_id = ? AND plan IS NOT NULL AND id != ? AND date <= ? ORDER BY date DESC, time DESC LIMIT 1").bind(b.user_id, b.id, b.date).first();
+        const done = await env.DB.prepare("SELECT COUNT(*) AS n FROM bookings WHERE user_id = ? AND status = 'done'").bind(b.user_id).first();
+        const u = await env.DB.prepare("SELECT name, puzzle_rating, pvp_rating FROM users WHERE id = ?").bind(b.user_id).first();
+        return json({ student: b.student_name || (u && u.name), age: b.student_age, level: b.level, notes: b.notes || "", plan: b.plan || "", lastPlan: last ? last.plan : "", lastDate: last ? last.date : null, lessonsDone: done.n, puzzleRating: u && u.puzzle_rating, gameRating: u && u.pvp_rating, status: b.status });
+      }
       if (route === "GET /api/class/info") {
         const r = await classWho(req, env, url, user);
         if (r.error) return err(r.error, r.status, r.info ? { date: r.info.date, time: r.info.time, title: r.info.title } : {});
-        return json({ room: r.room, role: r.who.role, name: r.who.name, title: r.info.title, date: r.info.date, time: r.info.time, len: r.info.len });
+        return json({ room: r.room, role: r.who.role, name: r.who.name, title: r.who.role === "coach" && r.info.coachTitle ? r.info.coachTitle : r.info.title, date: r.info.date, time: r.info.time, len: r.info.len });
       }
       if (route === "GET /api/class/puzzles") { // the coach picks quiz puzzles from inside the class
         const r = await classWho(req, env, url, user);
@@ -992,15 +1016,7 @@ async function handle(req, env) {
             if (u) await mail(env, u.email, "Your lesson is accepted", `<p>Hi ${escHTML(b.parent_name || u.name)},</p><p>The ${lessonText(b)}${b.student_name ? ` for <b>${escHTML(b.student_name)}</b>` : ""} is accepted.</p>${b.kind === "single" ? `<p><b>Please pay $${b.price_cents / 100} by ${niceDay(pb.date)} at ${niceTime(pb.time)} Central Time</b> (24 hours before the lesson), or the lesson will be canceled. Pay on your account page: <a href="${url.origin}/account">${url.origin}/account</a></p>` : ""}${b.mode === "offline" ? "<p>The place is shared in the WhatsApp chat.</p>" : "<p>The class happens right on this website. A few minutes before the start, open your account page and press <b>Join class now</b>. A computer or tablet with a camera works best. You will also get a reminder email a few hours before.</p>"}`);
             return json({ ok: true });
           }
-          if (body.action === "plan") { // the practice plan after a lesson: the family sees it on their account
-            if (!["confirmed", "paid", "done"].includes(b.status)) return err("A plan can be added to an accepted lesson.");
-            const plan = String(body.plan || "").replace(/\r/g, "").trim().slice(0, 1500);
-            await env.DB.prepare("UPDATE bookings SET plan = ? WHERE id = ?").bind(plan || null, b.id).run();
-            const u = plan && !b.plan ? await env.DB.prepare("SELECT name, email FROM users WHERE id = ?").bind(b.user_id).first() : null;
-            const T = b.teacher_id ? await env.DB.prepare("SELECT name FROM teachers WHERE user_id = ?").bind(b.teacher_id).first() : null;
-            if (u) await mail(env, u.email, "Your practice plan from the lesson", `<p>Hi ${escHTML(b.parent_name || u.name)},</p><p>${T ? escHTML(T.name) : "The coach"} wrote a practice plan${b.student_name ? ` for <b>${escHTML(b.student_name)}</b>` : ""} after the ${lessonText(b)}:</p><div style="border-left:3px solid #c9973f;padding:6px 14px;margin:12px 0;white-space:pre-wrap">${escHTML(plan)}</div><p><a href="${url.origin}/account" style="color:#8a5f1d;font-weight:bold">See it on your account</a></p>`);
-            return json({ ok: true, plan });
-          }
+          if (body.action === "plan") { const r = await savePlan(env, b, body.plan); return r.error ? err(r.error) : json(r); }
           const status = { done: "done", paid: "paid" }[body.action];
           if (!status) return err("Unknown action.");
           await env.DB.prepare("UPDATE bookings SET status = ? WHERE id = ?").bind(status, b.id).run();
@@ -1100,6 +1116,7 @@ async function handle(req, env) {
       }
       return err("Not found", 404);
     } catch (e) {
+      if (!e.status) console.error(req.method, url.pathname, e && e.stack); // shows in the Cloudflare logs
       return err(e.status ? e.message : "Something went wrong. Please try again.", e.status || 500);
     }
 }

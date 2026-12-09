@@ -31,6 +31,11 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
   ok(await js(`!document.getElementById("joinBtn").disabled`), "the coach can join (camera and mic found)");
   await js(`document.getElementById("joinBtn").click()`); await sleep(3000);
   ok(await js(`!document.getElementById("room").hidden && !document.getElementById("endClass").hidden`), "in the class with an End class button");
+  await sleep(800);
+  ok(await js(`!document.getElementById("lessonPanel").hidden && document.getElementById("lessonInfo").textContent.includes("End Kid")`), "the coach sees the lesson panel with the student");
+  ok((await js(`document.getElementById("roomTitle").textContent`)) === "30 minute lesson with End Kid", "the coach title names the student");
+  await js(`document.getElementById("planIn").value = "Ten fork puzzles"; document.getElementById("planSave").click()`); await sleep(1200);
+  ok((await js(`document.getElementById("planMsg").textContent`)).startsWith("Saved") && (await A("/api/bookings")).bookings.find((x) => x.id === b.id).plan === "Ten fork puzzles", "the coach saves the practice plan during class and the family sees it");
   await js(`document.getElementById("endClass").click()`); await sleep(1500);
   ok(await js(`document.getElementById("leftTitle").textContent === "Class ended" && ((document.getElementById("planAfter") || {}).href || "").endsWith("/admin.html?plan=${b.id}")`), "after ending, the coach is offered Write the practice plan");
   console.log(fails ? `${fails} FAILED` : "CLASS END CHECKS PASSED");
