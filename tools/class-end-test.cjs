@@ -44,6 +44,9 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
   const saved = (await A("/api/bookings")).bookings.find((x) => x.id === b.id).board;
   ok(saved && JSON.parse(saved).moves.join(" ") === "e4 e5 Nf3 Nc6 Bb5", "ending the class keeps the board moves with the lesson");
   ok(await js(`document.getElementById("leftTitle").textContent === "Class ended" && ((document.getElementById("planAfter") || {}).href || "").endsWith("/admin.html?plan=${b.id}")`), "after ending, the coach is offered Write the practice plan");
+  const hwHref = await js(`([...document.querySelectorAll("#left a")].find((x) => x.textContent === "Give homework") || {}).href || ""`);
+  ok(hwHref.endsWith("/admin.html?hw=" + b.id), "after ending, the coach is offered Give homework");
+  if (hwHref) { await js(`sessionStorage.setItem("rf-admin", ${JSON.stringify(KEY)}); location.href = ${JSON.stringify(hwHref)}`); await sleep(3500); const hwEm = await js(`document.getElementById("hwForm").elements.email.value + " @ " + location.search`), meEm = (await A("/api/me")).user; ok(hwEm.startsWith(meEm.email + " "), "Give homework opens the homework form filled in for the student: " + hwEm + " vs " + meEm.email); }
   console.log(fails ? `${fails} FAILED` : "CLASS END CHECKS PASSED");
   kill(); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); kill(); process.exit(1); });

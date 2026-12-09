@@ -258,7 +258,8 @@
   function planLink() {
     const m = /^b(\d+)$/.exec(room); if (!m || $("planAfter")) return;
     const a = document.createElement("a"); a.id = "planAfter"; a.className = "btn btn-gold"; a.href = "admin.html?plan=" + m[1]; a.textContent = "Write the practice plan";
-    $("rejoin").replaceWith(a); const dash = document.querySelector("#left a[href=\"account.html\"]"); if (dash) { dash.href = "admin.html"; dash.textContent = "Coach dashboard"; }
+    const hw = document.createElement("a"); hw.className = "btn btn-ghost"; hw.href = "admin.html?hw=" + m[1]; hw.textContent = "Give homework";
+    $("rejoin").replaceWith(a); a.after(hw); const dash = document.querySelector("#left a[href=\"account.html\"]"); if (dash) { dash.href = "admin.html"; dash.textContent = "Coach dashboard"; }
     $("leftMsg").textContent = "You ended the class for everyone. Write the practice plan now while the lesson is fresh: the family sees it on their account.";
   }
 

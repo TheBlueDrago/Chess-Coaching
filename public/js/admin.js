@@ -12,6 +12,7 @@
   const fmtT = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
   // quick lines for the practice plan box (tap to add, then edit)
   const PLAN_CHIPS = ["10 puzzles a day on the Puzzles page.", "Review the opening line we played.", "Play one slow game (15 minutes or more) and bring it to the next lesson.", "Practice the endgame we covered.", "Finish the homework puzzles I sent.", "Watch one lesson in the course."];
+  let hwNext = +new URLSearchParams(location.search).get("hw") || null; // from the classroom: give homework to this lesson's student
   let D = null, calMonth = null, planNext = +new URLSearchParams(location.search).get("plan") || null; // planNext: open the plan box for this lesson after it is marked done
   byId("csvBtn").onclick = () => {
     if (!D) return;
@@ -202,6 +203,10 @@
     if (!LV && d.boss) loadVideos();
     if (d.boss) { loadPasses(); loadLaunch(); }
     D = d; drawDash(); drawHomework(d);
+    if (hwNext) { // from the classroom's Give homework: fill the form for that lesson's student
+      const bk = (d.bookings || []).find((x) => x.id === hwNext), fm = byId("hwForm"); hwNext = null;
+      if (bk && fm) { fm.elements.email.value = bk.email || ""; if (bk.student_name) fm.elements.note.placeholder = "Note for " + bk.student_name; setTimeout(() => { fm.scrollIntoView({ block: "center", behavior: "smooth" }); fm.elements.title.focus(); }, 300); }
+    }
     const live = d.bookings.filter((b) => b.status !== "canceled");
     byId("bkTable").innerHTML = `<tr><th>When (CT)</th><th>Student</th><th>Lesson</th><th>Status</th><th></th></tr>` + (live.length ? live.map((b) => `<tr>
       <td style="white-space:nowrap">${shortDay(b.date)}<br><small>${fmtT(b.time)}</small></td><td><button class="link-btn stu-open" data-student="${b.user_id}">${esc(b.student_name || b.name)}</button>${b.student_age ? ` <small>(age ${b.student_age})</small>` : ""}<br><small>${esc(b.email)}</small>${b.parent_name ? `<br><small>Parent: ${esc(b.parent_name)}, <a href="tel:${esc(b.parent_phone.replace(/[^0-9+]/g, ""))}">${esc(b.parent_phone)}</a></small>` : ""}${b.level ? `<br><small class="lvl-chip">${esc(b.level)}</small>` : ""}${b.teacher ? `<br><small>Teacher: ${esc(b.teacher)}</small>` : ""}</td>
@@ -286,7 +291,7 @@
   document.addEventListener("click", (e) => {
     if (!e.target.closest("#stuHw")) return;
     const em = byId("stuBody").querySelector("p.muted").firstChild.textContent.trim(), fm = byId("hwForm");
-    byId("stuDialog").close(); fm.email.value = em; fm.scrollIntoView({ behavior: "smooth", block: "center" }); fm.title.focus();
+    byId("stuDialog").close(); fm.elements.email.value = em; fm.scrollIntoView({ behavior: "smooth", block: "center" }); fm.elements.title.focus();
   });
   byId("stuClose").onclick = () => byId("stuDialog").close();
   byId("stuDialog").addEventListener("click", (e) => { if (e.target === byId("stuDialog")) byId("stuDialog").close(); });
