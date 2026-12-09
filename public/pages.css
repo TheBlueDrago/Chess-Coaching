@@ -100,7 +100,7 @@
 .course-list { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .course { display: flex; flex-direction: column; }
 .course h2 { font-size: 1.6rem; }
-.course ol { color: var(--muted-light); padding-left: 20px; margin: 0 0 20px; display: grid; gap: 3px; font-size: .95rem; flex: 1; }
+.course ol { color: var(--muted-light); padding-left: 20px; margin: 0 0 20px; display: grid; gap: 3px; font-size: .95rem; flex: 1; align-content: start; }
 .course .buy { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .course .buy b { font: 700 1.6rem var(--serif); color: var(--gold-2); }
 .course .buy s { color: var(--muted-light); margin-right: 8px; font-size: 1rem; }
