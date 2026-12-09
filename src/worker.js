@@ -216,7 +216,7 @@ async function cancelBooking(env, b, reason, byCoach, notify = true) {
   if (b.status === "paid" || b.pay_ref) refunded = await refund(env, b.pay_ref);
   if (notify) {
     const u = await env.DB.prepare("SELECT name, email FROM users WHERE id = ?").bind(b.user_id).first();
-    if (u) await mail(env, u.email, "Your lesson was canceled", `<p>Hi ${escHTML(u.name)},</p><p>Your ${lessonText(b)} was canceled${reason ? `: ${escHTML(reason)}` : ""}.</p>${refunded ? "<p>Your payment has been refunded.</p>" : ""}${credit ? "<p>You have a make-up class. Book it any weekend on the booking page.</p>" : ""}`);
+    if (u) await mail(env, u.email, "Your lesson was canceled", `<p>Hi ${escHTML(b.parent_name || u.name)},</p><p>The ${lessonText(b)}${b.student_name ? ` for <b>${escHTML(b.student_name)}</b>` : ""} was canceled${reason ? `: ${escHTML(reason)}` : ""}.</p>${refunded ? "<p>Your payment has been refunded.</p>" : ""}${credit ? "<p>You have a make-up class. Book it any weekend on the booking page.</p>" : ""}`);
   }
   return { refunded, credit };
 }
