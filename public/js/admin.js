@@ -10,7 +10,7 @@
   let sayT; // a short message that pops up at the bottom of the screen, so it is seen wherever the coach is on the page
   const say = (t) => { const m = byId("adminMsg"); m.textContent = t; m.classList.toggle("show", !!t); clearTimeout(sayT); if (t) sayT = setTimeout(() => m.classList.remove("show"), 6000); };
   const fmtT = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
-  let D = null, calMonth = null, planNext = null; // planNext: open the plan box for this lesson after it is marked done
+  let D = null, calMonth = null, planNext = +new URLSearchParams(location.search).get("plan") || null; // planNext: open the plan box for this lesson after it is marked done
   byId("csvBtn").onclick = () => {
     if (!D) return;
     const q = (v) => { v = v == null ? "" : String(v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }; // also blocks spreadsheet formulas

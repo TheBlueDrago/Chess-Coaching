@@ -252,6 +252,13 @@
     $("room").hidden = true; $("left").hidden = false; $("leftTitle").textContent = title; $("leftMsg").textContent = msg;
   }
   $("rejoin").onclick = () => location.reload();
+  // after a lesson, take the coach straight to writing the practice plan
+  function planLink() {
+    const m = /^b(\d+)$/.exec(room); if (!m || $("planAfter")) return;
+    const a = document.createElement("a"); a.id = "planAfter"; a.className = "btn btn-gold"; a.href = "admin.html?plan=" + m[1]; a.textContent = "Write the practice plan";
+    $("rejoin").replaceWith(a); const dash = document.querySelector("#left a[href=\"account.html\"]"); if (dash) { dash.href = "admin.html"; dash.textContent = "Coach dashboard"; }
+    $("leftMsg").textContent = "You ended the class for everyone. Write the practice plan now while the lesson is fresh: the family sees it on their account.";
+  }
 
   /* ---------- the coach's requests ---------- */
   function askPopup(what) {
@@ -306,7 +313,7 @@
   $("boOpen").onclick = () => { if (![...roster.values()].some((p) => p.role !== "coach")) return toast("No students here yet."); send({ t: "breakout", count: +$("boCount").value || 2 }); };
   $("boHelp").onclick = () => { send({ t: "help" }); toast("The coach was told you need help."); };
   $("muteAll").onclick = () => { send({ t: "mute", to: "all" }); toast("Everyone was muted."); };
-  $("endClass").onclick = () => { if (confirm("End the class for everyone?")) { send({ t: "end" }); setTimeout(() => showLeft("Class ended", "You ended the class for everyone."), 300); } };
+  $("endClass").onclick = () => { if (confirm("End the class for everyone?")) { send({ t: "end" }); setTimeout(() => { showLeft("Class ended", "You ended the class for everyone."); planLink(); }, 300); } };
 
   /* ---------- chat ---------- */
   function addChat(l, live) {
