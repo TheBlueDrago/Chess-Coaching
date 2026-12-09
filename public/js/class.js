@@ -66,7 +66,7 @@
       $("netState").textContent = "Reconnecting...";
       for (const id of [...peers.keys()]) dropPeer(id);
       if (leaving) return;
-      if (e.code === 4001) return showLeft("The coach ended the class", "Thanks for coming!");
+      if (e.code === 4001) { showLeft("The coach ended the class", "Thanks for coming!"); return studentWrap(); }
       if (e.code === 4003) return showLeft("You were removed", "The coach removed you from this class.");
       if (e.code === 1006 && me && me.role !== "coach" && !navigator.onLine) { /* offline: keep trying */ }
       if (e.code === 4000) return showLeft("Opened in another tab", "This class is open in another tab or device.");
@@ -259,6 +259,21 @@
     const a = document.createElement("a"); a.id = "planAfter"; a.className = "btn btn-gold"; a.href = "admin.html?plan=" + m[1]; a.textContent = "Write the practice plan";
     $("rejoin").replaceWith(a); const dash = document.querySelector("#left a[href=\"account.html\"]"); if (dash) { dash.href = "admin.html"; dash.textContent = "Coach dashboard"; }
     $("leftMsg").textContent = "You ended the class for everyone. Write the practice plan now while the lesson is fresh: the family sees it on their account.";
+  }
+
+  // a student after the coach ends a lesson: the practice plan (if the coach wrote it in class) and the next step
+  async function studentWrap() {
+    const m = /^b(\d+)$/.exec(room); if (!m || $("planBox")) return;
+    $("rejoin").hidden = true;
+    const box = document.createElement("div"); box.id = "planBox"; box.className = "cl-plan-after";
+    let plan = "";
+    try { const j = await api("/api/bookings"); const b = (j.bookings || []).find((x) => x.id === +m[1]); plan = (b && b.plan) || ""; } catch (e) {}
+    box.innerHTML = plan
+      ? `<small>Your practice plan</small><p>${esc(plan)}</p>`
+      : `<p class="muted">Your coach will write a short practice plan. It shows on your dashboard, and the family gets it by email.</p>`;
+    $("leftMsg").after(box);
+    const row = $("left").querySelector(".cl-row");
+    if (row && !row.querySelector('a[href="book.html"]')) row.insertAdjacentHTML("beforeend", `<a class="btn btn-ghost" href="book.html">Book the next lesson</a>`);
   }
 
   /* ---------- the coach's requests ---------- */
