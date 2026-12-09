@@ -364,7 +364,7 @@
     bSans.forEach((m, k) => { const c = k % 2 === 0 ? first : other(first); if (c === "w") out += `<b>${n}.</b> `; else if (k === 0) out += `<b>${n}...</b> `; out += esc(m) + " "; if (c === "b") n++; });
     $("bMoves").innerHTML = out.trim();
   }
-  function pushBoard() { if ($("bFwd")) $("bFwd").disabled = !ahead.length; if (me && me.role === "coach") send({ t: "board", fen: Chess.toFEN(bs), last: bLast, flip: bFlip, note: $("bNote").value, moves: bSans }); drawMoves(); }
+  function pushBoard() { if ($("bFwd")) $("bFwd").disabled = !ahead.length; if (me && me.role === "coach") $("boardNote").textContent = $("bNote").value; if (me && me.role === "coach") send({ t: "board", fen: Chess.toFEN(bs), last: bLast, flip: bFlip, note: $("bNote").value, moves: bSans }); drawMoves(); }
   function coachMove(m) {
     if (answerMode) return finishQuizFromBoard(m);
     if (ahead.length && Chess.san(bs, m) === ahead[0]) ahead.shift(); else ahead = [];
