@@ -28,6 +28,7 @@
     const tcs = byId("tcs");
     tcs.innerHTML = info.timeControls.map((t) => `<button class="vs-tc${t === tc ? " on" : ""}" data-tc="${t}" aria-pressed="${t === tc}"><b>${tcText(t)}</b><small>${TC_NAMES[t] || ""}</small></button>`).join("");
     tcs.querySelectorAll("button").forEach((b) => (b.onclick = () => { tc = b.dataset.tc; localStorage.setItem("rf-vs-tc", tc); tcs.querySelectorAll("button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); }));
+    if (info.current) byId("current").innerHTML = `<div class="panel vs-ask"><p>Your game against <b>${esc(info.current.opp)}</b> (${tcText(info.current.tc)}) is still going.</p><div class="choices"><a class="btn btn-gold btn-sm" href="versus.html?g=${esc(info.current.id)}">Back to your game</a></div></div>`;
     if (info.top && info.top.length) {
       byId("topPanel").hidden = false;
       byId("topList").innerHTML = info.top.map((p) => `<li class="${p.you ? "you" : ""}"><b>${esc(p.name)}${p.you ? " (you)" : ""}</b><span>${p.rating}</span><small class="muted">${p.games} game${p.games === 1 ? "" : "s"}</small></li>`).join("");

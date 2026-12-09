@@ -66,6 +66,8 @@ const state = (pred) => (m) => m.t === "state" && pred(m);
   const s0 = await ga.wait(state((m) => m.oppHere));
   ok(s0 && s0.status === "live" && s0.tc === "5+0" && s0.clock.w === 300000, "the game is live with 5 minute clocks");
   const white = s0.you === "w" ? ga : gb, black = s0.you === "w" ? gb : ga;
+  const curA = (await get(A, "/api/versus/me")).current;
+  ok(curA && [g, ca.game].includes(curA.id) && curA.opp === "Bobby K.", "the lobby knows about your game in progress");
   // a third member cannot get in
   const gd = sock(D, "/api/versus/ws?g=" + g); await gd.open().catch(() => {}); await sleep(600);
   ok(gd.ws.readyState !== 1, "a third member cannot join a game between two others");
@@ -97,6 +99,7 @@ const state = (pred) => (m) => m.t === "state" && pred(m);
   ok(fin && fin.change && fin.change.w === -16 && fin.change.b === 16, "ratings move 16 points between equal players");
   ok(fin && fin.sans.join(" ") === "f3 e5 g4 Qh4#", "the moves are saved in chess notation (" + (fin && fin.sans.join(" ")) + ")");
   const meB = await get(black === gb ? B : A, "/api/versus/me");
+  ok(!meB.current || meB.current.id !== g, "a finished game is no longer listed as in progress");
   ok(meB.rating === 816 && meB.record.wins === 1 && meB.games[0].out === "win" && meB.games[0].reason === "checkmate", "the winner's rating and recent games are updated");
 
   // rematch with colors swapped

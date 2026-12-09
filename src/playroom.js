@@ -142,7 +142,7 @@ export class PlayMatch {
       draw: st.draw, rematch: st.rematch, next: st.next, oppHere: here.has(opp), canClaim: !!(st.gone[opp] && Date.now() - st.gone[opp] >= GONE_CLAIM_MS),
       goneSince: st.gone[opp] || null, watching: this.sockets().filter((w) => w.deserializeAttachment().color === "s").length, change: st.change, firstBy: st.moves.length < 2 ? st.turnAt + FIRST_MOVE_MS : null };
   }
-  async listLive() { const st = this.st; try { await this.env.DB.prepare("INSERT OR REPLACE INTO live_games (id, white_name, black_name, tc, started_at) VALUES (?, ?, ?, ?, ?)").bind(st.id, st.white.name, st.black.name, st.tc, new Date().toISOString()).run(); } catch (e) {} }
+  async listLive() { const st = this.st; try { await this.env.DB.prepare("INSERT OR REPLACE INTO live_games (id, white_name, black_name, tc, started_at, white_id, black_id) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(st.id, st.white.name, st.black.name, st.tc, new Date().toISOString(), st.white.uid, st.black.uid).run(); } catch (e) {} }
   pushAll() { for (const ws of this.sockets()) send(ws, this.view(ws.deserializeAttachment().color)); }
 
   async end(result, reason) {

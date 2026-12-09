@@ -156,4 +156,4 @@ CREATE INDEX IF NOT EXISTS games_white ON games (white_id, ended_at);
 CREATE INDEX IF NOT EXISTS games_black ON games (black_id, ended_at);
 
 -- member games being played right now, so coaches can watch (removed when the game ends)
-CREATE TABLE IF NOT EXISTS live_games (id TEXT PRIMARY KEY, white_name TEXT, black_name TEXT, tc TEXT, started_at TEXT);
+CREATE TABLE IF NOT EXISTS live_games (id TEXT PRIMARY KEY, white_name TEXT, black_name TEXT, tc TEXT, started_at TEXT, white_id INTEGER, black_id INTEGER);

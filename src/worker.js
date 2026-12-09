@@ -828,7 +828,9 @@ async function handle(req, env) {
           const rec = await env.DB.prepare("SELECT SUM(CASE WHEN (result = '1-0' AND white_id = ?) OR (result = '0-1' AND black_id = ?) THEN 1 ELSE 0 END) AS w, SUM(CASE WHEN result = '1/2-1/2' THEN 1 ELSE 0 END) AS d, COUNT(*) AS n FROM games WHERE white_id = ? OR black_id = ?").bind(u.id, u.id, u.id, u.id).first();
           const top = (await env.DB.prepare("SELECT u.id, u.name, u.pvp_rating AS rating, (SELECT COUNT(*) FROM games g WHERE g.white_id = u.id OR g.black_id = u.id) AS n FROM users u WHERE u.pvp_off = 0 AND EXISTS (SELECT 1 FROM games g WHERE g.white_id = u.id OR g.black_id = u.id) ORDER BY u.pvp_rating DESC, n DESC LIMIT 10").all()).results
             .map((x) => { const q = String(x.name || "Player").trim().split(" ").filter(Boolean); return { name: q[0].slice(0, 20) + (q[1] ? " " + q[1][0].toUpperCase() + "." : ""), rating: x.rating, games: x.n, you: x.id === u.id }; });
-          return json({ name: who.name, rating: who.rating, top, record: { wins: rec.w || 0, draws: rec.d || 0, losses: (rec.n || 0) - (rec.w || 0) - (rec.d || 0) }, sayings: SAYINGS, timeControls: Object.keys(TIME_CONTROLS),
+          const cur = await env.DB.prepare("SELECT id, white_id, white_name, black_name, tc FROM live_games WHERE white_id = ? OR black_id = ? ORDER BY started_at DESC LIMIT 1").bind(u.id, u.id).first().catch(() => null);
+          const current = cur && { id: cur.id, opp: cur.white_id === u.id ? cur.black_name : cur.white_name, tc: cur.tc };
+          return json({ name: who.name, rating: who.rating, top, current, record: { wins: rec.w || 0, draws: rec.d || 0, losses: (rec.n || 0) - (rec.w || 0) - (rec.d || 0) }, sayings: SAYINGS, timeControls: Object.keys(TIME_CONTROLS),
             games: games.map((x) => { const white = x.white_id === u.id; return { white, opp: white ? x.black_name : x.white_name, tc: x.tc, reason: x.reason, change: white ? x.white_change : x.black_change, at: x.ended_at, out: x.result === "1/2-1/2" ? "draw" : (x.result === "1-0") === white ? "win" : "loss" }; }) });
         }
         return err("Not found", 404);
