@@ -265,6 +265,29 @@
   byId("keyForm").addEventListener("submit", (e) => { e.preventDefault(); KEY = byId("keyIn").value.trim(); byId("keyErr").textContent = ""; load(); });
   // on phones the tables become cards: give each cell its column name so the card still reads well
   const labelCells = (t) => { const hs = [...t.querySelectorAll("th")].map((h) => h.textContent.trim()); t.querySelectorAll("tr").forEach((tr) => [...tr.children].forEach((td, i) => { if (td.tagName === "TD" && hs[i] && td.colSpan === 1) td.dataset.label = hs[i]; })); };
-  document.querySelectorAll(".admin-table").forEach((t) => { labelCells(t); new MutationObserver(() => labelCells(t)).observe(t, { childList: true, subtree: false }); });
+  // long tables (students, homework, quizzes) show 12 rows with Show all, and the students table has a search box
+  const LONG = { userTable: "Search students by name or email", hwTable: "Search homework by student or title", qzTable: "" }, shown = {};
+  const tidy = (t) => {
+    if (!(t.id in LONG)) return;
+    const rows = [...t.querySelectorAll("tr")].filter((tr) => tr.querySelector("td")), wrap = t.closest(".table-wrap");
+    let box = wrap.previousElementSibling && wrap.previousElementSibling.classList.contains("table-tools") ? wrap.previousElementSibling : null;
+    if (!box) { box = document.createElement("div"); box.className = "table-tools"; wrap.before(box); box.innerHTML = (LONG[t.id] ? `<input type="search" class="table-search" placeholder="${LONG[t.id]}" aria-label="${LONG[t.id]}">` : ""); const q = box.querySelector("input"); if (q) q.oninput = () => tidy(t); }
+    let more = wrap.nextElementSibling && wrap.nextElementSibling.classList.contains("table-more") ? wrap.nextElementSibling : null;
+    if (!more) { more = document.createElement("button"); more.type = "button"; more.className = "btn btn-ghost btn-sm table-more"; wrap.after(more); more.onclick = () => { shown[t.id] = !shown[t.id]; tidy(t); }; }
+    const q = (box.querySelector("input") || {}).value || "", words = q.toLowerCase().trim();
+    const hit = rows.filter((tr) => !words || tr.textContent.toLowerCase().includes(words));
+    rows.forEach((tr) => (tr.hidden = !hit.includes(tr)));
+    if (!words && !shown[t.id]) hit.slice(12).forEach((tr) => (tr.hidden = true));
+    more.hidden = !!words || hit.length <= 12; more.textContent = shown[t.id] ? "Show fewer" : `Show all ${hit.length}`;
+    box.hidden = rows.length <= 12 && !words;
+  };
+  // the jump menu: one button per section that is showing
+  const buildNav = () => {
+    const secs = [...document.querySelectorAll("#adminBody [data-nav]")].filter((x) => !x.hidden && x.offsetParent !== null);
+    byId("coachNav").innerHTML = secs.map((x) => `<a href="#${x.id}">${x.dataset.nav}</a>`).join("");
+  };
+  new MutationObserver(() => requestAnimationFrame(buildNav)).observe(byId("adminBody"), { attributes: true, attributeFilter: ["hidden"], subtree: true });
+  setTimeout(buildNav, 0);
+  document.querySelectorAll(".admin-table").forEach((t) => { labelCells(t); tidy(t); new MutationObserver(() => { labelCells(t); tidy(t); }).observe(t, { childList: true, subtree: false }); });
   load(!KEY); // a teacher account opens it straight away; otherwise it asks how to sign in
 })();

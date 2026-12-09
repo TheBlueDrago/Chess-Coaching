@@ -601,3 +601,14 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .vs-review span { flex: 1; text-align: center; font-size: .9rem; color: var(--muted-light); }
 #gameView .moves [data-ply] { cursor: default; border-radius: 6px; padding: 0 4px; }
 #gameView .moves [data-ply].on { background: rgba(201,151,63,.25); }
+
+/* coach dashboard: jump menu and long tables */
+.coach-nav:empty { display: none; }
+.coach-nav { position: sticky; top: 64px; z-index: 20; display: flex; gap: 6px; overflow-x: auto; padding: 8px; margin: 0 0 18px; border-radius: 14px; background: rgba(20,17,15,.92); border: 1px solid var(--line-dark); backdrop-filter: blur(8px); scrollbar-width: thin; }
+.coach-nav a { flex: none; padding: 7px 13px; border-radius: 999px; color: var(--muted-light); text-decoration: none; font-size: .88rem; font-weight: 600; white-space: nowrap; }
+.coach-nav a:hover { background: rgba(201,151,63,.16); color: #fff; }
+#adminBody [data-nav] { scroll-margin-top: 130px; }
+.table-tools { margin: 0 0 10px; }
+.table-search { width: 100%; max-width: 420px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line-dark); background: rgba(0,0,0,.25); color: inherit; font: inherit; }
+.table-more { margin-top: 10px; }
+.admin-table tr[hidden], .table-tools[hidden], .table-more[hidden] { display: none !important; }

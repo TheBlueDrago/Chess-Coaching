@@ -41,49 +41,50 @@
       <div id="adminBody" hidden>
         <p class="setup-note" id="setupNote" hidden></p>
         <div class="stats" id="stats"></div>
+        <nav class="coach-nav" id="coachNav" aria-label="Dashboard sections"></nav>
         <div class="coach-top">
           <section class="panel next-card" id="nextCard"></section>
           <section class="panel"><h2>Needs your answer</h2><div class="req-list" id="reqList"></div></section>
         </div>
-        <section class="panel">
+        <section class="panel" id="secCal" data-nav="Calendar">
           <div class="cal-head coach-cal-head"><button class="cal-nav" id="ccPrev" aria-label="Previous month">&lsaquo;</button><h2 id="ccTitle">Classes</h2><button class="cal-nav" id="ccNext" aria-label="Next month">&rsaquo;</button></div>
           <div class="coach-cal" id="coachCal"></div>
           <p class="cal-key"><i class="st-requested"></i>New request <i class="st-confirmed"></i>Accepted <i class="st-paid"></i>Paid or membership <i class="st-done"></i>Done <i class="st-master"></i>Master class</p>
           <div class="class-detail" id="classDetail" hidden></div>
         </section>
-        <section class="panel"><h2>All lessons <span class="count-pill" id="reqCount"></span> <button class="btn btn-ghost btn-sm csv-btn" id="csvBtn" type="button">Download CSV</button></h2><p class="muted">Accept or decline new requests. Declined membership classes become make-up classes. Single lessons not paid 24 hours before they start are canceled by themselves.</p><div class="table-wrap"><table class="admin-table" id="bkTable"></table></div></section>
+        <section class="panel" id="secLessons" data-nav="All lessons"><h2>All lessons <span class="count-pill" id="reqCount"></span> <button class="btn btn-ghost btn-sm csv-btn" id="csvBtn" type="button">Download CSV</button></h2><p class="muted">Accept or decline new requests. Declined membership classes become make-up classes. Single lessons not paid 24 hours before they start are canceled by themselves.</p><div class="table-wrap"><table class="admin-table" id="bkTable"></table></div></section>
         <div class="grid2" data-teacher hidden>
-          <section class="panel" id="availPanel"><h2>When I teach</h2><p class="muted">Students can book you on these days, between these times (Central Time). You teach one class a day.</p>
+          <section class="panel" id="availPanel" data-nav="My hours"><h2>When I teach</h2><p class="muted">Students can book you on these days, between these times (Central Time). You teach one class a day.</p>
             <form id="availForm"><div class="day-checks" id="dayChecks"></div>
               <div class="inline-form"><label class="mini-lbl">From<select id="avFrom"></select></label><label class="mini-lbl">To<select id="avTo"></select></label><button class="btn btn-gold btn-sm">Save my times</button></div></form></section>
-          <section class="panel" id="profilePanel"><h2>My profile</h2><p class="muted">Shown on the Coaches page. <a href="coaches.html" target="_blank">See it</a></p>
+          <section class="panel" id="profilePanel" data-nav="My profile"><h2>My profile</h2><p class="muted">Shown on the Coaches page. <a href="coaches.html" target="_blank">See it</a></p>
             <form id="profileForm"><label class="mini-lbl wide">About me<textarea id="pfBio" maxlength="600" rows="3" placeholder="A few lines about you and how you teach"></textarea></label>
               <div id="pfLinks"></div><div class="inline-form"><button class="btn btn-ghost btn-sm" type="button" id="pfAdd">Add a link</button><button class="btn btn-gold btn-sm">Save profile</button><button class="btn btn-ghost btn-sm" type="button" id="pwOpen">Change password</button></div></form></section>
         </div>
-        <section class="panel"><h2>Master classes</h2><p>A free group class for Master members, taught by both coaches. Suggest a date here; the other coach gets asked and must agree before Master members are told. If nobody signs up, it is canceled 1 hour before.</p>
+        <section class="panel" id="secMaster" data-nav="Master classes"><h2>Master classes</h2><p>A free group class for Master members, taught by both coaches. Suggest a date here; the other coach gets asked and must agree before Master members are told. If nobody signs up, it is canceled 1 hour before.</p>
           <form class="inline-form" id="mcForm"><input name="title" placeholder="Title, for example: Endgame secrets" maxlength="120" required><input type="date" name="date" required><input type="time" name="time" step="1800" required><select name="len"><option value="60">1 hour</option><option value="30">30 min</option><option value="90">90 min</option><option value="120">2 hours</option></select><input name="details" placeholder="Details (online link is sent separately)" maxlength="600"><button class="btn btn-gold btn-sm">Suggest this date</button></form>
           <div class="table-wrap" style="margin-top:12px"><table class="admin-table" id="mcTable"></table></div></section>
-        <section class="panel"><h2>Days off</h2><p>Take a day off: nobody can book you that day, and every lesson of yours that day is canceled. Paid lessons are refunded (when online payment is on). Members, and single lessons canceled within 24 hours, get a make-up class.</p>
+        <section class="panel" id="secOff" data-nav="Days off"><h2>Days off</h2><p>Take a day off: nobody can book you that day, and every lesson of yours that day is canceled. Paid lessons are refunded (when online payment is on). Members, and single lessons canceled within 24 hours, get a make-up class.</p>
           <form class="inline-form" id="blockForm"><input type="date" name="date" required><input name="reason" placeholder="Reason, for example: tournament" maxlength="200"><button class="btn btn-gold btn-sm">Take this day off</button></form>
           <div id="blockedList" style="margin-top:12px"></div></section>
         <div class="grid2" data-boss>
-          <section class="panel"><h2>Set a membership</h2><p>For members who pay you another way.</p>
+          <section class="panel" id="secMembers" data-nav="Memberships"><h2>Set a membership</h2><p>For members who pay you another way.</p>
             <form class="inline-form" id="planForm"><input name="email" type="email" placeholder="Student email" required><select name="plan"><option value="starter">Starter</option><option value="master">Master</option><option value="none">None</option></select><input name="months" type="number" min="1" max="12" value="1" style="width:80px" aria-label="Months"><button class="btn btn-gold btn-sm">Save</button></form></section>
           <section class="panel"><h2>Make-up classes and courses</h2>
             <form class="inline-form" id="creditForm"><input name="email" type="email" placeholder="Student email" required><select name="len"><option value="30">30 min</option><option value="60">1 hour</option></select><input name="n" type="number" value="1" min="-10" max="10" style="width:70px" aria-label="How many"><button class="btn btn-gold btn-sm">Add make-up</button></form>
             <form class="inline-form" id="courseForm" style="margin-top:10px"><input name="email" type="email" placeholder="Student email" required><select name="course"><option value="tactics">Tactics Toolkit</option><option value="openings">Openings Made Simple</option><option value="endgames">Endgame Essentials</option></select><button class="btn btn-gold btn-sm">Give course</button></form></section>
         </div>
-        <section class="panel"><h2>Homework and quizzes</h2><p>Send a student puzzles to practice. They see it on their dashboard, and you see the score here. In an online class, use the Quiz box to quiz everyone live.</p>
+        <section class="panel" id="secHw" data-nav="Homework"><h2>Homework and quizzes</h2><p>Send a student puzzles to practice. They see it on their dashboard, and you see the score here. In an online class, use the Quiz box to quiz everyone live.</p>
           <form class="inline-form" id="hwForm"><input name="email" type="email" placeholder="Student email" required><input name="title" placeholder="Title, like Forks practice" maxlength="80"><input name="count" type="number" min="1" max="20" value="5" title="Number of puzzles"><input name="rating" type="number" min="400" max="2400" step="50" placeholder="Rating (blank: theirs)"><select name="kind"><option value="all">Both kinds</option><option value="mate">Checkmates</option><option value="win">Win material</option></select><input name="note" placeholder="Note for the student" maxlength="300"><button class="btn btn-gold btn-sm">Send homework</button></form>
           <div class="table-wrap"><table class="admin-table" id="hwTable"></table></div>
           <div class="table-wrap" style="margin-top:14px"><table class="admin-table" id="qzTable"></table></div></section>
-        <section class="panel" id="launchPanel" data-boss><h2>Launch checklist</h2><p class="muted">Only you see this. It shows which setup steps are done, never the keys themselves. Run the commands in PowerShell inside the chess-coaching folder.</p><ul class="launch-list" id="launchList"><li>Loading...</li></ul></section>
+        <section class="panel" id="launchPanel" data-boss data-nav="Launch checklist"><h2>Launch checklist</h2><p class="muted">Only you see this. It shows which setup steps are done, never the keys themselves. Run the commands in PowerShell inside the chess-coaching folder.</p><ul class="launch-list" id="launchList"><li>Loading...</li></ul></section>
         <section class="panel" id="passPanel" data-boss><h2>Site access during maintenance</h2><p id="passInfo">Loading...</p><p class="muted">Anyone who types the admin key at <b>/__owner/vidishistuff</b> gets a pass that opens the site on their browser for good. Coaches signed in can always get in. Changing the admin key also ends every pass.</p><p><button class="btn btn-ghost btn-sm" type="button" id="passRevoke">Take back every pass</button> <span class="form-err" id="passMsg"></span></p></section>
         <section class="panel" id="lvPanel" data-boss><h2>Lesson videos</h2><p>Every lesson already has a board video that plays by itself. To use your own video instead, upload it to YouTube (Unlisted is fine), paste the link here, and it plays in that lesson. Leave the link empty and save to go back to the board video.</p>
           <form class="inline-form" id="lvForm"><select name="course" id="lvCourse" aria-label="Course"></select><select name="lesson" id="lvLesson" aria-label="Lesson"></select><input name="url" placeholder="YouTube link" maxlength="200"><button class="btn btn-gold btn-sm">Save video</button></form>
           <div class="table-wrap"><table class="admin-table" id="lvTable"></table></div></section>
-        <section class="panel" id="liveGamesPanel" hidden><h2>Member games being played now</h2><p class="muted">Watch a live game between students. You only watch: you cannot move or send messages, and the players see that a coach is watching.</p><div id="liveGames" class="vs-seeks"></div></section>
-        <section class="panel"><h2>Students</h2><div class="table-wrap"><table class="admin-table" id="userTable"></table></div></section>
+        <section class="panel" id="liveGamesPanel" hidden data-nav="Live games"><h2>Member games being played now</h2><p class="muted">Watch a live game between students. You only watch: you cannot move or send messages, and the players see that a coach is watching.</p><div id="liveGames" class="vs-seeks"></div></section>
+        <section class="panel" id="secStudents" data-nav="Students"><h2>Students</h2><div class="table-wrap"><table class="admin-table" id="userTable"></table></div></section>
         <p class="coach-toast" id="adminMsg" role="status" aria-live="polite"></p>
       </div>
       <dialog class="pw-dialog" id="pwDialog"><form method="dialog" id="pwForm">
