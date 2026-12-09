@@ -77,6 +77,7 @@ Other settings in `public/js/config.js`:
 - `node tools/phone-check.cjs http://localhost:8799 [outDir]`: every page at 390 px phone width, signed out and signed in (a throwaway local account); fails a page that scrolls sideways, saves screenshots to outDir.
 - `node tools/plan-test.cjs http://localhost:8799`: a student's next lesson shows the practice plan from their last lesson on the coach page.
 - `node tools/delete-test.cjs http://localhost:8799`: Delete my account (wrong password, upcoming lesson blocks it, then everything is removed).
+- `node tools/class-end-test.cjs http://localhost:8799`: the classroom in a headless, muted browser with a fake camera: the coach joins, ends the class, and is offered Write the practice plan.
 - `node tools/maint-test.cjs http://localhost:8797`: maintenance mode (start the server with plain `npx wrangler dev --port 8797`). The other tests need the site open: add `--var MAINTENANCE:0` when starting their server.
 - `node tools/code-test.cjs http://localhost:8798`: emailed sign-in codes for sign up, log in and teacher log in. Start the server with `npx wrangler dev --port 8798 --var TEST_EMAIL_CODE:246810` (never set TEST_EMAIL_CODE on the live site).
 - `node tools/class-test.cjs http://localhost:8787 <ADMIN_KEY>`: classroom, co-hosts, breakout rooms, quizzes and homework.

@@ -1,0 +1,38 @@
+// Classroom in a real (headless, muted, fake camera and mic) browser against a LOCAL server with the site open:
+//   npx wrangler dev --port 8799 --var MAINTENANCE:0   then   node tools/class-end-test.cjs http://localhost:8799
+// The coach joins a lesson, ends the class, and is offered Write the practice plan.
+const { spawn, execSync } = require("child_process");
+const BASE = process.argv[2] || "http://localhost:8799", KEY = process.argv[3] || "local-test-key-123";
+let fails = 0; const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) fails++; };
+const edge = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", port = 9700 + Math.floor(Math.random() * 90);
+const p = spawn(edge, ["--headless=new", "--mute-audio", "--disable-gpu", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--remote-debugging-port=${port}`, `--user-data-dir=${process.env.TEMP}/rfts${port}`, "about:blank"], { stdio: "ignore" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \\"name='msedge.exe'\\" | Where-Object { $_.CommandLine -like '*rfts${port}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"`, { stdio: "ignore" }); } catch (e) {} };
+(async () => {
+  let cookie = "";
+  const A = async (pth, b) => { const r = await fetch(BASE + pth, { method: b ? "POST" : "GET", headers: { "content-type": "application/json", origin: BASE, cookie }, body: b ? JSON.stringify(b) : undefined }); const sc = r.headers.get("set-cookie"); if (sc) cookie = sc.split(";")[0]; return r.json(); };
+  const K = async (pth, b) => (await fetch(BASE + pth, { method: "POST", headers: { "content-type": "application/json", "x-admin-key": KEY }, body: JSON.stringify(b) })).json();
+  await A("/api/signup", { name: "End Kid", email: `end${Date.now()}@example.com`, password: "password123", agree: true, age: 12 });
+  const s = await A("/api/slots?len=30"), d = s.days.find((x) => x.times.length && !x.closed);
+  const b = await A("/api/book", { studentName: "End Kid", studentAge: 12, parentName: "End Parent", parentPhone: "555-111-9999", level: "Beginner 1", len: 30, mode: "online", date: d.date, time: d.times[0], teacher: s.teachers && s.teachers[0] ? s.teachers[0].id : 0 });
+  await K("/api/admin/booking", { id: b.id, action: "accept" });
+  const tk = await K("/api/admin/class-token", { room: "b" + b.id });
+  let ver; for (let i = 0; i < 40; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); break; } catch (e) { await sleep(250); } }
+  const ws = new WebSocket(ver.webSocketDebuggerUrl); let id = 0; const wait = {};
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && wait[m.id]) wait[m.id](m.result || m); };
+  await new Promise((r) => (ws.onopen = r));
+  const send = (method, params = {}, sessionId) => new Promise((r) => { wait[++id] = r; ws.send(JSON.stringify({ id, method, params, sessionId })); });
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+  const { sessionId: S } = await send("Target.attachToTarget", { targetId, flatten: true });
+  await send("Page.enable", {}, S);
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.confirm = () => true;" }, S);
+  const js = async (e) => (await send("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true }, S)).result?.value;
+  await send("Page.navigate", { url: `${BASE}/class.html?room=${tk.room}&t=${tk.t}&e=${tk.e}&mute=1` }, S); await sleep(3500);
+  ok(await js(`!document.getElementById("joinBtn").disabled`), "the coach can join (camera and mic found)");
+  await js(`document.getElementById("joinBtn").click()`); await sleep(3000);
+  ok(await js(`!document.getElementById("room").hidden && !document.getElementById("endClass").hidden`), "in the class with an End class button");
+  await js(`document.getElementById("endClass").click()`); await sleep(1500);
+  ok(await js(`document.getElementById("leftTitle").textContent === "Class ended" && ((document.getElementById("planAfter") || {}).href || "").endsWith("/admin.html?plan=${b.id}")`), "after ending, the coach is offered Write the practice plan");
+  console.log(fails ? `${fails} FAILED` : "CLASS END CHECKS PASSED");
+  kill(); process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); kill(); process.exit(1); });
