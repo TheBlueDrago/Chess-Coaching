@@ -91,7 +91,7 @@ export class ClassRoom {
       // ----- coach only -----
       case "board": {
         if (!coach) break;
-        st.board = { fen: String(m.fen || "").slice(0, 120), last: Array.isArray(m.last) ? m.last.slice(0, 2) : [], flip: !!m.flip, arrows: Array.isArray(m.arrows) ? m.arrows.slice(0, 12) : [], note: String(m.note || "").slice(0, 200), by: null };
+        st.board = { fen: String(m.fen || "").slice(0, 120), last: Array.isArray(m.last) ? m.last.slice(0, 2) : [], flip: !!m.flip, arrows: Array.isArray(m.arrows) ? m.arrows.slice(0, 12) : [], note: String(m.note || "").slice(0, 200), by: null, moves: (Array.isArray(m.moves) ? m.moves : []).slice(-300).map((x) => String(x).slice(0, 10)) };
         await this.save();
         this.broadcast({ t: "board", board: st.board }, me.id);
         break;
@@ -129,7 +129,7 @@ export class ClassRoom {
         let s; try { s = Chess.fromFEN(st.board.fen); } catch (e) { break; }
         const u = String(m.uci || ""), mv = Chess.legal(s).find((x) => Chess.name(x.from) + Chess.name(x.to) + (x.promo ? x.promo.toLowerCase() : "") === u);
         if (!mv) { this.send(ws, { t: "board", board: st.board }); break; }
-        st.board = { ...st.board, fen: Chess.toFEN(Chess.make(s, mv)), last: [u.slice(0, 2), u.slice(2, 4)], arrows: [], by: me.name };
+        st.board = { ...st.board, fen: Chess.toFEN(Chess.make(s, mv)), last: [u.slice(0, 2), u.slice(2, 4)], arrows: [], by: me.name, moves: (st.board.moves || []).concat([Chess.san(s, mv)]).slice(-300) };
         await this.save();
         this.broadcast({ t: "board", board: st.board });
         break;

@@ -64,7 +64,7 @@ function sock(url, cookie) {
   St.send({ t: "bmove", uci: "e7e4" }); await sleep(300);
   ok(!C.last("board"), "an illegal student move is refused");
   St.send({ t: "bmove", uci: "e7e5" }); await sleep(300);
-  ok(C.last("board") && C.last("board").board.fen.startsWith("rnbqkbnr/pppp1ppp/8/4p3/4P3/") && C.last("board").board.by === "Class Kid", "a legal student move reaches the coach's board");
+  ok(C.last("board") && C.last("board").board.fen.startsWith("rnbqkbnr/pppp1ppp/8/4p3/4P3/") && C.last("board").board.by === "Class Kid" && C.last("board").board.moves.join() === "e5", "a legal student move reaches the coach's board");
   C.send({ t: "move-who", who: "coach" }); await sleep(200);
   C.send({ t: "ask", to: w.you.id, what: "cam" }); await sleep(300);
   ok(St.last("ask") && St.last("ask").what === "cam", "the coach's camera request pops up for the student");
