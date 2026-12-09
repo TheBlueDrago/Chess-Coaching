@@ -65,6 +65,15 @@ function sock(url, cookie) {
   ok(!C.last("board"), "an illegal student move is refused");
   St.send({ t: "bmove", uci: "e7e5" }); await sleep(300);
   ok(C.last("board") && C.last("board").board.fen.startsWith("rnbqkbnr/pppp1ppp/8/4p3/4P3/") && C.last("board").board.by === "Class Kid" && C.last("board").board.moves.join() === "e5", "a legal student move reaches the coach's board");
+  // play it out: the student plays one color, the coach the other
+  C.send({ t: "move-who", who: "all", color: "b" }); await sleep(250);
+  ok(St.last("move-who").color === "b", "the student is told which color they play");
+  const before = C.last("board").board.fen;
+  St.send({ t: "bmove", uci: "g1f3" }); await sleep(300);
+  ok(C.last("board").board.fen === before, "a student playing Black cannot move White's pieces");
+  C.send({ t: "move-who", who: "all", color: "w" }); await sleep(250);
+  St.send({ t: "bmove", uci: "g1f3" }); await sleep(300);
+  ok(C.last("board").board.fen !== before && C.last("board").board.moves.slice(-1)[0] === "Nf3", "a student playing White can move White's pieces");
   C.send({ t: "move-who", who: "coach" }); await sleep(200);
   C.send({ t: "ask", to: w.you.id, what: "cam" }); await sleep(300);
   ok(St.last("ask") && St.last("ask").what === "cam", "the coach's camera request pops up for the student");

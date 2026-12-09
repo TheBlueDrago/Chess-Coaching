@@ -28,7 +28,7 @@ export class ClassRoom {
     if (st.cohosts && st.cohosts[who.uid]) me.cohost = true;
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(me);
-    server.send(JSON.stringify({ t: "welcome", you: me, peers: this.people().filter((p) => p.id !== me.id), board: st.board, drawWho: st.drawWho || "coach", moveWho: st.moveWho || "coach", namesLocked: !!st.namesLocked, breakout: st.breakout && st.breakout.open ? { open: true, count: st.breakout.count } : null, strokes: (st.strokes || []).slice(-300), quiz: this.quizFor(st.quiz, me), chat: st.chat.slice(-50) }));
+    server.send(JSON.stringify({ t: "welcome", you: me, peers: this.people().filter((p) => p.id !== me.id), board: st.board, drawWho: st.drawWho || "coach", moveWho: st.moveWho || "coach", moveColor: st.moveColor || "", namesLocked: !!st.namesLocked, breakout: st.breakout && st.breakout.open ? { open: true, count: st.breakout.count } : null, strokes: (st.strokes || []).slice(-300), quiz: this.quizFor(st.quiz, me), chat: st.chat.slice(-50) }));
     this.broadcast({ t: "join", peer: me }, me.id);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -127,6 +127,7 @@ export class ClassRoom {
         if (!(coach || who === "all" || who === me.uid)) break;
         if (!st.board || !st.board.fen) st.board = { fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", last: [], flip: false, arrows: [], note: "" };
         let s; try { s = Chess.fromFEN(st.board.fen); } catch (e) { break; }
+        if (!coach && st.moveColor && s.turn !== st.moveColor) { this.send(ws, { t: "board", board: st.board }); break; }
         const u = String(m.uci || ""), mv = Chess.legal(s).find((x) => Chess.name(x.from) + Chess.name(x.to) + (x.promo ? x.promo.toLowerCase() : "") === u);
         if (!mv) { this.send(ws, { t: "board", board: st.board }); break; }
         st.board = { ...st.board, fen: Chess.toFEN(Chess.make(s, mv)), last: [u.slice(0, 2), u.slice(2, 4)], arrows: [], by: me.name, moves: (st.board.moves || []).concat([Chess.san(s, mv)]).slice(-300) };
@@ -136,8 +137,8 @@ export class ClassRoom {
       }
       case "move-who": { // the coach decides who can move pieces on the shared board
         if (!coach) break;
-        st.moveWho = String(m.who || "coach").slice(0, 40); await this.save();
-        this.broadcast({ t: "move-who", who: st.moveWho });
+        st.moveWho = String(m.who || "coach").slice(0, 40); st.moveColor = ["w", "b"].includes(m.color) ? m.color : ""; await this.save();
+        this.broadcast({ t: "move-who", who: st.moveWho, color: st.moveColor });
         break;
       }
       case "draw-who": { // the coach decides: only the coach, everyone, no one, or one student
