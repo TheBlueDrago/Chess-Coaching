@@ -646,3 +646,8 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .bk-filter button.on { background: var(--gold); color: #1a140c; }
 .stu-notes { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-dark); background: rgba(0,0,0,.25); color: var(--paper); font: inherit; resize: vertical; }
 .stu-dialog h3 small { font: 400 .8rem var(--sans); }
+.replay-dlg { width: min(520px, calc(100vw - 24px)); }
+.replay-board { width: 100%; max-width: 460px; margin: 8px auto 0; }
+.replay-move { text-align: center; margin: 10px 0 6px; color: var(--muted-light); min-height: 1.4em; }
+.replay-nav { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.replay-dlg h2 { font-size: 1.5rem; }

@@ -8,6 +8,37 @@
     return { note: j.note || "", text: out.trim() };
   };
 (async function () {
+  // replay the moves from a class, one at a time
+  let replayData = {};
+  function openReplay(raw, title) {
+    let j; try { j = JSON.parse(raw); } catch (e) { return; }
+    let dlg = document.getElementById("replayDlg");
+    if (!dlg) {
+      dlg = document.createElement("dialog"); dlg.id = "replayDlg"; dlg.className = "stu-dialog replay-dlg";
+      dlg.innerHTML = '<div class="stu-head"><h2 id="replayTitle"></h2><button class="btn btn-ghost btn-sm" type="button" id="replayClose">Close</button></div><div class="replay-board" id="replayBoard"></div><p class="replay-move" id="replayMove"></p><div class="replay-nav"><button class="btn btn-ghost btn-sm" type="button" id="rpFirst">Start</button><button class="btn btn-ghost btn-sm" type="button" id="rpBack">Back</button><button class="btn btn-gold btn-sm" type="button" id="rpFwd">Forward</button><button class="btn btn-ghost btn-sm" type="button" id="rpLast">End</button></div>';
+      document.body.appendChild(dlg);
+      dlg.querySelector("#replayClose").onclick = () => dlg.close();
+      dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+      dlg.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); } if (e.key === "ArrowRight") { e.preventDefault(); go(1); } });
+      replayData.board = Board(dlg.querySelector("#replayBoard"), { side: () => "x", onMove: () => {} });
+      dlg.querySelector("#rpFirst").onclick = () => go(-999); dlg.querySelector("#rpBack").onclick = () => go(-1);
+      dlg.querySelector("#rpFwd").onclick = () => go(1); dlg.querySelector("#rpLast").onclick = () => go(999);
+    }
+    // every position along the line, from the start
+    const states = [Chess.fromFEN(j.start)], lasts = [[]], names = [];
+    for (const san of j.moves) { const s = states[states.length - 1], m = Chess.legal(s).find((x) => Chess.san(s, x) === san); if (!m) break; states.push(Chess.make(s, m)); lasts.push([m.from, m.to]); names.push(san); }
+    replayData = { ...replayData, states, lasts, names, i: 0, flip: false };
+    dlg.querySelector("#replayTitle").textContent = title || "From the board in class";
+    go(-999); dlg.showModal(); dlg.querySelector("#rpFwd").focus();
+  }
+  function go(d) {
+    const r = replayData; r.i = Math.max(0, Math.min(r.states.length - 1, r.i + d));
+    r.board.set(r.states[r.i], { last: r.lasts[r.i] }); r.board.lock(true);
+    const s0 = r.states[0], n0 = s0.full || 1, k = r.i - 1, ply = (s0.turn === "b" ? 1 : 0) + k;
+    document.getElementById("replayMove").textContent = r.i === 0 ? "The starting position. Press Forward or the Right arrow." : `${n0 + Math.floor(ply / 2)}${ply % 2 ? "..." : "."} ${r.names[k]}   (move ${r.i} of ${r.states.length - 1})`;
+  }
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-replay]"); if (b && replayData.src) { const x = replayData.src[b.dataset.replay]; if (x) openReplay(x.board, x.title); } });
+
   const me = await meReady;
   if (!me.user) return (location.href = "login.html?next=" + encodeURIComponent("account.html" + location.search));
   const u = me.user, qs = new URLSearchParams(location.search);
@@ -59,6 +90,7 @@
   /* lessons */
   async function loadBookings() {
     const { bookings } = await api("/api/bookings");
+    replayData.src = {}; for (const b of bookings) if (b.board) replayData.src[b.id] = { board: b.board, title: (b.board && (JSON.parse(b.board).note || "")) || "From the board in class" };
     const L = byId("bkList");
     if (!bookings.length) return (L.innerHTML = `<p class="muted">No lessons yet.</p>`);
     const fmt = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
@@ -79,7 +111,7 @@
       const ready = b.status === "paid" || (b.status === "confirmed" && b.kind !== "single");
       if (ready && b.date >= new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date())) extra += `<button class="link-btn" data-ics="${b.id}">Add to calendar</button>`;
       return `<div class="bk"><b>${fmt(b.date)}, ${time} CT</b><span class="tag ${b.status}">${label[b.status] || b.status}</span>
-        <small>${what}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.reason ? ". " + esc(b.reason) : ""}</small>${boardLine(b.board) ? `<div class="bk-plan"><b>From the board in class${boardLine(b.board).note ? ": " + esc(boardLine(b.board).note) : ""}</b><p>${esc(boardLine(b.board).text)}</p></div>` : ""}${b.plan ? `<div class="bk-plan"><b>Practice plan from the coach</b><p>${esc(b.plan)}</p></div>` : ""}${extra}${canCancel ? `<button class="link-btn" data-cancel="${b.id}">Cancel</button>` : late ? `<small class="muted">Less than 24 hours to go: to cancel, message the coach.</small>` : ""}</div>`;
+        <small>${what}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.reason ? ". " + esc(b.reason) : ""}</small>${boardLine(b.board) ? `<div class="bk-plan"><b>From the board in class${boardLine(b.board).note ? ": " + esc(boardLine(b.board).note) : ""}</b><p>${esc(boardLine(b.board).text)}</p>${(() => { try { return JSON.parse(b.board).start ? `<button class="btn btn-ghost btn-sm" type="button" data-replay="${b.id}">Replay on a board</button>` : ""; } catch (e) { return ""; } })()}</div>` : ""}${b.plan ? `<div class="bk-plan"><b>Practice plan from the coach</b><p>${esc(b.plan)}</p></div>` : ""}${extra}${canCancel ? `<button class="link-btn" data-cancel="${b.id}">Cancel</button>` : late ? `<small class="muted">Less than 24 hours to go: to cancel, message the coach.</small>` : ""}</div>`;
     };
     const up = bookings.filter((b) => !isPast(b)), past = bookings.filter(isPast).reverse(); // upcoming soonest first, then past lessons newest first
     L.innerHTML = (up.length ? up.map(card).join("") : `<p class="muted">No upcoming lessons.</p>`) + (past.length ? `<h3 class="bk-past-h">Past lessons</h3>` + past.map(card).join("") : "");

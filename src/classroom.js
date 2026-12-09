@@ -92,6 +92,7 @@ export class ClassRoom {
       case "board": {
         if (!coach) break;
         st.board = { fen: String(m.fen || "").slice(0, 120), last: Array.isArray(m.last) ? m.last.slice(0, 2) : [], flip: !!m.flip, arrows: Array.isArray(m.arrows) ? m.arrows.slice(0, 12) : [], note: String(m.note || "").slice(0, 200), by: null, moves: (Array.isArray(m.moves) ? m.moves : []).slice(-300).map((x) => String(x).slice(0, 10)) };
+        if (!st.board.moves.length) st.boardStart = st.board.fen;
         await this.save();
         this.broadcast({ t: "board", board: st.board }, me.id);
         break;
@@ -254,13 +255,21 @@ export class ClassRoom {
         // keep the moves from the shared board with the lesson, so the student can look at them later
         const bm = /^b(\d+)$/.exec(me.room || st.room || "");
         if (bm && st.board && (st.board.moves || []).length) {
-          try { await this.env.DB.prepare("UPDATE bookings SET board = ? WHERE id = ?").bind(JSON.stringify({ moves: st.board.moves.slice(-300), fen: st.board.fen, note: String(st.board.note || "").slice(0, 200) }), +bm[1]).run(); } catch (e) {}
+          try { await this.env.DB.prepare("UPDATE bookings SET board = ? WHERE id = ?").bind(JSON.stringify({ moves: st.board.moves.slice(-300), fen: st.board.fen, start: this.lineStart(st), note: String(st.board.note || "").slice(0, 200) }), +bm[1]).run(); } catch (e) {}
         }
         this.broadcast({ t: "ended" }, me.id);
         for (const w of this.ctx.getWebSockets()) if (w !== ws) { try { w.close(4001, "Class ended"); } catch (e) {} }
         break;
       }
     }
+  }
+
+  lineStart(st) { // the start of the board's move list, if replaying the moves from it really reaches the board
+    try {
+      let s = Chess.fromFEN(st.boardStart || "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+      for (const san of st.board.moves) { const mv = Chess.legal(s).find((x) => Chess.san(s, x) === san); if (!mv) return ""; s = Chess.make(s, mv); }
+      return Chess.toFEN(s).split(" ").slice(0, 4).join(" ") === String(st.board.fen).split(" ").slice(0, 4).join(" ") ? Chess.toFEN(Chess.fromFEN(st.boardStart || "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")) : "";
+    } catch (e) { return ""; }
   }
 
   sendGroups(st) {
