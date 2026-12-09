@@ -10,7 +10,7 @@
     err.textContent = "";
     if (!key) return (err.textContent = "Please type the admin key.");
     btn.disabled = true; btn.textContent = "Checking...";
-    try { await api("/api/owner/pass", { key }); done(); }
+    try { await api("/api/owner/pass", { key }); try { sessionStorage.setItem("rf-admin", key); } catch (x) {} done(); } // the coach dashboard in this tab opens without typing it again
     catch (x) { err.textContent = x.message; }
     btn.disabled = false; btn.textContent = "Enter";
   });
