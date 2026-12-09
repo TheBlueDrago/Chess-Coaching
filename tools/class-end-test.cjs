@@ -39,6 +39,11 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
   await js(`const l = document.getElementById("bLib"); l.value = "o0"; l.dispatchEvent(new Event("change"))`); await sleep(400);
   ok(await js(`document.getElementById("bNote").value === "Italian Game" && [...document.querySelectorAll("#sharedBoard .sq")].find((x) => x._i === Chess.sq("c5")).textContent.trim() !== ""`), "the Positions menu loads the Italian Game on the board");
   await js(`window.prompt = () => "1. e4 e5 2. Nf3 Nc6 3. Bb5"; document.getElementById("bFen").click()`); await sleep(500);
+  ok((await js(`document.getElementById("bMoves").textContent + "|" + document.getElementById("bFwd").disabled`)) === "|false", "a loaded game starts at move 1 with Forward ready");
+  for (let i = 0; i < 5; i++) await js(`document.getElementById("bFwd").click()`);
+  await js(`document.getElementById("bUndo").click()`); await sleep(200);
+  ok((await js(`document.getElementById("bMoves").textContent`)) === "1. e4 e5 2. Nf3 Nc6", "Back steps one move back");
+  await js(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))`); await sleep(400);
   ok((await js(`document.getElementById("bMoves").textContent`)) === "1. e4 e5 2. Nf3 Nc6 3. Bb5", "Set position takes the moves of a game");
   await js(`document.getElementById("endClass").click()`); await sleep(1500);
   const saved = (await A("/api/bookings")).bookings.find((x) => x.id === b.id).board;

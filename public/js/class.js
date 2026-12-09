@@ -350,7 +350,7 @@
 
   /* ---------- the shared board (the coach moves, everyone sees) ---------- */
   const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-  let bs = Chess.fromFEN(START), bHist = [], bLast = [], bSans = [], bFlip = false, answerMode = null;
+  let bs = Chess.fromFEN(START), bHist = [], bLast = [], bSans = [], ahead = [], bFlip = false, answerMode = null;
   const board = Board($("sharedBoard"), { side: () => bs.turn, onMove: (m) => (me && me.role === "coach" ? coachMove(m) : studentMove(m)) });
   function studentMove(m) { // the server checks it and sends the board to everyone
     bSans.push(Chess.san(bs, m)); bs = Chess.make(bs, m); board.set(bs, { last: [m.from, m.to] }); board.lock(true); drawMoves();
@@ -364,14 +364,15 @@
     bSans.forEach((m, k) => { const c = k % 2 === 0 ? first : other(first); if (c === "w") out += `<b>${n}.</b> `; else if (k === 0) out += `<b>${n}...</b> `; out += esc(m) + " "; if (c === "b") n++; });
     $("bMoves").innerHTML = out.trim();
   }
-  function pushBoard() { if (me && me.role === "coach") send({ t: "board", fen: Chess.toFEN(bs), last: bLast, flip: bFlip, note: $("bNote").value, moves: bSans }); drawMoves(); }
+  function pushBoard() { if ($("bFwd")) $("bFwd").disabled = !ahead.length; if (me && me.role === "coach") send({ t: "board", fen: Chess.toFEN(bs), last: bLast, flip: bFlip, note: $("bNote").value, moves: bSans }); drawMoves(); }
   function coachMove(m) {
     if (answerMode) return finishQuizFromBoard(m);
+    if (ahead.length && Chess.san(bs, m) === ahead[0]) ahead.shift(); else ahead = [];
     bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bSans.push(Chess.san(bs, m)); bs = Chess.make(bs, m); bLast = [Chess.name(m.from), Chess.name(m.to)];
     board.set(bs, { last: [m.from, m.to] }); board.lock(false); pushBoard();
   }
   function showBoard(b) {
-    if (me && me.role === "coach" && b.by) bHist.push({ s: bs, last: bLast, sans: bSans.slice() });
+    if (me && me.role === "coach" && b.by) { bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); ahead = []; }
     try { bs = Chess.fromFEN(b.fen); } catch (e) { return; }
     if (me && me.role === "coach") bLast = b.last || [];
     bSans = Array.isArray(b.moves) ? b.moves.slice() : []; drawMoves();
@@ -382,15 +383,33 @@
     $("boardNote").textContent = (b.by && !(me && b.by === me.name) ? b.by + " moved. " : "") + (b.note || "");
     if (me && me.role === "coach") $("bNote").value = b.note || "";
   }
-  $("bStart").onclick = () => { bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = Chess.fromFEN(START); bLast = []; bSans = []; board.set(bs, { last: [] }); board.lock(false); pushBoard(); };
-  $("bUndo").onclick = () => { const h = bHist.pop(); if (!h) return; bs = h.s; bLast = h.last; bSans = h.sans || []; board.set(bs, { last: [] }); board.lock(false); pushBoard(); };
+  $("bStart").onclick = () => { bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = Chess.fromFEN(START); bLast = []; bSans = []; ahead = []; board.set(bs, { last: [] }); board.lock(false); pushBoard(); };
+  function stepBack() {
+    const h = bHist.pop(); if (!h) return;
+    const lastSan = bSans[bSans.length - 1];
+    if (lastSan && (h.sans || []).length === bSans.length - 1) ahead.unshift(lastSan); else ahead = [];
+    bs = h.s; bLast = h.last; bSans = h.sans || [];
+    board.set(bs, { last: bLast.length === 2 ? [Chess.sq(bLast[0]), Chess.sq(bLast[1])] : [] }); board.lock(false); pushBoard();
+  }
+  function stepFwd() {
+    if (!ahead.length) return;
+    const m = Chess.legal(bs).find((x) => Chess.san(bs, x) === ahead[0]); if (!m) { ahead = []; pushBoard(); return; }
+    ahead.shift(); bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bSans.push(Chess.san(bs, m)); bs = Chess.make(bs, m); bLast = [Chess.name(m.from), Chess.name(m.to)];
+    board.set(bs, { last: [m.from, m.to] }); board.lock(false); pushBoard();
+  }
+  $("bUndo").onclick = stepBack;
+  $("bFwd").onclick = stepFwd;
+  document.addEventListener("keydown", (e) => {
+    if (!me || me.role !== "coach" || answerMode || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]"))) return;
+    if (e.key === "ArrowLeft") { e.preventDefault(); stepBack(); } else if (e.key === "ArrowRight") { e.preventDefault(); stepFwd(); }
+  });
   $("bFlip").onclick = () => { bFlip = !bFlip; board.set(bs, { flip: bFlip }); board.lock(false); pushBoard(); };
   // a small library of teaching positions (every one checked with the engine)
   const LIB = {"o":[["Italian Game","r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4","f8c5"],["Ruy Lopez","r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3","f1b5"],["Sicilian Defense","rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq c6 0 2","c7c5"],["French Defense","rnbqkbnr/ppp2ppp/4p3/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq d6 0 3","d7d5"],["Caro-Kann Defense","rnbqkbnr/pp2pppp/2p5/3p4/3PP3/8/PPP2PPP/RNBQKBNR w KQkq d6 0 3","d7d5"],["Queen's Gambit","rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq c3 0 2","c2c4"],["London System","rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3","e2e3"],["Scholar's Mate trap","r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4","g8f6"],["Fried Liver Attack","r1bqkb1r/ppp2Npp/2n5/3np3/2B5/8/PPPP1PPP/RNBQK2R b KQkq - 0 6","g5f7"]],"e":[["King and queen vs king","8/8/8/4k3/8/8/8/3QK3 w - - 0 1",""],["King and rook vs king","8/8/8/4k3/8/8/8/R3K3 w - - 0 1",""],["Two rooks vs king","8/8/8/4k3/8/8/8/R3K2R w - - 0 1",""],["King and pawn: opposition","8/8/4k3/8/8/4K3/4P3/8 w - - 0 1",""],["Lucena position","1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1",""],["Philidor position","4k3/8/r7/4PK2/8/8/8/7R b - - 0 1",""],["Back rank mate","6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",""],["Knight fork","r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1",""]]};
   $("bLib").onchange = () => {
     const v = $("bLib").value; $("bLib").value = ""; if (!v) return;
     const [name, fen, lastMove] = LIB[v[0]][+v.slice(1)];
-    bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = Chess.fromFEN(fen); bSans = []; bLast = lastMove ? [lastMove.slice(0, 2), lastMove.slice(2, 4)] : [];
+    bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = Chess.fromFEN(fen); bSans = []; ahead = []; bLast = lastMove ? [lastMove.slice(0, 2), lastMove.slice(2, 4)] : [];
     board.set(bs, { last: lastMove ? [Chess.sq(lastMove.slice(0, 2)), Chess.sq(lastMove.slice(2, 4))] : [] }); board.lock(false);
     $("bNote").value = name; pushBoard();
   };
@@ -410,11 +429,12 @@
   $("bFen").onclick = () => {
     const f = prompt("Paste a position (FEN) or the moves of a game (PGN):", Chess.toFEN(bs)); if (!f || !f.trim()) return;
     if (f.includes("/")) {
-      try { const st = Chess.fromFEN(f.trim()); bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = st; bLast = []; bSans = []; board.set(bs, { last: [] }); board.lock(false); pushBoard(); } catch (e) { toast("That position could not be read."); }
+      try { const st = Chess.fromFEN(f.trim()); bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = st; bLast = []; bSans = []; ahead = []; board.set(bs, { last: [] }); board.lock(false); pushBoard(); } catch (e) { toast("That position could not be read."); }
       return;
     }
     const g = fromPGN(f); if (!g) { toast("Those moves could not be read."); return; }
-    bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = g.st; bSans = g.sans; bLast = []; board.set(bs, { last: [] }); board.lock(false); pushBoard();
+    bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = Chess.fromFEN(START); bSans = []; bLast = []; ahead = g.sans.slice();
+    board.set(bs, { last: [] }); board.lock(false); pushBoard(); toast("Game loaded. Use Forward or the Right arrow to play it move by move.");
   };
   $("bMoves").title = "Click to copy the moves";
   $("bMoves").onclick = () => { const t = $("bMoves").textContent.trim(); if (t && navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast("Moves copied."), () => {}); };
