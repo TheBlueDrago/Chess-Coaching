@@ -61,7 +61,7 @@
       const t = new Date(`${b.date}T${b.time}:00`), [h, m] = b.time.split(":").map(Number);
       const time = `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
       const what = `${b.student_name ? "For " + esc(b.student_name) + ". " : ""}${b.teacher ? "With " + esc(b.teacher) + (b.teacher_title ? " (" + esc(b.teacher_title) + ")" : "") + ". " : ""}${b.level ? esc(b.level) + ", " : ""}${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}${b.kind === "member" ? ", membership class" : b.kind === "makeup" ? ", make-up class" : ""}`;
-      const canCancel = !["canceled", "done"].includes(b.status);
+      const canCancel = b.canCancel, late = !b.canCancel && ["requested", "confirmed", "paid"].includes(b.status) && !isPast(b); // online canceling closes 24 hours before
       let extra = "";
       if (b.kind === "single" && b.status === "requested") extra = `<small class="pay-due">After the coach accepts, pay by ${fmt(b.payBy.date)}, ${fmtT(b.payBy.time)} CT.</small>`;
       if (b.canPay) extra = `<small class="pay-due">Pay by ${fmt(b.payBy.date)}, ${fmtT(b.payBy.time)} CT or the lesson is canceled.</small><button class="btn btn-gold btn-sm" data-pay="${b.id}">Pay ${money(b.price_cents)}</button>`;
@@ -70,7 +70,7 @@
       const ready = b.status === "paid" || (b.status === "confirmed" && b.kind !== "single");
       if (ready && b.date >= new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date())) extra += `<button class="link-btn" data-ics="${b.id}">Add to calendar</button>`;
       return `<div class="bk"><b>${fmt(b.date)}, ${time} CT</b><span class="tag ${b.status}">${label[b.status] || b.status}</span>
-        <small>${what}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.reason ? ". " + esc(b.reason) : ""}</small>${b.plan ? `<div class="bk-plan"><b>Practice plan from the coach</b><p>${esc(b.plan)}</p></div>` : ""}${extra}${canCancel ? `<button class="link-btn" data-cancel="${b.id}">Cancel</button>` : ""}</div>`;
+        <small>${what}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.reason ? ". " + esc(b.reason) : ""}</small>${b.plan ? `<div class="bk-plan"><b>Practice plan from the coach</b><p>${esc(b.plan)}</p></div>` : ""}${extra}${canCancel ? `<button class="link-btn" data-cancel="${b.id}">Cancel</button>` : late ? `<small class="muted">Less than 24 hours to go: to cancel, message the coach.</small>` : ""}</div>`;
     };
     const up = bookings.filter((b) => !isPast(b)), past = bookings.filter(isPast).reverse(); // upcoming soonest first, then past lessons newest first
     L.innerHTML = (up.length ? up.map(card).join("") : `<p class="muted">No upcoming lessons.</p>`) + (past.length ? `<h3 class="bk-past-h">Past lessons</h3>` + past.map(card).join("") : "");
