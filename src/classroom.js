@@ -3,6 +3,8 @@
 // goes person to person), the coach's board, chat, "please unmute" requests and quiz answers.
 // The coach is the only one who can move the shared board, ask people to unmute, mute them or run a quiz.
 
+import Chess from "../public/js/engine.js";
+
 const MAX_PEOPLE = 12;
 
 export class ClassRoom {
@@ -26,7 +28,7 @@ export class ClassRoom {
     if (st.cohosts && st.cohosts[who.uid]) me.cohost = true;
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(me);
-    server.send(JSON.stringify({ t: "welcome", you: me, peers: this.people().filter((p) => p.id !== me.id), board: st.board, drawWho: st.drawWho || "coach", namesLocked: !!st.namesLocked, breakout: st.breakout && st.breakout.open ? { open: true, count: st.breakout.count } : null, strokes: (st.strokes || []).slice(-300), quiz: this.quizFor(st.quiz, me), chat: st.chat.slice(-50) }));
+    server.send(JSON.stringify({ t: "welcome", you: me, peers: this.people().filter((p) => p.id !== me.id), board: st.board, drawWho: st.drawWho || "coach", moveWho: st.moveWho || "coach", namesLocked: !!st.namesLocked, breakout: st.breakout && st.breakout.open ? { open: true, count: st.breakout.count } : null, strokes: (st.strokes || []).slice(-300), quiz: this.quizFor(st.quiz, me), chat: st.chat.slice(-50) }));
     this.broadcast({ t: "join", peer: me }, me.id);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -89,7 +91,7 @@ export class ClassRoom {
       // ----- coach only -----
       case "board": {
         if (!coach) break;
-        st.board = { fen: String(m.fen || "").slice(0, 120), last: Array.isArray(m.last) ? m.last.slice(0, 2) : [], flip: !!m.flip, arrows: Array.isArray(m.arrows) ? m.arrows.slice(0, 12) : [], note: String(m.note || "").slice(0, 200) };
+        st.board = { fen: String(m.fen || "").slice(0, 120), last: Array.isArray(m.last) ? m.last.slice(0, 2) : [], flip: !!m.flip, arrows: Array.isArray(m.arrows) ? m.arrows.slice(0, 12) : [], note: String(m.note || "").slice(0, 200), by: null };
         await this.save();
         this.broadcast({ t: "board", board: st.board }, me.id);
         break;
@@ -118,6 +120,24 @@ export class ClassRoom {
       case "draw-clear": {
         if (!host) break;
         st.strokes = []; await this.save(); this.broadcast({ t: "draw-clear" });
+        break;
+      }
+      case "bmove": { // a student moves on the shared board, when the coach allows it; the server checks the move
+        const who = st.moveWho || "coach";
+        if (!(coach || who === "all" || who === me.uid)) break;
+        if (!st.board || !st.board.fen) st.board = { fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", last: [], flip: false, arrows: [], note: "" };
+        let s; try { s = Chess.fromFEN(st.board.fen); } catch (e) { break; }
+        const u = String(m.uci || ""), mv = Chess.legal(s).find((x) => Chess.name(x.from) + Chess.name(x.to) + (x.promo ? x.promo.toLowerCase() : "") === u);
+        if (!mv) { this.send(ws, { t: "board", board: st.board }); break; }
+        st.board = { ...st.board, fen: Chess.toFEN(Chess.make(s, mv)), last: [u.slice(0, 2), u.slice(2, 4)], arrows: [], by: me.name };
+        await this.save();
+        this.broadcast({ t: "board", board: st.board });
+        break;
+      }
+      case "move-who": { // the coach decides who can move pieces on the shared board
+        if (!coach) break;
+        st.moveWho = String(m.who || "coach").slice(0, 40); await this.save();
+        this.broadcast({ t: "move-who", who: st.moveWho });
         break;
       }
       case "draw-who": { // the coach decides: only the coach, everyone, no one, or one student

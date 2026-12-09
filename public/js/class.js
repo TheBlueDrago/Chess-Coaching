@@ -92,7 +92,7 @@
         syncGroup(); applyRole();
         if (m.board) showBoard(m.board); else if (me.role === "coach") pushBoard();
         namesLocked = !!m.namesLocked; $("lockNames").checked = namesLocked; $("rename").hidden = me.role !== "coach" && namesLocked;
-        strokes = m.strokes || []; drawWho = m.drawWho || "coach"; drawPerm(); redraw();
+        strokes = m.strokes || []; drawWho = m.drawWho || "coach"; moveWho = m.moveWho || "coach"; drawPerm(); redraw();
         $("chatLog").innerHTML = ""; (m.chat || []).forEach(addChat);
         showQuiz(m.quiz);
         drawPeople();
@@ -108,6 +108,7 @@
       case "draw": strokes.push(m.stroke); paint(m.stroke); break;
       case "draw-clear": strokes = []; redraw(); break;
       case "draw-who": drawWho = m.who; drawPerm(); break;
+      case "move-who": moveWho = m.who; drawPerm(); if (bs) board.lock(!canMove()); break;
       case "ask": askPopup(m.what); break;
       case "muted": if (local.mic) { setMic(false); toast("The coach muted you. Unmute when you want to talk."); } break;
       case "camoff": if (local.cam) { setCam(false); toast("The coach turned off your video. Turn it back on when you want."); } break;
@@ -344,7 +345,11 @@
   /* ---------- the shared board (the coach moves, everyone sees) ---------- */
   const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
   let bs = Chess.fromFEN(START), bHist = [], bLast = [], bFlip = false, answerMode = null;
-  const board = Board($("sharedBoard"), { side: () => bs.turn, onMove: (m) => coachMove(m) });
+  const board = Board($("sharedBoard"), { side: () => bs.turn, onMove: (m) => (me && me.role === "coach" ? coachMove(m) : studentMove(m)) });
+  function studentMove(m) { // the server checks it and sends the board to everyone
+    bs = Chess.make(bs, m); board.set(bs, { last: [m.from, m.to] }); board.lock(true);
+    send({ t: "bmove", uci: uci(m) });
+  }
   board.set(bs, { last: [], flip: false }); board.lock(true);
   function pushBoard() { if (me && me.role === "coach") send({ t: "board", fen: Chess.toFEN(bs), last: bLast, flip: bFlip, note: $("bNote").value }); }
   function coachMove(m) {
@@ -353,12 +358,14 @@
     board.set(bs, { last: [m.from, m.to] }); board.lock(false); pushBoard();
   }
   function showBoard(b) {
+    if (me && me.role === "coach" && b.by) bHist.push({ s: bs, last: bLast });
     try { bs = Chess.fromFEN(b.fen); } catch (e) { return; }
+    if (me && me.role === "coach") bLast = b.last || [];
     bFlip = !!b.flip;
     const sq = (n) => "abcdefgh".indexOf(n[0]) + (8 - +n[1]) * 8;
     board.set(bs, { last: (b.last || []).length === 2 ? b.last.map(sq) : [], flip: bFlip });
-    board.lock(!(me && me.role === "coach"));
-    $("boardNote").textContent = b.note || "";
+    board.lock(!canMove());
+    $("boardNote").textContent = (b.by && !(me && b.by === me.name) ? b.by + " moved. " : "") + (b.note || "");
     if (me && me.role === "coach") $("bNote").value = b.note || "";
   }
   $("bStart").onclick = () => { bHist.push({ s: bs, last: bLast }); bs = Chess.fromFEN(START); bLast = []; board.set(bs, { last: [] }); board.lock(false); pushBoard(); };
@@ -371,6 +378,8 @@
   let noteT = null; $("bNote").oninput = () => { clearTimeout(noteT); noteT = setTimeout(pushBoard, 500); };
 
   /* ---------- the stage: the board or a shared screen, and drawing on it ---------- */
+  let moveWho = "coach";
+  const canMove = () => !!me && (me.role === "coach" || moveWho === "all" || moveWho === me.uid);
   let strokes = [], drawWho = "coach", drawing = false, pen = "#e0614e", showScreen = true, cur = null;
   const cv = $("drawLayer"), cx = cv.getContext("2d");
   function sharer() { if (local.screen) return { self: true }; for (const p of peers.values()) if (p.state.screen) return p; return null; }
@@ -389,13 +398,15 @@
     const ok = canDraw();
     $("drawBtn").hidden = !ok; $("drawColors").hidden = !ok || !drawing; $("drawClear").hidden = !(me && me.role === "coach");
     if (!ok && drawing) setDrawing(false);
-    $("drawWhoBox").hidden = !(me && me.role === "coach");
+    $("drawWhoBox").hidden = !(me && me.role === "coach"); $("moveWhoBox").hidden = !(me && me.role === "coach");
     if (me && me.role === "coach") {
       const opts = [["coach", "Only me"], ["all", "Everyone"], ["none", "No one"], ...[...peers.values()].filter((p) => p.role !== "coach").map((p) => [p.uid || "", "Only " + p.name])].filter((o) => o[0]);
+      $("moveWho").innerHTML = opts.filter((o) => o[0] !== "none").map(([v, t]) => '<option value="' + esc(v) + '"' + (v === moveWho ? " selected" : "") + ">" + esc(t) + "</option>").join("");
       $("drawWho").innerHTML = opts.map(([v, t]) => '<option value="' + esc(v) + '"' + (v === drawWho ? " selected" : "") + ">" + esc(t) + "</option>").join("");
     }
-    $("drawState").textContent = me && me.role !== "coach" ? (ok ? "The coach lets you draw." : "") : "";
+    $("drawState").textContent = me && me.role !== "coach" ? [canMove() ? "The coach lets you move the pieces." : "", ok ? "The coach lets you draw." : ""].filter(Boolean).join(" ") : "";
   }
+  $("moveWho").onchange = () => { moveWho = $("moveWho").value; send({ t: "move-who", who: moveWho }); };
   $("drawWho").onchange = () => { drawWho = $("drawWho").value; send({ t: "draw-who", who: drawWho }); };
   function setDrawing(on) { drawing = on; cv.classList.toggle("on", on); $("drawBtn").classList.toggle("active", on); $("drawBtn").textContent = on ? "Stop drawing" : "Draw"; $("drawColors").hidden = !on; }
   $("drawBtn").onclick = () => setDrawing(!drawing);

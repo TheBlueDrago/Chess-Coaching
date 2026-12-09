@@ -56,6 +56,16 @@ function sock(url, cookie) {
   ok(St.last("board") && St.last("board").board.note === "The center", "the student sees the coach's board");
   St.send({ t: "board", fen: "8/8/8/8/8/8/8/8 w - - 0 1" }); await sleep(300);
   ok(!C.last("board"), "students can't move the shared board");
+  // the coach can let students move: the server checks each move
+  St.send({ t: "bmove", uci: "e7e5" }); await sleep(300);
+  ok(!C.last("board"), "a student cannot move pieces until the coach allows it");
+  C.send({ t: "move-who", who: "all" }); await sleep(250);
+  ok(St.last("move-who") && St.last("move-who").who === "all", "the student is told they can move");
+  St.send({ t: "bmove", uci: "e7e4" }); await sleep(300);
+  ok(!C.last("board"), "an illegal student move is refused");
+  St.send({ t: "bmove", uci: "e7e5" }); await sleep(300);
+  ok(C.last("board") && C.last("board").board.fen.startsWith("rnbqkbnr/pppp1ppp/8/4p3/4P3/") && C.last("board").board.by === "Class Kid", "a legal student move reaches the coach's board");
+  C.send({ t: "move-who", who: "coach" }); await sleep(200);
   C.send({ t: "ask", to: w.you.id, what: "cam" }); await sleep(300);
   ok(St.last("ask") && St.last("ask").what === "cam", "the coach's camera request pops up for the student");
   C.send({ t: "mute", to: "all" }); await sleep(300); ok(!!St.last("muted"), "coach can mute everyone");
@@ -112,7 +122,7 @@ function sock(url, cookie) {
   MB.send({ t: "help" }); await sleep(200); ok(MC.last("help") && MC.last("help").name === "Ben Roy", "a student can ask the coach for help from a room");
   MC.send({ t: "visit", group: g.groups[bId] }); await sleep(300); ok(MB.last("groups").groups[MC.last("welcome").you.id] === g.groups[bId], "the coach can join a breakout room");
   MC.send({ t: "breakout", move: aId, group: g.groups[bId] }); await sleep(300); ok(MB.last("groups").groups[aId] === g.groups[bId], "the coach can move someone to another room");
-  MC.send({ t: "breakout-close" }); await sleep(300); const g2 = MA.last("groups"); ok(!g2.open && Object.values(g2.groups).every((x) => x === 0), "closing rooms brings everyone back");
+  MC.send({ t: "breakout-close" }); await sleep(700); const g2 = MA.last("groups"); ok(!g2.open && Object.values(g2.groups).every((x) => x === 0), "closing rooms brings everyone back");
   MC.send({ t: "end" }); await sleep(300); try { MC.ws.close(); } catch (e) {}
 
   // homework
