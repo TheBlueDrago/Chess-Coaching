@@ -78,6 +78,9 @@ Other settings in `public/js/config.js`:
 - `node tools/phone-check.cjs http://localhost:8799 [outDir]`: every page at 390 px phone width, signed out and signed in (a throwaway local account); fails a page that scrolls sideways, saves screenshots to outDir.
 - `node tools/plan-test.cjs http://localhost:8799`: a student's next lesson shows the practice plan from their last lesson on the coach page.
 - `node tools/delete-test.cjs http://localhost:8799`: Delete my account (wrong password, upcoming lesson blocks it, then everything is removed).
+- `node tools/versus-test.cjs http://localhost:8799`: members vs members on the server: lobby, challenges, a checkmate with rating change, rematch, invite link, refused moves, draw offers, resign, and the coach switch that turns member games off.
+- `node tools/versus-ui-test.cjs http://localhost:8799`: the versus page in headless Edge with two members (desktop + 390 px phone): challenge and No thanks, the lobby, clicking moves, clocks, preset messages, resign, review.
+- `node tools/versus-clock-test.mjs`: the clock rules with a fake clock (no server): no first move, increment, losing on time, a lone king draws.
 - `node tools/class-end-test.cjs http://localhost:8799`: the classroom in a headless, muted browser with a fake camera: the coach joins, ends the class, and is offered Write the practice plan.
 - `node tools/plan-ui-test.cjs http://localhost:8799`: the practice plan in a headless, muted browser at phone width: write it with quick lines, mark done, the family sees it.
 - `node tools/maint-test.cjs http://localhost:8797`: maintenance mode (start the server with plain `npx wrangler dev --port 8797`). The other tests need the site open: add `--var MAINTENANCE:0` when starting their server.
