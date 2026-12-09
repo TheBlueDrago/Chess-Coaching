@@ -388,10 +388,30 @@
     board.set(bs, { last: lastMove ? [Chess.sq(lastMove.slice(0, 2)), Chess.sq(lastMove.slice(2, 4))] : [] }); board.lock(false);
     $("bNote").value = name; pushBoard();
   };
+  // moves from a PGN (or a plain list like "1. e4 e5 2. Nf3"), played from the start; null if a move does not fit
+  function fromPGN(text) {
+    const clean = (x) => x.replace(/[+#!?]/g, "").replace(/0/g, "O");
+    const toks = text.replace(/\[[^\]]*\]/g, " ").replace(/\{[^}]*\}/g, " ").replace(/\([^)]*\)/g, " ").replace(/\$\d+/g, " ")
+      .replace(/\d+\.(\.\.)?/g, " ").split(/\s+/).filter((t) => t && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t));
+    let st = Chess.fromFEN(START); const sans = [];
+    for (const t of toks) {
+      const m = Chess.legal(st).find((x) => clean(Chess.san(st, x)) === clean(t));
+      if (!m) return null;
+      sans.push(Chess.san(st, m)); st = Chess.make(st, m);
+    }
+    return sans.length ? { st, sans } : null;
+  }
   $("bFen").onclick = () => {
-    const f = prompt("Paste a position (FEN):", Chess.toFEN(bs)); if (!f) return;
-    try { const s = Chess.fromFEN(f.trim()); bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = s; bLast = []; bSans = []; board.set(bs, { last: [] }); board.lock(false); pushBoard(); } catch (e) { toast("That position is not valid."); }
+    const f = prompt("Paste a position (FEN) or the moves of a game (PGN):", Chess.toFEN(bs)); if (!f || !f.trim()) return;
+    if (f.includes("/")) {
+      try { const st = Chess.fromFEN(f.trim()); bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = st; bLast = []; bSans = []; board.set(bs, { last: [] }); board.lock(false); pushBoard(); } catch (e) { toast("That position could not be read."); }
+      return;
+    }
+    const g = fromPGN(f); if (!g) { toast("Those moves could not be read."); return; }
+    bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = g.st; bSans = g.sans; bLast = []; board.set(bs, { last: [] }); board.lock(false); pushBoard();
   };
+  $("bMoves").title = "Click to copy the moves";
+  $("bMoves").onclick = () => { const t = $("bMoves").textContent.trim(); if (t && navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast("Moves copied."), () => {}); };
   let noteT = null; $("bNote").oninput = () => { clearTimeout(noteT); noteT = setTimeout(pushBoard, 500); };
 
   /* ---------- the stage: the board or a shared screen, and drawing on it ---------- */
