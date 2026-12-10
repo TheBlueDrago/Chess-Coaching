@@ -286,12 +286,18 @@
     j.moves.forEach((m, k) => { const c = k % 2 === 0 ? first : other(first); if (c === "w") out += n + ". "; else if (k === 0) out += n + "... "; out += m + " "; if (c === "b") n++; });
     return { note: j.note || "", text: out.trim() };
   };
+  let stuGames = null; // the open student's games, for Replay
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-rp]"); if (!b || !stuGames || !window.rfReplay) return;
+    const k = b.dataset.rp, g = k[0] === "m" ? stuGames.memberGames[+k.slice(1)] : stuGames.botGames[+k.slice(1)]; if (!g) return;
+    window.rfReplay({ moves: g.moves.split(" ") }, k[0] === "m" ? `${g.white} vs ${g.black}` : `${stuGames.student.name} vs the ${g.bot} bot`, g.color === "b");
+  });
   async function openStudent(id) {
     const dlg = byId("stuDialog"); byId("stuBody").innerHTML = "Loading..."; byId("stuName").textContent = "Student";
     if (!dlg.open) dlg.showModal();
     let d; try { d = await call("/api/admin/student?id=" + id); } catch (e) { byId("stuBody").textContent = e.message; return; }
     const u = d.student, day = (x) => (x ? shortDay(String(x).slice(0, 10)) : "");
-    byId("stuName").textContent = u.name;
+    byId("stuName").textContent = u.name; stuGames = d;
     const today = todayCT(), nextL = d.lessons.filter((l) => l.date >= today && !["canceled", "declined", "done"].includes(l.status)).sort((x, y) => (x.date + x.time < y.date + y.time ? -1 : 1))[0];
     const facts = [nextL ? "Next lesson " + day(nextL.date) + " " + esc(nextL.time) + " CT" : "", u.age ? "Age " + u.age : "", u.member ? `${esc(u.plan)} member through ${esc(u.plan_until)}` : "No membership", "Joined " + day(u.created_at)].filter(Boolean).join(" | ");
     const stat = (n, t) => `<div class="stu-stat"><b>${n}</b><span>${t}</span></div>`;
@@ -307,7 +313,8 @@
       <h3>Homework</h3>
       ${d.homework.length ? '<ul class="stu-list">' + d.homework.map((a) => `<li>${esc(a.title || "Homework")} <small>${day(a.created_at)}</small> <b>${a.score || 0} / ${a.total}</b>${a.done_at ? "" : " <small>(not finished)</small>"}</li>`).join("") + "</ul>" : '<p class="muted">No homework yet.</p>'}
       ${d.quizzes.length ? "<h3>Class quizzes</h3><ul class=\"stu-list\">" + d.quizzes.map((q) => `<li>${esc(q.title || "Quiz")} <small>${day(q.at)}</small> <b>${q.score} / ${q.total}</b></li>`).join("") + "</ul>" : ""}
-      ${(d.botGames || []).length ? "<h3>Recent bot games</h3><ul class=\"stu-list\">" + d.botGames.map((g) => `<li>${esc(g.bot)} bot, ${g.color === "w" ? "as White" : "as Black"} <small>${day(g.ended_at)}, ${g.length} moves</small> <b>${esc(g.result)}</b></li>`).join("") + "</ul>" : ""}
+      ${(d.memberGames || []).length ? "<h3>Recent member games</h3><ul class=\"stu-list\">" + d.memberGames.map((g, i) => `<li>${esc(g.white)} vs ${esc(g.black)} <small>${day(g.at)}, ${esc(g.tc || "")}</small> <b>${g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === (g.color === "w") ? "won" : "lost"}</b> <button class="link-btn" type="button" data-rp="m${i}">Replay</button></li>`).join("") + "</ul>" : ""}
+      ${(d.botGames || []).length ? "<h3>Recent bot games</h3><ul class=\"stu-list\">" + d.botGames.map((g, i) => `<li>${esc(g.bot)} bot, ${g.color === "w" ? "as White" : "as Black"} <small>${day(g.ended_at)}, ${g.length} moves</small> <b>${esc(g.result)}</b> <button class="link-btn" type="button" data-rp="b${i}">Replay</button></li>`).join("") + "</ul>" : ""}
       ${d.tests.length > 1 ? "<h3>Assessments</h3><ul class=\"stu-list\">" + d.tests.map((t) => `<li>${esc(t.month)} <b>${esc(t.level)}</b></li>`).join("") + "</ul>" : ""}`;
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-student]"); if (b && !b.closest("#userTable")) openStudent(+b.dataset.student); });
