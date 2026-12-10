@@ -59,7 +59,7 @@ Board tools for the coach in class:
 - Who can move: only the coach, everyone, or one student, with any pieces or only White or only Black (to play a position out against the coach). The server checks every student move.
 - The move list under the board is the same for everyone; click it to copy. When the coach ends the class, the moves are kept with the lesson, on the student's dashboard and in the coach's student panel.
 - Students who try moves can press Show the coach: the line goes in the chat, and the coach gets a Load it link that puts it on the class board.
-- Arrows and circles: right-drag from one square to another for an arrow, right-click a square for a circle (again to remove). Everyone sees them; they clear when the position changes.
+- Arrows and circles: right-drag from one square to another for an arrow, right-click a square for a circle (again to remove). On a tablet, press Arrow and tap two squares. Everyone sees them; they clear when the position changes.
 - Students have Try moves: their own copy of the board to test ideas (only they see it), then Back to the class board.
 - After the class: Write the practice plan and Give homework.
 

@@ -419,6 +419,18 @@
   const sqName = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY), b = t && t.closest && t.closest("#sharedBoard .sq"); return b ? Chess.name(b._i) : null; };
   $("sharedBoard").addEventListener("contextmenu", (e) => { if (me && me.role === "coach") e.preventDefault(); });
   $("sharedBoard").addEventListener("pointerdown", (e) => { if (e.button === 2 && me && me.role === "coach") arrowFrom = sqName(e); });
+  // Arrow button (for touch screens): tap a square, then another (or the same one for a circle)
+  let arrowMode = false, tapFrom = null;
+  const toggleArrow = (from, to) => { const k = bArrows.findIndex((x) => x[0] === from && x[1] === to); if (k >= 0) bArrows.splice(k, 1); else bArrows.push([from, to]); if (bArrows.length > 16) bArrows.shift(); arrowFen = Chess.toFEN(bs); pushBoard(); };
+  $("bArrow").onclick = () => { arrowMode = !arrowMode; tapFrom = null; $("bArrow").classList.toggle("btn-gold", arrowMode); $("bArrow").classList.toggle("btn-ghost", !arrowMode); $("sharedBoard").classList.toggle("arrowing", arrowMode); if (arrowMode) toast("Tap a square, then where the arrow goes. Tap Arrow again to move pieces."); };
+  $("sharedBoard").addEventListener("pointerdown", (e) => {
+    if (!arrowMode || e.button > 0) return;
+    e.stopPropagation(); e.preventDefault();
+    const n = sqName(e); if (!n) return;
+    if (!tapFrom) { tapFrom = n; const b = [...document.querySelectorAll("#sharedBoard .sq")].find((x) => Chess.name(x._i) === n); if (b) b.classList.add("arrow-from"); return; }
+    document.querySelectorAll("#sharedBoard .arrow-from").forEach((x) => x.classList.remove("arrow-from"));
+    toggleArrow(tapFrom, n); tapFrom = null;
+  }, true);
   window.addEventListener("pointerup", (e) => {
     if (e.button !== 2 || !arrowFrom) return;
     const to = sqName(e), from = arrowFrom; arrowFrom = null; if (!to) return;
