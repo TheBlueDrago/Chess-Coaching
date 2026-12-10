@@ -686,6 +686,12 @@
     } catch (e) { $("planMsg").textContent = e.message; }
     btn.disabled = false;
   };
+  // quick lines for the plan: each tap adds one on its own line
+  $("planChips").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const t = { "10 puzzles a day": "Solve 10 puzzles a day on the Puzzles page.", "Replay today's board": "Replay the moves from today's board on your account.", "Play 2 bot games": "Play 2 games against a bot and look at where they turned.", "Play a member game": "Play one game against another member on the Play page.", "Finish the homework": "Finish the homework puzzles before the next lesson.", "Review the opening": "Play through today's opening 3 times from memory." }[b.textContent] || b.textContent;
+    const p = $("planIn"); if (p.value.includes(t)) return; p.value = (p.value.trim() ? p.value.trim() + "\n" : "") + t; p.focus();
+  });
   $("planIn").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("planSave").click(); });
 
   /* ---------- class timer ---------- */
