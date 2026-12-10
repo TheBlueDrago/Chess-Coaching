@@ -362,6 +362,7 @@
   function setTrying(on) {
     trying = on; $("tryBtn").textContent = on ? "Back to the class board" : "Try moves"; $("tryBtn").classList.toggle("btn-gold", on); $("tryBtn").classList.toggle("btn-ghost", !on);
     $("sharedBoard").classList.toggle("trying", on); $("shareIdea").hidden = true;
+    drawArrows(); // the coach's arrows belong to the class board
     if (on) { tryStart = { s: bs, sans: bSans.slice() }; board.lock(false); $("boardNote").textContent = "Only you see these moves. The class board is waiting."; }
     else if (classBoard) showBoard(classBoard); else { bs = tryStart.s; bSans = tryStart.sans; board.set(bs, { last: [] }); board.lock(!canMove()); drawMoves(); }
   }
@@ -384,7 +385,7 @@
   function drawArrows() {
     const flipped = me && me.role === "coach" ? bFlip : myFlip();
     const xy = (n) => { const f = "abcdefgh".indexOf(n[0]), r = +n[1] - 1; return flipped ? [7 - f + 0.5, r + 0.5] : [f + 0.5, 7 - r + 0.5]; };
-    $("arrowShapes").innerHTML = bArrows.map(([a, b]) => {
+    $("arrowShapes").innerHTML = trying ? "" : bArrows.map(([a, b]) => {
       const [x1, y1] = xy(a), [x2, y2] = xy(b);
       if (a === b) return `<circle cx="${x1}" cy="${y1}" r=".44" fill="none" stroke="rgba(94,194,122,.85)" stroke-width=".07"/>`;
       const len = Math.hypot(x2 - x1, y2 - y1), ex = x2 - ((x2 - x1) / len) * 0.3, ey = y2 - ((y2 - y1) / len) * 0.3;
