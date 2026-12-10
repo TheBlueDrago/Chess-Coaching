@@ -873,6 +873,8 @@ async function handle(req, env) {
         if (!bot || !result || sans.length < 4) return err("That game could not be saved.");
         let s = Chess.fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
         for (const t of sans) { const m = Chess.legal(s).find((x) => Chess.san(s, x) === t); if (!m) return err("That game could not be saved."); s = Chess.make(s, m); }
+        const prev = await env.DB.prepare("SELECT ended_at FROM bot_games WHERE user_id = ? ORDER BY id DESC LIMIT 1").bind(u.id).first();
+        if (prev && Date.now() - Date.parse(prev.ended_at) < 20000) return json({ ok: true, skipped: true }); // one game every 20 seconds at most (free database writes are limited)
         await env.DB.batch([
           env.DB.prepare("INSERT INTO bot_games (user_id, bot, color, result, moves, ended_at) VALUES (?, ?, ?, ?, ?, ?)").bind(u.id, bot, color, result, sans.join(" "), nowISO()),
           env.DB.prepare("DELETE FROM bot_games WHERE user_id = ? AND id NOT IN (SELECT id FROM bot_games WHERE user_id = ? ORDER BY id DESC LIMIT 20)").bind(u.id, u.id),
