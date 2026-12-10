@@ -352,8 +352,17 @@
   /* ---------- the shared board (the coach moves, everyone sees) ---------- */
   const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
   let bs = Chess.fromFEN(START), bHist = [], bLast = [], bSans = [], ahead = [], bFlip = false, answerMode = null;
-  const board = Board($("sharedBoard"), { side: () => (me && me.role !== "coach" && moveColor ? moveColor : bs.turn), onMove: (m) => (me && me.role === "coach" ? coachMove(m) : studentMove(m)) });
+  const board = Board($("sharedBoard"), { side: () => (me && me.role !== "coach" && moveColor && !trying ? moveColor : bs.turn), onMove: (m) => (me && me.role === "coach" ? coachMove(m) : studentMove(m)) });
+  let trying = false, classBoard = null, tryStart = null;
+  function setTrying(on) {
+    trying = on; $("tryBtn").textContent = on ? "Back to the class board" : "Try moves"; $("tryBtn").classList.toggle("btn-gold", on); $("tryBtn").classList.toggle("btn-ghost", !on);
+    $("sharedBoard").classList.toggle("trying", on);
+    if (on) { tryStart = { s: bs, sans: bSans.slice() }; board.lock(false); $("boardNote").textContent = "Only you see these moves. The class board is waiting."; }
+    else if (classBoard) showBoard(classBoard); else { bs = tryStart.s; bSans = tryStart.sans; board.set(bs, { last: [] }); board.lock(!canMove()); drawMoves(); }
+  }
+  $("tryBtn").onclick = () => setTrying(!trying);
   function studentMove(m) { // the server checks it and sends the board to everyone
+    if (trying) { bSans.push(Chess.san(bs, m)); bs = Chess.make(bs, m); board.set(bs, { last: [m.from, m.to] }); board.lock(false); drawMoves(); return; }
     bSans.push(Chess.san(bs, m)); bs = Chess.make(bs, m); board.set(bs, { last: [m.from, m.to] }); board.lock(true); drawMoves();
     send({ t: "bmove", uci: uci(m) });
   }
@@ -373,6 +382,8 @@
     board.set(bs, { last: [m.from, m.to] }); board.lock(false); pushBoard();
   }
   function showBoard(b) {
+    classBoard = b;
+    if (trying) return; // shown when the student goes back to the class board
     if (me && me.role === "coach" && b.by) { bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); ahead = []; }
     try { bs = Chess.fromFEN(b.fen); } catch (e) { return; }
     if (me && me.role === "coach") bLast = b.last || [];
@@ -448,7 +459,7 @@
 
   /* ---------- the stage: the board or a shared screen, and drawing on it ---------- */
   let moveWho = "coach", moveColor = "";
-  const canMove = () => !!me && (me.role === "coach" || ((moveWho === "all" || moveWho === me.uid) && (!moveColor || bs.turn === moveColor)));
+  const canMove = () => !!me && (me.role === "coach" || (trying && me.role !== "coach") || ((moveWho === "all" || moveWho === me.uid) && (!moveColor || bs.turn === moveColor)));
   // a student who plays one color sees the board from that side
   const myFlip = () => (me && me.role !== "coach" && moveColor && (moveWho === "all" || moveWho === me.uid) ? moveColor === "b" : bFlip);
   let strokes = [], drawWho = "coach", drawing = false, pen = "#e0614e", showScreen = true, cur = null;
@@ -470,6 +481,7 @@
     $("drawBtn").hidden = !ok; $("drawColors").hidden = !ok || !drawing; $("drawClear").hidden = !(me && me.role === "coach");
     if (!ok && drawing) setDrawing(false);
     $("drawWhoBox").hidden = !(me && me.role === "coach"); $("moveWhoBox").hidden = !(me && me.role === "coach");
+    $("tryBtn").hidden = !(me && me.role !== "coach");
     if (me && me.role === "coach") {
       const opts = [["coach", "Only me"], ["all", "Everyone"], ["none", "No one"], ...[...peers.values()].filter((p) => p.role !== "coach").map((p) => [p.uid || "", "Only " + p.name])].filter((o) => o[0]);
       $("moveWho").innerHTML = opts.filter((o) => o[0] !== "none").map(([v, t]) => '<option value="' + esc(v) + '"' + (v === moveWho ? " selected" : "") + ">" + esc(t) + "</option>").join("");

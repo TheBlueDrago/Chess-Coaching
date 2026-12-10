@@ -179,3 +179,4 @@
 .cl-games small { color: var(--muted-light, #b7ab98); }
 .cl-lesson-sub { margin: 12px 0 2px; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--gold, #c9973f); }
 .cl-games { margin-top: 2px; }
+#sharedBoard.trying { outline: 3px dashed var(--gold, #c9973f); outline-offset: 4px; }
