@@ -18,6 +18,8 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
   await K("/api/admin/booking", { id: b.id, action: "accept" });
   const bg = await A("/api/bots/game", { bot: "Knight", color: "w", result: "won", moves: "e4 e5 Qh5 Nc6 Bc4 Nf6 Qxf7#" }), bgBad = await A("/api/bots/game", { bot: "Knight", color: "w", result: "won", moves: "e4 e5 Ke3 Ke6 Kf9" });
   ok(bg.ok && !bgBad.ok, "a finished bot game is kept, and a made-up one is refused");
+  const myBg = await A("/api/bots/games");
+  ok(myBg.games && myBg.games.length === 1 && myBg.games[0].bot === "Knight" && myBg.games[0].moves.endsWith("Qxf7#"), "the student can list their own bot games to replay");
   const tk = await K("/api/admin/class-token", { room: "b" + b.id });
   let ver; for (let i = 0; i < 40; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); break; } catch (e) { await sleep(250); } }
   const ws = new WebSocket(ver.webSocketDebuggerUrl); let id = 0; const wait = {};
