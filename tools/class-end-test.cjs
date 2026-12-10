@@ -67,6 +67,11 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
     const tk2 = await K("/api/admin/class-token", { room: "b" + b2.id });
     const L = await (await fetch(`${BASE}/api/class/lesson?room=${tk2.room}&t=${tk2.t}&e=${tk2.e}`)).json();
     ok(L.lastBoard && JSON.parse(L.lastBoard.board).moves.join(" ") === "e4 e5 Nf3 Nc6 Bb5", "the next lesson's panel offers the board from last time");
+    const nt = await A("/api/bookings/note", { id: b2.id, notes: "  Can we do endgames?  " }), ntOld = await A("/api/bookings/note", { id: b.id, notes: "late" });
+    const mine = (await A("/api/bookings")).bookings.find((x) => x.id === b2.id);
+    ok(nt.ok && mine.notes === "Can we do endgames?" && !ntOld.ok, "a family can leave a note for the coach on an upcoming lesson, not on a finished one");
+    const L2 = await (await fetch(`${BASE}/api/class/lesson?room=${tk2.room}&t=${tk2.t}&e=${tk2.e}`)).json();
+    ok(JSON.stringify(L2).includes("Can we do endgames?"), "the coach sees the family's note in the lesson panel");
   }
   console.log(fails ? `${fails} FAILED` : "CLASS END CHECKS PASSED");
   kill(); process.exit(fails ? 1 : 0);

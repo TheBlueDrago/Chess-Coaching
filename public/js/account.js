@@ -81,6 +81,7 @@
       if (b.joinable) extra += `<a class="btn btn-gold btn-sm" href="class.html?room=${b.room}">Join class now</a>`;
       else if (["confirmed", "paid"].includes(b.status)) extra += `<small class="muted">The Join class button shows here 15 minutes before the start. The class happens right on this website.</small>`;
       const ready = b.status === "paid" || (b.status === "confirmed" && b.kind !== "single");
+      if (!isPast(b) && !b.class_ended && !["canceled", "declined", "done"].includes(b.status)) extra += `${b.notes ? `<small class="muted">Your note for the coach: ${esc(b.notes)}</small>` : ""}<button class="link-btn" data-note="${b.id}">${b.notes ? "Edit your note" : "Add a note for the coach"}</button>`;
       if (ready && b.date >= new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date())) extra += `<button class="link-btn" data-ics="${b.id}">Add to calendar</button>`;
       return `<div class="bk"><b>${fmt(b.date)}, ${time} CT</b><span class="tag ${b.status}">${label[b.status] || b.status}</span>
         <small>${what}${b.price_cents ? ", " + money(b.price_cents) : ""}${b.reason ? ". " + esc(b.reason) : ""}</small>${boardLine(b.board) ? `<div class="bk-plan"><b>From the board in class${boardLine(b.board).note ? ": " + esc(boardLine(b.board).note) : ""}</b><p>${esc(boardLine(b.board).text)}</p>${(() => { try { return JSON.parse(b.board).start ? `<button class="btn btn-ghost btn-sm" type="button" data-replay="${b.id}">Replay on a board</button>` : ""; } catch (e) { return ""; } })()}</div>` : ""}${b.plan ? `<div class="bk-plan"><b>Practice plan from the coach</b><p>${esc(b.plan)}</p></div>` : ""}${extra}${canCancel ? `<button class="link-btn" data-cancel="${b.id}">Cancel</button>` : late ? `<small class="muted">Less than 24 hours to go: to cancel, message the coach.</small>` : ""}</div>`;
@@ -103,6 +104,12 @@
       btn.disabled = true;
       try { location.href = (await api("/api/checkout", { kind: "lesson", item: +btn.dataset.pay })).url; }
       catch (e) { flash(esc(e.message), "bad"); btn.disabled = false; }
+    }));
+    L.querySelectorAll("[data-note]").forEach((btn) => (btn.onclick = async () => {
+      const b = bookings.find((x) => x.id === +btn.dataset.note); if (!b) return;
+      const v = prompt("A note for the coach: what to work on, a question, or anything they should know.", b.notes || ""); if (v === null) return;
+      try { const r = await api("/api/bookings/note", { id: b.id, notes: v }); b.notes = r.notes; flash(r.notes ? "Your note is saved. The coach sees it before the lesson." : "Note removed."); loadBookings(); }
+      catch (e) { flash(esc(e.message), "bad"); }
     }));
     L.querySelectorAll("[data-cancel]").forEach((btn) => (btn.onclick = async () => {
       if (!confirm("Cancel this lesson?")) return;

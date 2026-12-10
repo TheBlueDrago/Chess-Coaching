@@ -711,8 +711,17 @@ async function handle(req, env) {
       }
       if (route === "GET /api/bookings") {
         const u = need();
-        const rows = (await env.DB.prepare("SELECT b.id, b.date, b.time, b.len, b.mode, b.kind, b.price_cents, b.status, b.reason, b.level, b.student_name, b.student_age, b.parent_name, b.parent_phone, b.plan, b.board, b.class_ended, t.name AS teacher, t.title AS teacher_title FROM bookings b LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.user_id = ? AND b.date >= ? ORDER BY b.date, b.time").bind(u.id, addDays(nowCT().date, -60)).all()).results;
+        const rows = (await env.DB.prepare("SELECT b.id, b.date, b.time, b.len, b.mode, b.kind, b.price_cents, b.status, b.reason, b.level, b.student_name, b.student_age, b.parent_name, b.parent_phone, b.plan, b.board, b.class_ended, b.notes, t.name AS teacher, t.title AS teacher_title FROM bookings b LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.user_id = ? AND b.date >= ? ORDER BY b.date, b.time").bind(u.id, addDays(nowCT().date, -60)).all()).results;
         return json({ bookings: rows.map((b) => ({ ...b, canCancel: !["canceled", "done"].includes(b.status) && minutesUntil(b.date, b.time) >= 24 * 60, payBy: b.kind === "single" ? payBy(b.date, b.time) : null, canPay: b.kind === "single" && b.status === "confirmed" && minutesUntil(b.date, b.time) > PAY_BY_HOURS * 60, joinable: ["confirmed", "paid"].includes(b.status) && !b.class_ended && joinWindow(b.date, b.time, b.len).open, room: "b" + b.id })) });
+      }
+      if (route === "POST /api/bookings/note") { // the family's note for the coach, until the lesson starts
+        const u = need();
+        const b = await env.DB.prepare("SELECT * FROM bookings WHERE id = ? AND user_id = ?").bind(+body.id, u.id).first();
+        if (!b || ["canceled", "declined", "done"].includes(b.status)) return err("Booking not found.");
+        if (b.class_ended || minutesUntil(b.date, b.time) <= 0) return err("This lesson has already started.");
+        const notes = String(body.notes || "").replace(/\r/g, "").trim().slice(0, 500);
+        await env.DB.prepare("UPDATE bookings SET notes = ? WHERE id = ?").bind(notes || null, b.id).run();
+        return json({ ok: true, notes });
       }
       if (route === "POST /api/bookings/cancel") {
         const u = need();
