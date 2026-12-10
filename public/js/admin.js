@@ -218,7 +218,7 @@
     D = d; drawDash(); drawHomework(d);
     if (hwNext) { // from the classroom's Give homework: fill the form for that lesson's student
       const bk = (d.bookings || []).find((x) => x.id === hwNext), fm = byId("hwForm"); hwNext = null;
-      if (bk && fm) { fm.elements.email.value = bk.email || ""; if (bk.student_name) fm.elements.note.placeholder = "Note for " + bk.student_name; setTimeout(() => { fm.scrollIntoView({ block: "center", behavior: "smooth" }); fm.elements.title.focus(); }, 300); }
+      if (bk && fm) { fm.elements.email.value = bk.email || ""; if (bk.student_name) fm.elements.note.placeholder = "Note for " + bk.student_name; const nextBk = (d.bookings || []).filter((x) => x.user_id === bk.user_id && x.id !== bk.id && ["requested", "confirmed", "paid"].includes(x.status) && (x.date + x.time) > (bk.date + bk.time)).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time))[0]; if (nextBk) fm.elements.due.value = nextBk.date; setTimeout(() => { fm.scrollIntoView({ block: "center", behavior: "smooth" }); fm.elements.title.focus(); }, 300); }
     }
     const live = d.bookings.filter((b) => b.status !== "canceled");
     byId("bkTable").innerHTML = `<tr><th>When (CT)</th><th>Student</th><th>Lesson</th><th>Status</th><th></th></tr>` + (live.length ? live.map((b) => `<tr data-when="${b.date >= todayCT() ? "up" : "past"}">

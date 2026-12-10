@@ -66,6 +66,8 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
     const b2 = await A("/api/book", { studentName: "End Kid", studentAge: 12, parentName: "End Parent", parentPhone: "555-111-9999", level: "Beginner 1", len: 30, mode: "online", date: d2.date, time: t2, teacher: s2.teachers && s2.teachers[0] ? s2.teachers[0].id : undefined });
     await K("/api/admin/booking", { id: b2.id, action: "accept" });
     const tk2 = await K("/api/admin/class-token", { room: "b" + b2.id });
+    await js(`location.href = "/admin.html?hw=${b.id}"`); await sleep(3500);
+    ok((await js(`document.getElementById("hwForm").elements.due.value`)) === d2.date, "Give homework after a class sets the due date to the student's next lesson");
     const L = await (await fetch(`${BASE}/api/class/lesson?room=${tk2.room}&t=${tk2.t}&e=${tk2.e}`)).json();
     ok(L.lastBoard && JSON.parse(L.lastBoard.board).moves.join(" ") === "e4 e5 Nf3 Nc6 Bb5", "the next lesson's panel offers the board from last time");
     const nt = await A("/api/bookings/note", { id: b2.id, notes: "  Can we do endgames?  " }), ntOld = await A("/api/bookings/note", { id: b.id, notes: "late" });
