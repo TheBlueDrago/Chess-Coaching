@@ -22,13 +22,21 @@
     let d; try { d = await api("/api/daily"); } catch (e) { byId("dTask").textContent = e.message; return; }
     const done = daily.res[d.date];
     const side = d.puzzle.fen.split(" ")[1];
-    byId("dTask").innerHTML = `<span class="side-dot ${side}" aria-hidden="true"></span>${esc(d.puzzle.task)}`;
+    const tm = /^(White|Black) to move(?:\. | and )(.*?)\.?$/.exec(String(d.puzzle.task)), who = tm ? tm[1] + " to move" : d.puzzle.task, goal = tm ? tm[2].charAt(0).toUpperCase() + tm[2].slice(1) : "";
+    byId("dTask").innerHTML = `<span class="side-dot ${side}" aria-hidden="true"></span><span><b>${esc(who)}</b><small>${esc(goal || "")}</small></span>`;
+    byId("dTask").classList.add(side === "w" ? "dp-w" : "dp-b");
+    byId("dDate").textContent = new Date(d.date + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+    const lvl = (r) => r < 1000 ? "Easy" : r < 1300 ? "Medium" : "Hard";
+    byId("dChips").innerHTML = `<span class="dp-chip">${lvl(d.puzzle.rating || 1200)}</span><span class="dp-chip">Rating ${d.puzzle.rating || 1200}</span><span class="dp-chip">${d.puzzle.mate ? "Checkmate" : "Tactic"}</span>`;
+    // time until the next puzzle (midnight Central Time)
+    const nextIn = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date()).map((x) => [x.type, x.value])); const m = 24 * 60 - (+p.hour * 60 + +p.minute); return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + " min"; };
+    const ribbon = (ok) => { const r = byId("dResult"); r.hidden = false; r.className = "dp-result " + (ok ? "good" : "bad"); r.innerHTML = `<b>${ok ? "Solved" : "Missed"}</b><small>Next puzzle in ${nextIn()}</small>`; };
     const left = me.puzzleLimit === null || me.puzzleLimit === undefined ? null : Math.max(0, me.puzzleLimit - (me.puzzlesToday || 0));
     byId("dBoard").insertAdjacentHTML("afterend", `<p class="ch-more"><span>${left === null ? "Unlimited puzzles with Master" : left + " more puzzle" + (left === 1 ? "" : "s") + " left today"}</span><a href="puzzles.html">More puzzles</a></p>`);
     const finish = (ok, info) => {
       const m = byId("dMsg");
       m.innerHTML = ok ? "Solved! Come back tomorrow for a new one." : `Not this time. The best move was <b>${esc((info && info.best) || "")}</b>. A new puzzle comes tomorrow.`;
-      m.className = "pz-msg " + (ok ? "good" : "bad");
+      m.className = "pz-msg " + (ok ? "good" : "bad"); ribbon(ok);
     };
     if (done !== undefined) {
       Board(byId("dBoard"), { side: () => null }).set(Chess.fromFEN(d.puzzle.fen), { flip: d.puzzle.fen.split(" ")[1] === "b" });

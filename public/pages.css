@@ -677,3 +677,27 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 @media print { body.printing-student .print-only { display: block; margin: 0 0 6px; font-size: .85rem; } body.printing-student #stuDialog { order: -1; } }
 .acct-title { display: inline-block; vertical-align: middle; font-size: .9rem; font-family: inherit; letter-spacing: .06em; padding: 4px 10px; border-radius: 999px; background: var(--gold, #c9973f); color: #1a1408; }
 .hw-late { color: #e08a7a; font-weight: 600; } .hw-today { color: var(--gold, #c9973f); font-weight: 600; }
+
+/* puzzle of the day card */
+.dp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.dp-date { font-size: .8rem; color: var(--muted-light); }
+.dp-task { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid var(--line-dark); }
+.dp-task.dp-w { border-left: 4px solid #f4ecdf; } .dp-task.dp-b { border-left: 4px solid #6b5a45; }
+.dp-task b { display: block; font-size: 1.05rem; line-height: 1.2; }
+.dp-task small { display: block; color: var(--muted-light); font-size: .85rem; }
+.dp-task .side-dot { width: 18px; height: 18px; }
+.dp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dp-chip { font-size: .74rem; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(201,151,63,.4); color: var(--gold); }
+.dp-wrap { position: relative; justify-self: center; width: 100%; max-width: 360px; }
+.dp-wrap .ch-board { max-width: none; }
+.dp-result { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; gap: 2px; text-align: center; padding: 12px 22px; border-radius: 14px; backdrop-filter: blur(6px); box-shadow: 0 12px 30px rgba(0,0,0,.45); pointer-events: none; animation: dpIn .35s ease-out; z-index: 30; white-space: nowrap; }
+.dp-result b { font-size: 1.3rem; } .dp-result small { font-size: .8rem; opacity: .9; }
+.dp-result.good { background: rgba(32, 70, 44, .88); color: #c8f0d2; border: 1px solid rgba(120,200,140,.6); }
+.dp-result.bad { background: rgba(70, 30, 24, .88); color: #f6c9be; border: 1px solid rgba(220,120,100,.6); }
+@keyframes dpIn { from { opacity: 0; transform: translate(-50%, -40%) scale(.9); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+/* phones: less nesting padding so boards and cards get the width */
+@media (max-width: 560px) {
+  .panel { padding: 18px 14px; border-radius: 16px; }
+  .ch-card { padding: 12px 10px; }
+  .dp-wrap { max-width: none; }
+}

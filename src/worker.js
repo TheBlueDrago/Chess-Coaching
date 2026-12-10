@@ -389,7 +389,7 @@ function pickPuzzles(count, rating, kind) {
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
   return pool.slice(0, count).sort((a, b) => (a[0].r || 0) - (b[0].r || 0)).map(([, i]) => i);
 }
-const puzzleItem = (i) => { const x = PUZZLES[i], side = x.fen.split(" ")[1] === "w" ? "White" : "Black"; return { fen: x.fen, line: x.line, mate: x.mate || 0, answers: x.answers || [], task: x.mate ? side + " to move. Checkmate in " + ["one", "two", "three", "four"][x.mate - 1] + "." : side + " to move and win material." }; };
+const puzzleItem = (i) => { const x = PUZZLES[i], side = x.fen.split(" ")[1] === "w" ? "White" : "Black"; return { fen: x.fen, line: x.line, mate: x.mate || 0, answers: x.answers || [], rating: x.r || 1200, task: x.mate ? side + " to move. Checkmate in " + ["one", "two", "three", "four"][x.mate - 1] + "." : side + " to move and win material." }; };
 
 /* ---------------- maintenance ----------------
    MAINTENANCE = "1" (wrangler.toml) shows the maintenance page to everyone except:
