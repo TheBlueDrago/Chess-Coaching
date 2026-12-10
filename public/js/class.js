@@ -281,7 +281,7 @@
     }
     $("leftMsg").after(box);
     const row = $("left").querySelector(".cl-row");
-    if (row && !row.querySelector('a[href="book.html"]')) row.insertAdjacentHTML("beforeend", `<a class="btn btn-ghost" href="book.html">Book the next lesson</a>`);
+    if (row && !row.querySelector('a[href="book.html"]')) row.insertAdjacentHTML("beforeend", `<a class="btn btn-gold" href="puzzles.html">Practice now</a><a class="btn btn-ghost" href="book.html">Book the next lesson</a>`);
   }
 
   /* ---------- the coach's requests ---------- */
