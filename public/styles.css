@@ -354,3 +354,14 @@ details p { color: var(--muted); padding-bottom: 12px; }
   .brand-logo { width: 34px; height: 34px; }
 }
 @media (max-width: 350px) { .brand { font-size: .88rem; } }
+/* homepage: the two coaches card */
+.duo-badges { display: flex; justify-content: center; }
+.duo-badges span { width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; font: 700 1.9rem var(--serif); color: var(--ink); background: linear-gradient(145deg, var(--gold-2), var(--gold)); box-shadow: 0 0 0 6px var(--ink), 0 14px 30px rgba(0,0,0,.45); }
+.duo-badges span + span { margin-left: -18px; background: linear-gradient(145deg, #f0dcb4, #c8a46a); }
+.duo-names { list-style: none; padding: 0; margin: 14px 0 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.duo-names li { padding: 10px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
+.duo-names b { display: block; color: var(--paper); font-size: 1rem; }
+.duo-names small { color: var(--muted-light); font-size: .8rem; }
+.about-card p { color: #cdbfa9 !important; }
+.duo-btn { margin-top: 16px; }
+.duo-badges svg { width: 46px; height: 46px; color: var(--ink); fill: currentColor; }
