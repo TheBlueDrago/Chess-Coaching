@@ -344,13 +344,21 @@ async function teacherOf(env, user) {
   return await env.DB.prepare("SELECT * FROM teachers WHERE user_id = ? AND active = 1").bind(user.id).first();
 }
 // the practice plan after a lesson: the family sees it on their account and gets it by email the first time
+// the class board's moves, numbered from where they start ("1. e4 e5 2. Nf3"), or "" if none were saved
+function boardText(raw) {
+  let j; try { j = JSON.parse(raw || "null"); } catch (e) { return ""; }
+  if (!j || !Array.isArray(j.moves) || !j.moves.length) return "";
+  const f = String(j.start || "x w - - 0 1").split(" "); let n = +f[5] || 1, white = f[1] !== "b", out = "";
+  j.moves.slice(0, 120).forEach((m, k) => { if (white) out += n + ". "; else if (k === 0) out += n + "... "; out += m + " "; if (!white) n++; white = !white; });
+  return out.trim() + (j.moves.length > 120 ? " ..." : "");
+}
 async function savePlan(env, b, text) {
   if (!["confirmed", "paid", "done"].includes(b.status)) return { error: "A plan can be added to an accepted lesson." };
   const plan = String(text || "").replace(/\r/g, "").trim().slice(0, 1500);
   await env.DB.prepare("UPDATE bookings SET plan = ? WHERE id = ?").bind(plan || null, b.id).run();
   const u = plan && !b.plan ? await env.DB.prepare("SELECT name, email FROM users WHERE id = ?").bind(b.user_id).first() : null;
   const T = b.teacher_id ? await env.DB.prepare("SELECT name FROM teachers WHERE user_id = ?").bind(b.teacher_id).first() : null;
-  if (u) await mail(env, u.email, "Your practice plan from the lesson", `<p>Hi ${escHTML(b.parent_name || u.name)},</p><p>${T ? escHTML(T.name) : "The coach"} wrote a practice plan${b.student_name ? ` for <b>${escHTML(b.student_name)}</b>` : ""} after the ${lessonText(b)}:</p><div style="border-left:3px solid #c9973f;padding:6px 14px;margin:12px 0;white-space:pre-wrap">${escHTML(plan)}</div><p><a href="${SITE}/account" style="color:#8a5f1d;font-weight:bold">See it on your account</a></p>`);
+  if (u) await mail(env, u.email, "Your practice plan from the lesson", `<p>Hi ${escHTML(b.parent_name || u.name)},</p><p>${T ? escHTML(T.name) : "The coach"} wrote a practice plan${b.student_name ? ` for <b>${escHTML(b.student_name)}</b>` : ""} after the ${lessonText(b)}:</p><div style="border-left:3px solid #c9973f;padding:6px 14px;margin:12px 0;white-space:pre-wrap">${escHTML(plan)}</div>${boardText(b.board) ? `<p>The moves from the board in class:<br><span style="color:#555">${escHTML(boardText(b.board))}</span><br>You can replay them on your account.</p>` : ""}<p><a href="${SITE}/account" style="color:#8a5f1d;font-weight:bold">See it on your account</a></p>`);
   return { ok: true, plan };
 }
 async function classWho(req, env, url, user) {
