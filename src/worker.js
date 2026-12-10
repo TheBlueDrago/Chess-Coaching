@@ -64,6 +64,7 @@ const planActive = (u) => u && u.plan !== "none" && PLANS[u.plan] && u.plan_unti
 
 /* ---------------- email (optional: needs RESEND_API_KEY) ---------------- */
 const SITE = "https://royalfork.thebluedragonstriker.workers.dev";
+const WHATSAPP = "https://chat.whatsapp.com/JWLwIqFKwJz2TcG5Ee0gVE"; // the group for in-person lessons (also in public/js/config.js)
 // every email: a dark header with the gold knight, the message on a light card, a small footer
 const mailHTML = (html) => `<div style="background:#efe8dc;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;border-collapse:collapse">
@@ -239,7 +240,7 @@ async function sweep(env) {
     const left = minutesUntil(b.date, b.time);
     if (left > 180 || left < 0) continue;
     await env.DB.prepare("UPDATE bookings SET reminded = 1 WHERE id = ?").bind(b.id).run();
-    await mail(env, b.email, `Lesson today at ${niceTime(b.time)}`, `<p>Hi ${escHTML(b.parent_name || b.uname)},</p><p>A reminder: ${b.student_name ? `<b>${escHTML(b.student_name)}</b> has a` : "you have a"} ${lessonText(b)}${b.tname ? ` with ${escHTML(b.tname)}` : ""}.</p>${b.mode === "online" ? `<p>A few minutes before the start, open your account page and press <b>Join class now</b>. A computer or tablet with a camera works best.</p>` : "<p>The place is shared in the WhatsApp chat.</p>"}<p><a href="${SITE}/account" style="color:#8a5f1d;font-weight:bold">Open your account</a></p>`);
+    await mail(env, b.email, `Lesson today at ${niceTime(b.time)}`, `<p>Hi ${escHTML(b.parent_name || b.uname)},</p><p>A reminder: ${b.student_name ? `<b>${escHTML(b.student_name)}</b> has a` : "you have a"} ${lessonText(b)}${b.tname ? ` with ${escHTML(b.tname)}` : ""}.</p>${b.mode === "online" ? `<p>A few minutes before the start, open your account page and press <b>Join class now</b>. A computer or tablet with a camera works best.</p>` : `<p>The place is shared in the <a href="${WHATSAPP}" style="color:#8a5f1d;font-weight:bold">WhatsApp group</a>.</p>`}<p><a href="${SITE}/account" style="color:#8a5f1d;font-weight:bold">Open your account</a></p>`);
     // and the coach, with the plan from the student's last lesson if there is one
     const coachTo = b.teacher_id ? ((await env.DB.prepare("SELECT email FROM users WHERE id = ?").bind(b.teacher_id).first()) || {}).email || env.COACH_EMAIL : env.COACH_EMAIL;
     const last = await env.DB.prepare("SELECT plan FROM bookings WHERE user_id = ? AND plan IS NOT NULL AND id != ? AND date <= ? ORDER BY date DESC, time DESC LIMIT 1").bind(b.user_id, b.id, b.date).first();
@@ -707,11 +708,11 @@ async function handle(req, env) {
       }
       if (route === "GET /api/teachers") {
         const rows = (await env.DB.prepare("SELECT user_id AS id, name, title, age, bio, links FROM teachers WHERE active = 1 ORDER BY owner DESC, user_id").all()).results;
-        return json({ teachers: rows.map((t) => ({ ...t, title: t.title || "", links: safeLinks(t.links) })) });
+        return json({ teachers: rows.map((t) => ({ ...t, title: "", links: safeLinks(t.links) })) }); // titles show only on the coach's own account
       }
       if (route === "GET /api/bookings") {
         const u = need();
-        const rows = (await env.DB.prepare("SELECT b.id, b.date, b.time, b.len, b.mode, b.kind, b.price_cents, b.status, b.reason, b.level, b.student_name, b.student_age, b.parent_name, b.parent_phone, b.plan, b.board, b.class_ended, b.notes, t.name AS teacher, t.title AS teacher_title FROM bookings b LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.user_id = ? AND b.date >= ? ORDER BY b.date, b.time").bind(u.id, addDays(nowCT().date, -60)).all()).results;
+        const rows = (await env.DB.prepare("SELECT b.id, b.date, b.time, b.len, b.mode, b.kind, b.price_cents, b.status, b.reason, b.level, b.student_name, b.student_age, b.parent_name, b.parent_phone, b.plan, b.board, b.class_ended, b.notes, t.name AS teacher FROM bookings b LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.user_id = ? AND b.date >= ? ORDER BY b.date, b.time").bind(u.id, addDays(nowCT().date, -60)).all()).results;
         return json({ bookings: rows.map((b) => ({ ...b, canCancel: !["canceled", "done"].includes(b.status) && minutesUntil(b.date, b.time) >= 24 * 60, payBy: b.kind === "single" ? payBy(b.date, b.time) : null, canPay: b.kind === "single" && b.status === "confirmed" && minutesUntil(b.date, b.time) > PAY_BY_HOURS * 60, joinable: ["confirmed", "paid"].includes(b.status) && !b.class_ended && joinWindow(b.date, b.time, b.len).open, room: "b" + b.id })) });
       }
       if (route === "POST /api/bookings/note") { // the family's note for the coach, until the lesson starts
@@ -1078,7 +1079,7 @@ async function handle(req, env) {
             if (b.status !== "requested") return err("Only new requests can be accepted.");
             await env.DB.prepare("UPDATE bookings SET status = 'confirmed' WHERE id = ?").bind(b.id).run();
             const u = await env.DB.prepare("SELECT name, email FROM users WHERE id = ?").bind(b.user_id).first(), pb = payBy(b.date, b.time);
-            if (u) await mail(env, u.email, "Your lesson is accepted", `<p>Hi ${escHTML(b.parent_name || u.name)},</p><p>The ${lessonText(b)}${b.student_name ? ` for <b>${escHTML(b.student_name)}</b>` : ""} is accepted.</p>${b.kind === "single" ? `<p><b>Please pay $${b.price_cents / 100} by ${niceDay(pb.date)} at ${niceTime(pb.time)} Central Time</b> (24 hours before the lesson), or the lesson will be canceled. Pay on your account page: <a href="${url.origin}/account">${url.origin}/account</a></p>` : ""}${b.mode === "offline" ? "<p>The place is shared in the WhatsApp chat.</p>" : "<p>The class happens right on this website. A few minutes before the start, open your account page and press <b>Join class now</b>. A computer or tablet with a camera works best. You will also get a reminder email a few hours before.</p>"}`);
+            if (u) await mail(env, u.email, "Your lesson is accepted", `<p>Hi ${escHTML(b.parent_name || u.name)},</p><p>The ${lessonText(b)}${b.student_name ? ` for <b>${escHTML(b.student_name)}</b>` : ""} is accepted.</p>${b.kind === "single" ? `<p><b>Please pay $${b.price_cents / 100} by ${niceDay(pb.date)} at ${niceTime(pb.time)} Central Time</b> (24 hours before the lesson), or the lesson will be canceled. Pay on your account page: <a href="${url.origin}/account">${url.origin}/account</a></p>` : ""}${b.mode === "offline" ? `<p>The place is shared in the <a href="${WHATSAPP}" style="color:#8a5f1d;font-weight:bold">WhatsApp group</a>.</p>` : "<p>The class happens right on this website. A few minutes before the start, open your account page and press <b>Join class now</b>. A computer or tablet with a camera works best. You will also get a reminder email a few hours before.</p>"}`);
             return json({ ok: true });
           }
           if (body.action === "plan") { const r = await savePlan(env, b, body.plan); return r.error ? err(r.error) : json(r); }

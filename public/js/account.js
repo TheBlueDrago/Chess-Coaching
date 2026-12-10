@@ -16,6 +16,10 @@
   const u = me.user, qs = new URLSearchParams(location.search);
   byId("hello").textContent = "Hi, " + u.name.split(" ")[0];
   byId("helloSub").textContent = u.plan !== "none" ? `${u.planName} member` : "Welcome to Royal Fork Chess Coaching.";
+  if (me.teacher && me.teacher.title) { // a coach title (like ACM) shows only on that coach's own account
+    byId("hello").insertAdjacentHTML("beforeend", ` <span class="acct-title">${esc(me.teacher.title)}</span>`);
+    byId("helloSub").textContent = me.teacher.title === "ACM" ? "Arena Candidate Master. Coach at Royal Fork Chess Coaching." : "Coach at Royal Fork Chess Coaching.";
+  }
   byId("acctEmail").textContent = u.email;
   const paid = qs.get("paid");
   if (paid === "plan") flash("Thank you! Your membership is being switched on. If it does not show yet, refresh in a few seconds.", "good");
@@ -79,6 +83,7 @@
       if (b.kind === "single" && b.status === "requested") extra = `<small class="pay-due">After the coach accepts, pay by ${fmt(b.payBy.date)}, ${fmtT(b.payBy.time)} CT.</small>`;
       if (b.canPay) extra = `<small class="pay-due">Pay by ${fmt(b.payBy.date)}, ${fmtT(b.payBy.time)} CT or the lesson is canceled.</small><button class="btn btn-gold btn-sm" data-pay="${b.id}">Pay ${money(b.price_cents)}</button>`;
       if (b.joinable) extra += `<a class="btn btn-gold btn-sm" href="class.html?room=${b.room}">Join class now</a>`;
+      else if (["confirmed", "paid"].includes(b.status) && b.mode === "offline") extra += `<small class="muted">In person. The place is shared in the WhatsApp group.</small>${window.SITE && SITE.whatsapp ? `<a class="btn btn-ghost btn-sm" href="${SITE.whatsapp}" target="_blank" rel="noopener">Open the WhatsApp group</a>` : ""}`;
       else if (["confirmed", "paid"].includes(b.status)) extra += `<small class="muted">The Join class button shows here 15 minutes before the start. The class happens right on this website.</small>`;
       const ready = b.status === "paid" || (b.status === "confirmed" && b.kind !== "single");
       if (!isPast(b) && !b.class_ended && !["canceled", "declined", "done"].includes(b.status)) extra += `${b.notes ? `<small class="muted">Your note for the coach: ${esc(b.notes)}</small>` : ""}<button class="link-btn" data-note="${b.id}">${b.notes ? "Edit your note" : "Add a note for the coach"}</button>`;

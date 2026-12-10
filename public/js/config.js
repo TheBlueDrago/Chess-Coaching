@@ -9,7 +9,7 @@ window.SITE = {
     lichess: "",   // Lichess profile
   },
   // WhatsApp group for in-person (offline) lessons. Leave empty until you have the link.
-  whatsapp: "",
+  whatsapp: "https://chat.whatsapp.com/JWLwIqFKwJz2TcG5Ee0gVE",
 };
 
 // The 12 levels, lowest first.

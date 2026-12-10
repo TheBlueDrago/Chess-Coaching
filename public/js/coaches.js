@@ -4,11 +4,10 @@
   const first = (t) => esc(t.name.split(" ")[0]);
   // a short default "about" until the coach writes their own in My profile
   const about = (t) => t.bio ? esc(t.bio)
-    : t.title === "ACM" ? "Holds the Arena Candidate Master title. Coaches every level, from first moves to tournament play, with lessons built around your own games."
     : "Coaches every level, from first moves to tournament play, with lessons built around your own games.";
   const card = (t) => `<article class="panel coach-profile">
       <div class="cp-top"><div class="cp-badge" aria-hidden="true">${esc(t.name.split(" ").map((w) => w[0]).join("").slice(0, 2))}</div>
-        <div><h2>${esc(t.name)}</h2><p class="cp-meta">${t.title ? `<b class="cp-title">${esc(t.title)}</b>${t.title === "ACM" ? " Arena Candidate Master &middot; " : " &middot; "}` : ""}${t.age ? `${t.age} years old` : "Coach"}</p></div></div>
+        <div><h2>${esc(t.name)}</h2><p class="cp-meta">${t.age ? `${t.age} years old` : "Coach"}</p></div></div>
       <p class="cp-about">${about(t)}</p>
       <ul class="cp-facts">
         <li><b>Lessons</b><span>Online and in person</span></li>

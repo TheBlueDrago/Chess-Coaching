@@ -36,7 +36,7 @@ function sock(url, cookie) {
   ok((await T("/api/admin/overview")).status === 200, "the teacher account opens the coach dashboard without the coach key");
   ok((await T("/api/admin/whoami")).teacher.name === "Vidish Narra", "the dashboard knows who the teacher is");
   const tl = await client()("/api/teachers");
-  ok(tl.teachers && tl.teachers.length === 1 && tl.teachers[0].name === "Vidish Narra" && tl.teachers[0].title === "ACM", "students see the teacher list: Vidish Narra, ACM");
+  ok(tl.teachers && tl.teachers.length === 1 && tl.teachers[0].name === "Vidish Narra" && tl.teachers[0].title === "", "students see the teacher list: Vidish Narra, with no title");
 
   // booking picks the teacher (the only one is picked for you)
   const sl = await S("/api/slots?len=30"), day = sl.days && sl.days.find((d) => !d.closed && d.times.length);
@@ -44,7 +44,7 @@ function sock(url, cookie) {
     const b = await S("/api/book", { studentName: "Test Kid", studentAge: 10, parentName: "Pat Kid", parentPhone: "555-123-4567", len: 30, mode: "online", date: day.date, time: day.times[0], level: "Beginner 2" });
     ok(b.ok, "a lesson books with the teacher");
     const mine = (await S("/api/bookings")).bookings.find((x) => x.date === day.date);
-    ok(mine && mine.teacher === "Vidish Narra" && mine.teacher_title === "ACM", "the student's lesson shows the teacher");
+    ok(mine && mine.teacher === "Vidish Narra" && mine.teacher_title === undefined, "the student's lesson shows the teacher");
     await S("/api/bookings/cancel", { id: mine.id });
   } else ok(false, "no open day to book");
 

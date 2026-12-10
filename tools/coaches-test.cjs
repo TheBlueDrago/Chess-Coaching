@@ -32,7 +32,7 @@ const WHO = { studentName: "Test Kid", studentAge: 9, parentName: "Pat Kid", par
 
   // coaches page data
   const tl = (await client()("/api/teachers")).teachers;
-  ok(tl.length === 2 && tl[0].name === "Vidish Narra" && tl[0].title === "ACM" && tl[0].age === 11 && tl[1].name === "Vibhav Narra" && tl[1].title === "" && tl[1].age === 13, "coaches: Vidish (ACM, 11) first, Vibhav (no title, 13)");
+  ok(tl.length === 2 && tl[0].name === "Vidish Narra" && tl[0].title === "" && tl[0].age === 11 && tl[1].name === "Vibhav Narra" && tl[1].title === "" && tl[1].age === 13, "coaches: Vidish (11) first, Vibhav (13); titles stay off the public list");
   const [V1, V2] = tl;
 
   // teacher sign-in with the starting password, then their own
