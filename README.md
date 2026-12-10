@@ -55,7 +55,7 @@ The online classroom (class.html) needs `ADMIN_KEY`: the Start class buttons in 
 Board tools for the coach in class:
 - Positions: common openings, endgames and tactics, ready to show.
 - Set position: paste a FEN, or the moves of a game (PGN). A game starts at move 1; Back and Forward (or the arrow keys) step through it.
-- The lesson panel shows the family's note, the last plan, the coaches' private notes (editable) and the student's recent member and bot games (one click puts a game on the board), and saves this lesson's practice plan.
+- The lesson panel shows the family's note (families can add or edit it on their account until the class starts), the board from last time (one click loads it), the last plan, the coaches' private notes (editable) and the student's recent member and bot games (one click puts a game on the board), and saves this lesson's practice plan.
 - Who can move: only the coach, everyone, or one student, with any pieces or only White or only Black (to play a position out against the coach). The server checks every student move.
 - The move list under the board is the same for everyone; click it to copy. When the coach ends the class, the moves are kept with the lesson, on the student's dashboard and in the coach's student panel.
 - Students who try moves can press Show the coach: the line goes in the chat, and the coach gets a Load it link that puts it on the class board.
