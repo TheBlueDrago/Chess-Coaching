@@ -319,3 +319,6 @@
 .class-page .cl-panel .btn-sm { min-height: 34px; padding: 6px 13px; font-size: .84rem; border-radius: 10px; }
 .class-page .cl-panel .btn-ghost { border-color: rgba(255,255,255,.12); }
 .cl-person b { font-size: .98rem; }
+@media (min-width: 901px) { .role-student .cl-boardwrap { width: min(100%, max(300px, calc(100vh - 250px))); } }
+#left h1, #leftTitle { font-size: clamp(1.6rem, 3vw, 2.1rem); }
+#left .cl-lobby-card { padding: 30px 28px; }
