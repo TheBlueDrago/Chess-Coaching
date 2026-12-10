@@ -451,8 +451,8 @@
     $("bNote").value = name; pushBoard();
   };
   // moves from a PGN (or a plain list like "1. e4 e5 2. Nf3"), played from the start; null if a move does not fit
-  function loadGame(sans, note) {
-    bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = Chess.fromFEN(START); bSans = []; bLast = []; ahead = sans.slice();
+  function loadGame(sans, note, startFen) {
+    bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = Chess.fromFEN(startFen || START); bSans = []; bLast = []; ahead = sans.slice();
     if (note != null) $("bNote").value = note;
     board.set(bs, { last: [] }); board.lock(false); pushBoard(); toast("Game loaded. Use Forward or the Right arrow to play it move by move.");
   }
@@ -622,6 +622,13 @@
         (j.notes ? `<p class="cl-lesson-note"><small>Note from the family</small>${esc(j.notes)}</p>` : "") +
         (j.lastPlan ? `<p class="cl-lesson-note"><small>Last plan${j.lastDate ? " (" + fmtD(j.lastDate) + ")" : ""}</small>${esc(j.lastPlan)}</p>` : "") +
 "";
+      if (j.lastBoard) {
+        let lb = null; try { lb = JSON.parse(j.lastBoard.board); } catch (e) {}
+        if (lb && Array.isArray(lb.moves) && lb.moves.length && lb.start) {
+          $("lessonInfo").insertAdjacentHTML("beforeend", `<p class="cl-lesson-sub">The board last time (${fmtD(j.lastBoard.date)})</p><p class="cl-small"><button class="link-btn" type="button" id="loadLast">${esc(lb.note || "Load it")}</button> <small>${lb.moves.length} moves, step through with Forward</small></p>`);
+          $("loadLast").onclick = () => loadGame(lb.moves, lb.note || "From last time", lb.start);
+        }
+      }
       if (j.homework && j.homework.length) {
         $("lessonInfo").insertAdjacentHTML("beforeend", '<p class="cl-lesson-sub">Recent homework</p><ul class="cl-games">' + j.homework.map((h) =>
           `<li>${esc(h.title || "Homework")} <small>${h.score || 0} of ${h.total} solved${h.done_at ? "" : ", not finished"}</small></li>`).join("") + "</ul>");

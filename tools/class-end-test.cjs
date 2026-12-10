@@ -59,6 +59,15 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
   const hwHref = await js(`([...document.querySelectorAll("#left a")].find((x) => x.textContent === "Give homework") || {}).href || ""`);
   ok(hwHref.endsWith("/admin.html?hw=" + b.id), "after ending, the coach is offered Give homework");
   if (hwHref) { await js(`sessionStorage.setItem("rf-admin", ${JSON.stringify(KEY)}); location.href = ${JSON.stringify(hwHref)}`); await sleep(3500); const hwEm = await js(`document.getElementById("hwForm").elements.email.value + " @ " + location.search`), meEm = (await A("/api/me")).user; ok(hwEm.startsWith(meEm.email + " "), "Give homework opens the homework form filled in for the student: " + hwEm + " vs " + meEm.email); }
+  { // the next lesson's panel offers the board from this one
+    const s2 = await A("/api/slots?len=30"), d2 = s2.days.find((x) => x.times.length && !x.closed && x.date >= d.date && (x.date > d.date || x.times.some((t) => t > d.times[0])));
+    const t2 = d2.date > d.date ? d2.times[0] : d2.times.find((t) => t > d.times[0]);
+    const b2 = await A("/api/book", { studentName: "End Kid", studentAge: 12, parentName: "End Parent", parentPhone: "555-111-9999", level: "Beginner 1", len: 30, mode: "online", date: d2.date, time: t2, teacher: s2.teachers && s2.teachers[0] ? s2.teachers[0].id : undefined });
+    await K("/api/admin/booking", { id: b2.id, action: "accept" });
+    const tk2 = await K("/api/admin/class-token", { room: "b" + b2.id });
+    const L = await (await fetch(`${BASE}/api/class/lesson?room=${tk2.room}&t=${tk2.t}&e=${tk2.e}`)).json();
+    ok(L.lastBoard && JSON.parse(L.lastBoard.board).moves.join(" ") === "e4 e5 Nf3 Nc6 Bb5", "the next lesson's panel offers the board from last time");
+  }
   console.log(fails ? `${fails} FAILED` : "CLASS END CHECKS PASSED");
   kill(); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); kill(); process.exit(1); });
