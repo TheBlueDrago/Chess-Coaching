@@ -32,9 +32,10 @@
   <main class="app-main">
 
     <div class="trainer" id="trainer" hidden>
-      <div class="board-col"><div id="pzBoard"></div></div>
+      <div class="board-col"><div class="dp-wrap pz-wrap"><div id="pzBoard"></div><div class="dp-result" id="pzResult" hidden></div></div></div>
       <aside class="side">
         <p class="side-meta" id="pzCount">Puzzles</p>
+        <div class="pz-dots" id="pzDots" aria-hidden="true"></div>
         <h2 class="side-title" id="pzTask">Loading...</h2>
         <div class="pz-msg" id="pzMsg" role="status" aria-live="polite"></div>
         <div class="side-btns">

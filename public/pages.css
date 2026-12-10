@@ -701,3 +701,23 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
   .ch-card { padding: 12px 10px; }
   .dp-wrap { max-width: none; }
 }
+
+/* puzzles page: today's dots, the who-moves banner, the result ribbon */
+.pz-dots { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.pz-dots span { width: 12px; height: 12px; border-radius: 50%; background: rgba(255,255,255,.12); }
+.pz-dots span.ok { background: #5fae76; } .pz-dots span.miss { background: #d9705c; }
+.pz-dots span.now { background: transparent; box-shadow: inset 0 0 0 2px var(--gold, #c9973f); }
+.side-title .pz-task { display: flex; font-family: inherit; }
+.side-title .pz-task b { font-family: var(--serif, inherit); font-size: 1.35rem; }
+.pz-wrap { max-width: none; }
+.side-title .pz-task small { font-family: var(--sans, inherit); font-weight: 500; font-size: .9rem; letter-spacing: 0; }
+@media (max-width: 560px) {
+  .pz-stats { grid-template-columns: repeat(2, 1fr) !important; }
+  .side-title .pz-task b { font-size: 1.2rem; }
+}
+#pzMsg:empty { min-height: 0; margin: 0; }
+#pzMsg:not(:empty) { padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,.04); margin-bottom: 12px; }
+#pzMsg.good { background: rgba(95,174,118,.16); } #pzMsg.bad { background: rgba(220,90,70,.14); }
+.pz-wrap .dp-result { top: 10px; transform: translateX(-50%); padding: 6px 18px; grid-auto-flow: column; align-items: baseline; gap: 8px; animation: pzIn .3s ease-out; }
+.pz-wrap .dp-result b { font-size: 1.05rem; }
+@keyframes pzIn { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translateX(-50%); } }
