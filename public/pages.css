@@ -676,3 +676,4 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .print-only { display: none; }
 @media print { body.printing-student .print-only { display: block; margin: 0 0 6px; font-size: .85rem; } body.printing-student #stuDialog { order: -1; } }
 .acct-title { display: inline-block; vertical-align: middle; font-size: .9rem; font-family: inherit; letter-spacing: .06em; padding: 4px 10px; border-radius: 999px; background: var(--gold, #c9973f); color: #1a1408; }
+.hw-late { color: #e08a7a; font-weight: 600; } .hw-today { color: var(--gold, #c9973f); font-weight: 600; }

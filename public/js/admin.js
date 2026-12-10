@@ -51,7 +51,7 @@
   // homework: send puzzles to a student, see scores
   function drawHomework(d) {
     const hw = d.homework || [], qz = d.quizzes || [];
-    byId("hwTable").innerHTML = "<tr><th>Student</th><th>Homework</th><th>Score</th></tr>" + (hw.length ? hw.map((h) => "<tr><td>" + esc(h.name) + "<br><small>" + esc(h.email) + "</small></td><td>" + esc(h.title) + "<br><small>" + (h.created || "").slice(0, 10) + "</small></td><td>" + (h.done ? "<b>" + h.score + " / " + h.total + "</b>" : h.answered + " of " + h.total + " done") + "</td></tr>").join("") : '<tr><td colspan="3"><small>No homework sent yet.</small></td></tr>');
+    byId("hwTable").innerHTML = "<tr><th>Student</th><th>Homework</th><th>Score</th></tr>" + (hw.length ? hw.map((h) => "<tr><td>" + esc(h.name) + "<br><small>" + esc(h.email) + "</small></td><td>" + esc(h.title) + "<br><small>" + (h.created || "").slice(0, 10) + (h.due ? ", due " + esc(h.due) : "") + "</small></td><td>" + (h.done ? "<b>" + h.score + " / " + h.total + "</b>" : h.answered + " of " + h.total + " done") + "</td></tr>").join("") : '<tr><td colspan="3"><small>No homework sent yet.</small></td></tr>');
     byId("qzTable").innerHTML = "<tr><th>Student</th><th>Class quiz</th><th>Score</th></tr>" + (qz.length ? qz.map((q) => "<tr><td>" + esc(q.name) + "</td><td>" + esc(q.title) + "<br><small>" + (q.at || "").slice(0, 10) + "</small></td><td><b>" + q.score + " / " + q.total + "</b></td></tr>").join("") : '<tr><td colspan="3"><small>Quiz scores from online classes show here.</small></td></tr>');
   }
   const hwForm = byId("hwForm");

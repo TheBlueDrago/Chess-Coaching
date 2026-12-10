@@ -12,7 +12,8 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
   let cookie = "";
   const A = async (pth, b) => { const r = await fetch(BASE + pth, { method: b ? "POST" : "GET", headers: { "content-type": "application/json", origin: BASE, cookie }, body: b ? JSON.stringify(b) : undefined }); const sc = r.headers.get("set-cookie"); if (sc) cookie = sc.split(";")[0]; return r.json(); };
   const K = async (pth, b) => (await fetch(BASE + pth, { method: "POST", headers: { "content-type": "application/json", "x-admin-key": KEY }, body: JSON.stringify(b) })).json();
-  await A("/api/signup", { name: "End Kid", email: `end${Date.now()}@example.com`, password: "password123", agree: true, age: 12 });
+  const endEmail = `end${Date.now()}@example.com`;
+  await A("/api/signup", { name: "End Kid", email: endEmail, password: "password123", agree: true, age: 12 });
   const s = await A("/api/slots?len=30"), d = s.days.find((x) => x.times.length && !x.closed);
   const b = await A("/api/book", { studentName: "End Kid", studentAge: 12, parentName: "End Parent", parentPhone: "555-111-9999", level: "Beginner 1", len: 30, mode: "online", date: d.date, time: d.times[0], teacher: s.teachers && s.teachers[0] ? s.teachers[0].id : 0 });
   await K("/api/admin/booking", { id: b.id, action: "accept" });
@@ -72,6 +73,11 @@ const kill = () => { try { p.kill(); execSync(`powershell -NoProfile -Command "G
     ok(nt.ok && mine.notes === "Can we do endgames?" && !ntOld.ok, "a family can leave a note for the coach on an upcoming lesson, not on a finished one");
     const L2 = await (await fetch(`${BASE}/api/class/lesson?room=${tk2.room}&t=${tk2.t}&e=${tk2.e}`)).json();
     ok(JSON.stringify(L2).includes("Can we do endgames?"), "the coach sees the family's note in the lesson panel");
+  }
+  { // homework with a due date: the student sees it
+    const hw = await K("/api/admin/assign", { email: endEmail, title: "Due test", count: 3, kind: "all", due: "2030-01-15" }), badDue = await K("/api/admin/assign", { email: endEmail, title: "Bad due", count: 3, kind: "all", due: "soon" });
+    const mine = (await A("/api/assignments")).assignments;
+    ok(hw.total === 3 && mine.find((x) => x.title === "Due test").due === "2030-01-15" && mine.find((x) => x.title === "Bad due").due === null, "homework can have a due date, and a bad date is ignored");
   }
   console.log(fails ? `${fails} FAILED` : "CLASS END CHECKS PASSED");
   kill(); process.exit(fails ? 1 : 0);
