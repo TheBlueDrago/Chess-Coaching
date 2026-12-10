@@ -651,7 +651,7 @@
       }
       if (j.homework && j.homework.length) {
         $("lessonInfo").insertAdjacentHTML("beforeend", '<p class="cl-lesson-sub">Recent homework</p><ul class="cl-games">' + j.homework.map((h) =>
-          `<li>${esc(h.title || "Homework")} <small>${h.score || 0} of ${h.total} solved${h.done_at ? "" : ", not finished"}</small></li>`).join("") + "</ul>");
+          `<li>${esc(h.title || "Homework")} <small>${h.score || 0} of ${h.total} solved${h.done_at ? "" : ", not finished"}${h.due && !h.done_at ? ", due " + fmtD(h.due) : ""}</small></li>`).join("") + "</ul>");
       }
       if (j.games && j.games.length) {
         $("lessonInfo").insertAdjacentHTML("beforeend", '<p class="cl-lesson-sub">Recent games against members</p><ul class="cl-games">' + j.games.map((g, i) => {

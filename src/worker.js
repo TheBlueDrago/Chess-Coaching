@@ -476,7 +476,7 @@ async function handle(req, env) {
         const games = (await env.DB.prepare("SELECT white_id, white_name, black_name, tc, result, reason, moves, ended_at FROM games WHERE (white_id = ? OR black_id = ?) AND moves != '' ORDER BY ended_at DESC LIMIT 5").bind(b.user_id, b.user_id).all()).results
           .map((g) => ({ white: g.white_name, black: g.black_name, tc: g.tc, result: g.result, reason: g.reason, moves: g.moves, at: g.ended_at, color: g.white_id === b.user_id ? "w" : "b" }));
         const botGames = (await env.DB.prepare("SELECT bot, color, result, moves, ended_at FROM bot_games WHERE user_id = ? ORDER BY id DESC LIMIT 5").bind(b.user_id).all()).results;
-        const homework = (await env.DB.prepare("SELECT title, total, score, done_at, created_at FROM assignments WHERE user_id = ? ORDER BY created_at DESC LIMIT 3").bind(b.user_id).all()).results;
+        const homework = (await env.DB.prepare("SELECT title, total, score, done_at, created_at, due FROM assignments WHERE user_id = ? ORDER BY created_at DESC LIMIT 3").bind(b.user_id).all()).results;
         const lastB = await env.DB.prepare("SELECT board, date FROM bookings WHERE user_id = ? AND id != ? AND board IS NOT NULL AND date <= ? ORDER BY date DESC, time DESC LIMIT 1").bind(b.user_id, b.id, b.date).first();
         return json({ games, botGames, homework, lastBoard: lastB ? { board: lastB.board, date: lastB.date } : null, coachNotes: (u && u.coach_notes) || "", student: b.student_name || (u && u.name), age: b.student_age, level: b.level, notes: b.notes || "", plan: b.plan || "", lastPlan: last ? last.plan : "", lastDate: last ? last.date : null, lessonsDone: done.n, puzzleRating: u && u.puzzle_rating, gameRating: u && u.pvp_rating, status: b.status });
       }
@@ -1046,7 +1046,7 @@ async function handle(req, env) {
           if (!u) return err("No such student.", 404);
           if (tch && !tch.owner && !(await env.DB.prepare("SELECT 1 FROM bookings WHERE user_id = ? AND teacher_id = ?").bind(id, tch.user_id).first())) return err("This student has not booked you.", 403);
           const lessons = (await env.DB.prepare(`SELECT b.id, b.date, b.time, b.len, b.mode, b.kind, b.status, b.plan, b.board, b.student_name, b.level, b.notes, t.name AS teacher FROM bookings b LEFT JOIN teachers t ON t.user_id = b.teacher_id WHERE b.user_id = ?${scope} ORDER BY b.date DESC, b.time DESC LIMIT 40`).bind(id).all()).results;
-          const homework = (await env.DB.prepare("SELECT title, total, score, done_at, created_at FROM assignments WHERE user_id = ? ORDER BY created_at DESC LIMIT 20").bind(id).all()).results;
+          const homework = (await env.DB.prepare("SELECT title, total, score, done_at, created_at, due FROM assignments WHERE user_id = ? ORDER BY created_at DESC LIMIT 20").bind(id).all()).results;
           const quizzes = (await env.DB.prepare("SELECT title, score, total, at FROM quiz_results WHERE user_id = ? ORDER BY at DESC LIMIT 20").bind(id).all()).results;
           const tests = (await env.DB.prepare("SELECT month, level FROM assessments WHERE user_id = ? AND done = 1 AND level IS NOT NULL ORDER BY month DESC LIMIT 6").bind(id).all()).results;
           const games = await env.DB.prepare("SELECT COUNT(*) AS n, SUM(CASE WHEN (result = '1-0' AND white_id = ?) OR (result = '0-1' AND black_id = ?) THEN 1 ELSE 0 END) AS w, SUM(CASE WHEN result = '1/2-1/2' THEN 1 ELSE 0 END) AS d FROM games WHERE white_id = ? OR black_id = ?").bind(id, id, id, id).first();
