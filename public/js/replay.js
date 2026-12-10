@@ -9,7 +9,7 @@
     j = { start: j.start || "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", moves: j.moves };
     let dlg = document.getElementById("replayDlg");
     if (!dlg) {
-      dlg = document.createElement("dialog"); dlg.id = "replayDlg"; dlg.className = "stu-dialog replay-dlg";
+      dlg = document.createElement("dialog"); dlg.id = "replayDlg"; dlg.className = "stu-dialog replay-dlg"; dlg.setAttribute("aria-labelledby", "replayTitle");
       dlg.innerHTML = '<div class="stu-head"><h2 id="replayTitle"></h2><button class="btn btn-ghost btn-sm" type="button" id="replayClose">Close</button></div><div class="replay-board" id="replayBoard"></div><p class="replay-move" id="replayMove"></p><div class="replay-nav"><button class="btn btn-ghost btn-sm" type="button" id="rpFirst">Start</button><button class="btn btn-ghost btn-sm" type="button" id="rpBack">Back</button><button class="btn btn-gold btn-sm" type="button" id="rpFwd">Forward</button><button class="btn btn-ghost btn-sm" type="button" id="rpLast">End</button></div>';
       document.body.appendChild(dlg);
       dlg.querySelector("#replayClose").onclick = () => dlg.close();
