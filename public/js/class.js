@@ -61,10 +61,10 @@
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     ws = new WebSocket(`${proto}//${location.host}/api/class/ws?room=${encodeURIComponent(room)}${auth}`);
     $("netState").textContent = "Connecting...";
-    ws.onopen = () => { $("netState").textContent = "Connected"; };
+    ws.onopen = () => { $("netState").textContent = "Connected"; $("netState").classList.add("ok"); };
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } onMsg(m); };
     ws.onclose = (e) => {
-      $("netState").textContent = "Reconnecting...";
+      $("netState").textContent = "Reconnecting..."; $("netState").classList.remove("ok");
       for (const id of [...peers.keys()]) dropPeer(id);
       if (leaving) return;
       if (e.code === 4001) { showLeft("The coach ended the class", "Thanks for coming!"); return studentWrap(); }

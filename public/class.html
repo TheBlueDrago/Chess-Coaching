@@ -20,7 +20,7 @@
 <body class="class-page">
   <!-- lobby: check camera and microphone before joining -->
   <section id="lobby" class="cl-lobby">
-    <a class="cl-brand" href="account.html">Royal Fork Chess Coaching</a>
+    <a class="cl-brand" href="account.html"><img class="brand-logo" src="logo.svg" width="32" height="32" alt=""><span>Royal Fork Chess Coaching</span></a>
     <div class="cl-lobby-card">
       <div class="cl-preview"><video id="preview" autoplay playsinline muted></video><span id="previewOff">Camera is off</span></div>
       <div class="cl-lobby-side">
@@ -41,7 +41,7 @@
   <!-- the class -->
   <section id="room" class="cl-room" hidden>
     <header class="cl-top">
-      <span class="cl-role" id="roleBadge"></span><b id="roomTitle">Class</b><span class="cl-timer" id="roomTimer"></span>
+      <span class="cl-role" id="roleBadge"></span><b id="roomTitle" class="cl-title">Class</b><span class="cl-timer" id="roomTimer"></span>
       <span class="cl-net" id="netState">Connecting...</span>
     </header>
     <div class="cl-banner" id="boBanner" hidden><span id="boBannerText"></span><button class="btn btn-ghost btn-sm" id="boHelp" type="button">Ask the coach for help</button></div>
@@ -67,11 +67,8 @@
           <p class="cl-note" id="boardNote"></p>
           <p class="cl-moves" id="bMoves" aria-label="Moves on the board"></p>
           <div class="cl-coachbar" id="coachBoardTools" hidden>
-            <button class="btn btn-ghost btn-sm" id="bStart" type="button">Start position</button>
-            <button class="btn btn-ghost btn-sm" id="bUndo" type="button" title="Back one move (Left arrow)">Back</button>
-            <button class="btn btn-ghost btn-sm" id="bFwd" type="button" title="Forward one move (Right arrow)" disabled>Forward</button>
-            <button class="btn btn-ghost btn-sm" id="bFlip" type="button">Flip</button>
-            <button class="btn btn-ghost btn-sm" id="bArrow" type="button" title="Tap two squares for an arrow, or one square twice for a circle">Arrow</button>
+            <div class="cl-seg"><button class="btn btn-ghost btn-sm" id="bStart" type="button">Start</button><button class="btn btn-ghost btn-sm" id="bUndo" type="button" title="Back one move (Left arrow)">Back</button><button class="btn btn-ghost btn-sm" id="bFwd" type="button" title="Forward one move (Right arrow)" disabled>Forward</button></div>
+            <div class="cl-seg"><button class="btn btn-ghost btn-sm" id="bFlip" type="button">Flip</button><button class="btn btn-ghost btn-sm" id="bArrow" type="button" title="Tap two squares for an arrow, or one square twice for a circle">Arrow</button></div>
             <select class="cl-lib" id="bLib" aria-label="Load a teaching position"><option value="">Positions...</option><optgroup label="Openings"><option value="o0">Italian Game</option><option value="o1">Ruy Lopez</option><option value="o2">Sicilian Defense</option><option value="o3">French Defense</option><option value="o4">Caro-Kann Defense</option><option value="o5">Queen&#39;s Gambit</option><option value="o6">London System</option><option value="o7">Scholar&#39;s Mate trap</option><option value="o8">Fried Liver Attack</option><option value="o9">Scandinavian Defense</option><option value="o10">King&#39;s Indian Defense</option></optgroup><optgroup label="Endgames and tactics"><option value="e0">King and queen vs king</option><option value="e1">King and rook vs king</option><option value="e2">Two rooks vs king</option><option value="e3">King and pawn: opposition</option><option value="e4">Lucena position</option><option value="e5">Philidor position</option><option value="e6">Back rank mate</option><option value="e7">Knight fork</option><option value="e8">Smothered mate (White to mate)</option></optgroup></select><button class="btn btn-ghost btn-sm" id="bFen" type="button" title="Paste a FEN or the moves of a game">Set position</button>
             <input id="bNote" placeholder="Note for the class" title="Shows under the board for everyone" maxlength="200">
             <p class="muted cl-small cl-tip">Tips: right-drag for an arrow, right-click a square for a circle (on a tablet, use Arrow). Left and Right arrow keys step through a game.</p>
@@ -133,7 +130,7 @@
       <button class="cl-btn" id="share" type="button"><span class="ico" aria-hidden="true"></span><span class="lbl">Share screen</span></button>
       <button class="cl-btn" id="hand" type="button"><span class="ico" aria-hidden="true"></span><span class="lbl">Raise hand</span></button>
       <button class="cl-btn" id="rename" type="button"><span class="ico" aria-hidden="true"></span><span class="lbl">Rename</span></button>
-      <button class="cl-btn cl-leave" id="leave" type="button"><span class="lbl">Leave</span></button>
+      <button class="cl-btn cl-leave" id="leave" type="button"><span class="ico" aria-hidden="true"></span><span class="lbl">Leave</span></button>
     </footer>
   </section>
 
