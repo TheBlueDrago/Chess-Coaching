@@ -133,6 +133,9 @@
     byId("sAge").value = saved.studentAge || (u && u.age) || "";
     byId("pName").value = saved.parentName || ""; byId("pPhone").value = saved.parentPhone || "";
     try { st.coaches = (await (await fetch("/api/teachers", { credentials: "same-origin" })).json()).teachers || []; } catch (e) { st.coaches = []; }
+    if (!st.teacher && u && st.coaches.length > 1) { // the coach from their last lesson
+      try { const prev = ((await api("/api/bookings")).bookings || []).filter((x) => x.teacher_id && x.status !== "canceled").pop(); if (prev && st.coaches.some((t) => t.id === prev.teacher_id)) st.teacher = prev.teacher_id; } catch (e) {}
+    }
     if (st.teacher && !st.coaches.some((t) => t.id === st.teacher)) st.teacher = 0;
     drawCoaches(); load();
   });
