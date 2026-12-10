@@ -528,7 +528,7 @@
   function setDrawing(on) { drawing = on; cv.classList.toggle("on", on); $("drawBtn").classList.toggle("active", on); $("drawBtn").textContent = on ? "Stop drawing" : "Draw"; $("drawColors").hidden = !on; }
   $("drawBtn").onclick = () => setDrawing(!drawing);
   $("drawColors").querySelectorAll("button").forEach((b) => { b.style.background = b.dataset.c; b.onclick = () => { pen = b.dataset.c; $("drawColors").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); }; });
-  $("drawClear").onclick = () => { strokes = []; redraw(); send({ t: "draw-clear" }); };
+  $("drawClear").onclick = () => { strokes = []; redraw(); send({ t: "draw-clear" }); if (bArrows.length) { bArrows = []; pushBoard(); } };
   function sizeCanvas() { const r = $("stageView").getBoundingClientRect(); const dpr = window.devicePixelRatio || 1; cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); redraw(); }
   function paint(s) {
     if (!s || !s.pts || s.pts.length < 2) return;
