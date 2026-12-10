@@ -61,7 +61,7 @@ function sock(url, cookie) {
   // the coach can let students move: the server checks each move
   St.send({ t: "bmove", uci: "e7e5" }); await sleep(300);
   ok(!C.last("board"), "a student cannot move pieces until the coach allows it");
-  C.send({ t: "move-who", who: "all" }); await sleep(250);
+  C.send({ t: "move-who", who: "all" }); for (let k = 0; k < 20 && !(St.last("move-who") && St.last("move-who").who === "all"); k++) await sleep(100);
   ok(St.last("move-who") && St.last("move-who").who === "all", "the student is told they can move");
   St.send({ t: "bmove", uci: "e7e4" }); await sleep(300);
   ok(!C.last("board"), "an illegal student move is refused");
