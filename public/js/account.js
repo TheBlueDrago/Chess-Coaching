@@ -82,7 +82,7 @@
       let extra = "";
       if (b.kind === "single" && b.status === "requested") extra = `<small class="pay-due">After the coach accepts, pay by ${fmt(b.payBy.date)}, ${fmtT(b.payBy.time)} CT.</small>`;
       if (b.canPay) extra = `<small class="pay-due">Pay by ${fmt(b.payBy.date)}, ${fmtT(b.payBy.time)} CT or the lesson is canceled.</small><button class="btn btn-gold btn-sm" data-pay="${b.id}">Pay ${money(b.price_cents)}</button>`;
-      if (b.joinable) extra += `<a class="btn btn-gold btn-sm" href="class.html?room=${b.room}">Join class now</a>`;
+      if (b.joinable && b.mode !== "offline") extra += `<a class="btn btn-gold btn-sm" href="class.html?room=${b.room}">Join class now</a>`;
       else if (["confirmed", "paid"].includes(b.status) && b.mode === "offline") extra += `<small class="muted">In person. The place is shared in the WhatsApp group.</small>${window.SITE && SITE.whatsapp ? `<a class="btn btn-ghost btn-sm" href="${SITE.whatsapp}" target="_blank" rel="noopener">Open the WhatsApp group</a>` : ""}`;
       else if (["confirmed", "paid"].includes(b.status)) extra += `<small class="muted">The Join class button shows here 15 minutes before the start. The class happens right on this website.</small>`;
       const ready = b.status === "paid" || (b.status === "confirmed" && b.kind !== "single");

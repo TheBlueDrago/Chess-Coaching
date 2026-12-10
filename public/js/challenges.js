@@ -86,7 +86,7 @@
     const [h, m] = up.time.split(":").map(Number), when = new Date(up.date + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
     const days = Math.round((Date.parse(up.date) - Date.parse(today)) / 864e5);
     box.innerHTML = `<div><p class="eyebrow">Next lesson</p><h2>${days === 0 ? "Today" : days === 1 ? "Tomorrow" : "In " + days + " days"}</h2><p>${when}, ${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"} CT${up.teacher ? " with " + esc(up.teacher) : ""}</p></div>`
-      + (up.joinable ? `<a class="btn btn-gold" href="class.html?room=${up.room}">Join class now</a>` : `<small class="muted">The Join button shows here 15 minutes before the start.</small>`) + planHTML;
+      + (up.mode === "offline" ? `<small class="muted">In person. The place is shared in the WhatsApp group.</small>${window.SITE && SITE.whatsapp ? `<a class="btn btn-ghost" href="${SITE.whatsapp}" target="_blank" rel="noopener">Open the WhatsApp group</a>` : ""}` : up.joinable ? `<a class="btn btn-gold" href="class.html?room=${up.room}">Join class now</a>` : `<small class="muted">The Join button shows here 15 minutes before the start.</small>`) + planHTML;
   }
 
   streak(); bots(); goals(); puzzle(); nextLesson();
