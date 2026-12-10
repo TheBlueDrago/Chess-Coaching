@@ -721,3 +721,7 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .pz-wrap .dp-result { top: 10px; transform: translateX(-50%); padding: 6px 18px; grid-auto-flow: column; align-items: baseline; gap: 8px; animation: pzIn .3s ease-out; }
 .pz-wrap .dp-result b { font-size: 1.05rem; }
 @keyframes pzIn { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translateX(-50%); } }
+.bot-bars { display: flex; gap: 3px; justify-content: center; margin-top: 8px; }
+.bot-bars i { width: 18px; height: 5px; border-radius: 2px; background: rgba(255,255,255,.14); }
+.bot-bars i.on { background: var(--gold, #c9973f); }
+.bot.locked .bot-bars i.on { background: rgba(201,151,63,.45); }

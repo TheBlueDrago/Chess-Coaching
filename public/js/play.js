@@ -19,8 +19,8 @@
   let color = "w", G = null;
   byId("pickBot").hidden = false;
   byId("bots").innerHTML = BOTS.map((b, i) => i < allowed
-    ? `<button class="bot${i === bot ? " on" : ""}" data-i="${i}">${pieceHTML(b.piece)}${b.name} bot<small>${b.note}</small></button>`
-    : `<a class="bot locked" href="account.html?join=starter" title="Members only">${pieceHTML(b.piece)}${b.name} bot<small>Members only</small></a>`).join("");
+    ? `<button class="bot${i === bot ? " on" : ""}" data-i="${i}">${pieceHTML(b.piece)}${b.name} bot<small>${b.note}</small><span class="bot-bars" aria-label="Strength ${i + 1} of 5">${[0, 1, 2, 3, 4].map((k) => `<i${k <= i ? " class=\"on\"" : ""}></i>`).join("")}</span></button>`
+    : `<a class="bot locked" href="account.html?join=starter" title="Members only">${pieceHTML(b.piece)}${b.name} bot<small>Members only</small><span class="bot-bars" aria-label="Strength ${i + 1} of 5">${[0, 1, 2, 3, 4].map((k) => `<i${k <= i ? " class=\"on\"" : ""}></i>`).join("")}</span></a>`).join("");
   if (allowed < 5) byId("bots").insertAdjacentHTML("afterend", `<p class="bot-free-note">Free account: you can play the Pawn and Knight bots. <a href="account.html?join=starter">Join Starter or Master</a> to play the Bishop, Rook and Queen bots.</p>`);
   byId("bots").querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { bot = +b.dataset.i; localStorage.setItem("rf-bot", bot); byId("bots").querySelectorAll(".bot").forEach((x) => x.classList.toggle("on", x === b)); }));
   byId("colorSeg").querySelectorAll("button").forEach((b) => (b.onclick = () => { color = b.dataset.c; byId("colorSeg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); }));
