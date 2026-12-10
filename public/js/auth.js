@@ -3,7 +3,7 @@
   const form = byId("loginForm") || byId("signupForm"), isSignup = form.id === "signupForm";
   const next = new URLSearchParams(location.search).get("next");
   const go = () => (location.href = next && /^[a-z0-9-]+\.html([?#].*)?$/i.test(next) ? next : "account.html");
-  const qs = new URLSearchParams(location.search), gErr = { off: "Google sign-in is not switched on yet. Please use your email for now.", expired: "That Google sign-in took too long. Please try again.", canceled: "Google sign-in was canceled.", error: "Google sign-in did not work. Please try again.", unverified: "Your Google email is not verified, so we could not use it." }[qs.get("google")];
+  const qs = new URLSearchParams(location.search), gErr = { closed: "This account has been closed. Please contact the coach if you think this is a mistake.", off: "Google sign-in is not switched on yet. Please use your email for now.", expired: "That Google sign-in took too long. Please try again.", canceled: "Google sign-in was canceled.", error: "Google sign-in did not work. Please try again.", unverified: "Your Google email is not verified, so we could not use it." }[qs.get("google")];
   if (gErr) byId("formErr").textContent = gErr;
   else if (qs.get("need")) { byId("formErr").textContent = "Please log in or create a free account to use that page."; byId("formErr").classList.add("need-note"); }
   const target = next && /^[a-z0-9-]+.html([?#].*)?$/i.test(next) ? "/" + next : "/account";

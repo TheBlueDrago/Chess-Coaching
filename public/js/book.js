@@ -17,7 +17,7 @@
     const box = byId("coachPick"), list = st.coaches;
     if (!list.length) { box.hidden = true; return; }
     if (list.length === 1) st.teacher = list[0].id;
-    box.innerHTML = `<p class="coach-q">Choose your coach</p><div class="coach-cards">` + list.map((t) => `<button type="button" role="radio" aria-checked="${t.id === st.teacher}" class="coach-card${t.id === st.teacher ? " on" : ""}" data-c="${t.id}"><b>${esc(t.name)}</b><small>${t.title ? esc(t.title) + " &middot; " : ""}${t.age ? "Age " + t.age : "Coach"}</small></button>`).join("") + `</div><a class="coach-more" href="coaches.html">Meet the coaches</a>`;
+    box.innerHTML = `<p class="coach-q">${list.length === 1 ? "Your coach" : "Choose your coach"}</p><div class="coach-cards">` + list.map((t) => `<button type="button" role="radio" aria-checked="${t.id === st.teacher}" class="coach-card${t.id === st.teacher ? " on" : ""}" data-c="${t.id}"><b>${esc(t.name)}</b><small>${t.title ? esc(t.title) + " &middot; " : ""}${t.age ? "Age " + t.age : "Coach"}</small></button>`).join("") + `</div><a class="coach-more" href="coaches.html">Meet the coaches</a>`;
     box.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { st.teacher = +b.dataset.c; st.day = null; st.time = null; drawCoaches(); load(); }));
   }
   function seg(id, key, attr) {

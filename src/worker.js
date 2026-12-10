@@ -129,8 +129,12 @@ function cookie(req, name) {
 async function currentUser(req, env) {
   const t = cookie(req, "rf_session");
   if (!t || !/^[a-f0-9]{64}$/.test(t)) return null;
-  return (await env.DB.prepare("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires > ?").bind(t, Date.now()).first()) || null;
+  const su = (await env.DB.prepare("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires > ?").bind(t, Date.now()).first()) || null;
+  if (su && await isBanned(env, su.email)) return null;
+  return su;
 }
+const BANNED = "This account has been closed. Please contact the coach if you think this is a mistake.";
+async function isBanned(env, email) { try { return !!(await env.DB.prepare("SELECT 1 FROM banned_emails WHERE email = ?").bind(String(email || "").toLowerCase()).first()); } catch (e) { return false; } }
 async function startSession(env, userId) {
   const token = randHex(32);
   await env.DB.prepare("INSERT INTO sessions (token, user_id, expires) VALUES (?, ?, ?)").bind(token, userId, Date.now() + SESSION_DAYS * 864e5).run();
@@ -291,6 +295,7 @@ async function googleCallback(req, env, url) {
   const info = await ir.json().catch(() => ({}));
   const email = cleanEmail(info.email);
   if (!ir.ok || !info.sub || !validEmail(email) || !(info.email_verified === true || info.email_verified === "true")) return fail("unverified");
+  if (await isBanned(env, email)) return fail("closed");
   let u = (await env.DB.prepare("SELECT id FROM users WHERE google_sub = ?").bind(String(info.sub)).first()) || (await env.DB.prepare("SELECT id FROM users WHERE email = ?").bind(email).first());
   if (u) await env.DB.prepare("UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL").bind(String(info.sub), u.id).run();
   else {
@@ -549,6 +554,7 @@ async function handle(req, env) {
       }
       if (route === "POST /api/signup") {
         const name = String(body.name || "").trim().slice(0, 80), email = cleanEmail(body.email), pass = String(body.password || "");
+        if (await isBanned(env, email)) return err(BANNED, 403);
         if (!name) return err("Please enter the student's name.");
         const age = Math.floor(+body.age || 0);
         if (!(age >= 1)) return err("Please enter the student's age.");
@@ -567,6 +573,7 @@ async function handle(req, env) {
         const email = cleanEmail(body.email), pass = String(body.password || "");
         const fails = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_fails WHERE email = ? AND ts > ?").bind(email, Date.now() - 15 * 60 * 1000).first();
         if (fails.n >= 8) return err("Too many tries. Please wait 15 minutes and try again.", 429);
+        if (await isBanned(env, email)) return err(BANNED, 403);
         const u = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
         if (u && !u.pass_hash) return err("This account signs in with Google. Use Continue with Google.", 401);
         const ok = u && safeEqual(await hashPass(pass, u.salt), u.pass_hash);
@@ -593,6 +600,7 @@ async function handle(req, env) {
         const email = cleanEmail(body.email), pass = String(body.password || "");
         if (!validEmail(email)) return err("Please enter a valid email.");
         if (pass.length < 8) return err("Your new password needs at least 8 characters.");
+        if (await isBanned(env, email)) return err(BANNED, 403);
         if (!env.RESEND_API_KEY && !env.TEST_EMAIL_CODE) return err("Resetting a password by email is not switched on yet. Please ask your coach for help.", 503);
         const u = await env.DB.prepare("SELECT * FROM users WHERE email = ?").bind(email).first();
         // no account: answer the same way, so this can't be used to find out who has one

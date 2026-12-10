@@ -741,3 +741,4 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .course ol li::before { content: counter(ls); flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 700 .74rem var(--sans, sans-serif); color: #1a1408; background: var(--gold, #c9973f); }
 .course .buy { margin-top: auto; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.08); }
 .course-meta span { white-space: nowrap; }
+.coach-profiles:has(> :only-child) { grid-template-columns: minmax(0, 640px); }

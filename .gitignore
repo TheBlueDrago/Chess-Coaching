@@ -3,3 +3,4 @@ node_modules/
 .dev.vars
 puzzles-raw*.json
 tactics-raw*.json
+backups/

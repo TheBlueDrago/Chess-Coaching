@@ -168,3 +168,8 @@ ALTER TABLE master_classes ADD COLUMN came TEXT;
 -- finished games against the bots (last 20 per student), for the coach to go over in a lesson, added 2026-12-09
 CREATE TABLE IF NOT EXISTS bot_games (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, bot TEXT, color TEXT, result TEXT, moves TEXT, ended_at TEXT);
 CREATE INDEX IF NOT EXISTS bot_games_user ON bot_games (user_id, id);
+
+-- emails that may not sign up or sign in (owner's ban list)
+CREATE TABLE IF NOT EXISTS banned_emails (email TEXT PRIMARY KEY, created_at TEXT NOT NULL);
+-- deleted accounts kept so the owner can bring them back
+CREATE TABLE IF NOT EXISTS archived_accounts (email TEXT NOT NULL, data TEXT NOT NULL, archived_at TEXT NOT NULL);

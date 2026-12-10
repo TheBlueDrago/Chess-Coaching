@@ -365,3 +365,4 @@ details p { color: var(--muted); padding-bottom: 12px; }
 .about-card p { color: #cdbfa9 !important; }
 .duo-btn { margin-top: 16px; }
 .duo-badges svg { width: 46px; height: 46px; color: var(--ink); fill: currentColor; }
+.duo-age { margin: 6px 0 10px !important; color: var(--gold-2, #e3b75a) !important; font-weight: 600; }
