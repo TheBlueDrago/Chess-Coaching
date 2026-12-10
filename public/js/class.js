@@ -344,6 +344,11 @@
     const d = document.createElement("p"); d.className = "cl-msg" + (l.role === "coach" ? " coach" : "");
     if (me && me.role !== "coach" && (l.group || 0) !== (me.group || 0)) return;
     d.innerHTML = `${l.group && me && me.role === "coach" ? '<i class="cl-room-tag">Room ' + l.group + "</i> " : ""}<b>${esc(l.from)}${l.role === "coach" && l.from !== "Coach" ? " (coach)" : ""}</b> ${esc(l.text)}`;
+    if (me && me.role === "coach" && l.role !== "coach" && /^My idea: /.test(l.text) && window.rfLoadGame) {
+      const line = l.text.slice(9), btn = document.createElement("button"); btn.type = "button"; btn.className = "link-btn"; btn.textContent = " Load it";
+      btn.onclick = () => { if (!window.rfLoadGame(line, l.from + "'s idea")) toast("That line starts from another position, so it can't be loaded."); };
+      d.appendChild(btn);
+    }
     $("chatLog").appendChild(d); $("chatLog").scrollTop = $("chatLog").scrollHeight;
     if (live && l.from !== (me && me.name)) { const r = $("chatLog").getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight || !r.height) toast(l.from + ": " + (l.text.length > 80 ? l.text.slice(0, 80) + "..." : l.text), 3500); }
   }
@@ -356,13 +361,15 @@
   let trying = false, classBoard = null, tryStart = null;
   function setTrying(on) {
     trying = on; $("tryBtn").textContent = on ? "Back to the class board" : "Try moves"; $("tryBtn").classList.toggle("btn-gold", on); $("tryBtn").classList.toggle("btn-ghost", !on);
-    $("sharedBoard").classList.toggle("trying", on);
+    $("sharedBoard").classList.toggle("trying", on); $("shareIdea").hidden = true;
     if (on) { tryStart = { s: bs, sans: bSans.slice() }; board.lock(false); $("boardNote").textContent = "Only you see these moves. The class board is waiting."; }
     else if (classBoard) showBoard(classBoard); else { bs = tryStart.s; bSans = tryStart.sans; board.set(bs, { last: [] }); board.lock(!canMove()); drawMoves(); }
   }
   $("tryBtn").onclick = () => setTrying(!trying);
+  // the student puts the line they tried in the chat; the coach can load it on the class board
+  $("shareIdea").onclick = () => { const t = $("bMoves").textContent.trim(); if (!t) return; send({ t: "chat", text: ("My idea: " + t).slice(0, 480) }); $("shareIdea").hidden = true; toast("Sent to the chat."); };
   function studentMove(m) { // the server checks it and sends the board to everyone
-    if (trying) { bSans.push(Chess.san(bs, m)); bs = Chess.make(bs, m); board.set(bs, { last: [m.from, m.to] }); board.lock(false); drawMoves(); return; }
+    if (trying) { bSans.push(Chess.san(bs, m)); bs = Chess.make(bs, m); board.set(bs, { last: [m.from, m.to] }); board.lock(false); drawMoves(); $("shareIdea").hidden = bSans.length <= tryStart.sans.length; return; }
     bSans.push(Chess.san(bs, m)); bs = Chess.make(bs, m); board.set(bs, { last: [m.from, m.to] }); board.lock(true); drawMoves();
     send({ t: "bmove", uci: uci(m) });
   }
