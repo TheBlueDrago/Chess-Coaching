@@ -91,6 +91,11 @@
       : `<p class="eyebrow">Next class</p><h2>Nothing booked yet</h2><p class="muted">Accepted classes show up here. Share your booking page so students can pick a weekend day.</p>`;
     byId("reqList").innerHTML = req.length ? req.map((b) => `<div class="req"><div><b>${esc(b.student_name || b.name)}</b>${b.student_age ? ` <small class="muted" style="display:inline">(age ${b.student_age})</small>` : ""}<small>${longDay(b.date)}, ${fmtT(b.time)} CT. ${b.len === 60 ? "1 hour" : "30 min"} ${b.mode === "offline" ? "in person" : "online"}. ${kindTxt(b)}.${b.level ? " Level: " + esc(b.level) + "." : ""}${b.notes ? " " + esc(b.notes) : ""}</small></div><div class="inline-form">${actions(b)}</div></div>`).join("")
       : `<p class="muted">No new requests.${noPlan.length ? "" : " You are all caught up."}</p>`;
+    { // homework past its due date and not finished
+      const todayCT = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
+      const late = (D.homework || []).filter((h) => h.due && !h.done && h.due < todayCT);
+      if (late.length) byId("reqList").insertAdjacentHTML("beforeend", `<div class="req plan-todo"><div><b>${late.length} homework${late.length === 1 ? " is" : "s are"} past due</b><small>${late.slice(0, 4).map((h) => esc(h.name) + ": " + esc(h.title) + ", " + h.answered + " of " + h.total + " done").join("; ")}${late.length > 4 ? "; ..." : ""}</small></div><div class="inline-form"><button class="btn btn-ghost btn-sm" type="button" data-go-hw>See homework</button></div></div>`);
+    }
     if (noPlan.length) byId("reqList").insertAdjacentHTML("beforeend", `<div class="req plan-todo"><div><b>${noPlan.length} finished lesson${noPlan.length === 1 ? "" : "s"} without a practice plan</b><small>${noPlan.slice(0, 4).map((b) => esc(b.student_name || b.name) + ", " + longDay(b.date)).join("; ")}${noPlan.length > 4 ? "; ..." : ""}</small></div><div class="inline-form"><button class="btn btn-gold btn-sm" data-plan-go="${noPlan[0].id}">Write plan</button></div></div>`);
     [byId("reqList"), byId("nextCard")].forEach((box) => box.querySelectorAll("[data-plan-go]").forEach((x) => (x.onclick = () => { const pb = byId("bkTable").querySelector(`[data-plan="${x.dataset.planGo}"]`); if (!pb) return; if (!(pb.closest("tr").nextElementSibling || {}).classList?.contains("plan-row")) pb.click(); pb.closest("tr").scrollIntoView({ block: "center", behavior: "smooth" }); })));
     wire(byId("nextCard")); wire(byId("reqList"));
@@ -319,6 +324,7 @@
       ${(d.botGames || []).length ? "<h3>Recent bot games</h3><ul class=\"stu-list\">" + d.botGames.map((g, i) => `<li>${esc(g.bot)} bot, ${g.color === "w" ? "as White" : "as Black"} <small>${day(g.ended_at)}, ${g.length} moves</small> <b>${esc(g.result)}</b> <button class="link-btn" type="button" data-rp="b${i}">Replay</button></li>`).join("") + "</ul>" : ""}
       ${d.tests.length > 1 ? "<h3>Assessments</h3><ul class=\"stu-list\">" + d.tests.map((t) => `<li>${esc(t.month)} <b>${esc(t.level)}</b></li>`).join("") + "</ul>" : ""}`;
   }
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-go-hw]")) byId("secHw").scrollIntoView({ behavior: "smooth" }); });
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-student]"); if (b && !b.closest("#userTable")) openStudent(+b.dataset.student); });
   document.addEventListener("click", (e) => {
     if (!e.target.closest("#stuHw")) return;
