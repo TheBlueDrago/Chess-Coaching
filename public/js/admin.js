@@ -289,7 +289,9 @@
   let stuGames = null; // the open student's games, for Replay
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-rp]"); if (!b || !stuGames || !window.rfReplay) return;
-    const k = b.dataset.rp, g = k[0] === "m" ? stuGames.memberGames[+k.slice(1)] : stuGames.botGames[+k.slice(1)]; if (!g) return;
+    const k = b.dataset.rp;
+    if (k[0] === "l") { const l = stuGames.lessons[+k.slice(1)]; if (l && l.board) window.rfReplay(l.board, "From the board in class"); return; }
+    const g = k[0] === "m" ? stuGames.memberGames[+k.slice(1)] : stuGames.botGames[+k.slice(1)]; if (!g) return;
     window.rfReplay({ moves: g.moves.split(" ") }, k[0] === "m" ? `${g.white} vs ${g.black}` : `${stuGames.student.name} vs the ${g.bot} bot`, g.color === "b");
   });
   async function openStudent(id) {
@@ -309,7 +311,7 @@
       <textarea class="stu-notes" id="stuNotes" maxlength="4000" rows="4" placeholder="Strengths, habits to fix, openings they play, anything to remember for the next lesson">${esc(u.coach_notes || "")}</textarea>
       <p class="stu-actions"><button class="btn btn-ghost btn-sm" type="button" id="stuNotesSave" data-id="${u.id}">Save notes</button> <span class="muted" id="stuNotesMsg"></span></p>
       <h3>Lessons and practice plans</h3>
-      ${d.lessons.length ? d.lessons.map((l) => `<div class="stu-lesson"><div><b>${day(l.date)}</b> <small>${esc(l.time)} CT, ${l.len} min ${esc(l.mode)}, ${esc(l.status)}${l.teacher ? ", " + esc(l.teacher) : ""}${l.student_name && l.student_name !== u.name ? ", for " + esc(l.student_name) : ""}</small></div>${l.notes ? `<p class="stu-note">Family: ${esc(l.notes)}</p>` : ""}${l.plan ? `<p class="stu-plan">${esc(l.plan)}</p>` : ""}${boardLine(l.board) ? `<p class="stu-note">Board: ${esc(boardLine(l.board).text)}</p>` : ""}</div>`).join("") : '<p class="muted">No lessons yet.</p>'}
+      ${d.lessons.length ? d.lessons.map((l, li) => `<div class="stu-lesson"><div><b>${day(l.date)}</b> <small>${esc(l.time)} CT, ${l.len} min ${esc(l.mode)}, ${esc(l.status)}${l.teacher ? ", " + esc(l.teacher) : ""}${l.student_name && l.student_name !== u.name ? ", for " + esc(l.student_name) : ""}</small></div>${l.notes ? `<p class="stu-note">Family: ${esc(l.notes)}</p>` : ""}${l.plan ? `<p class="stu-plan">${esc(l.plan)}</p>` : ""}${boardLine(l.board) ? `<p class="stu-note">Board: ${esc(boardLine(l.board).text)}${/"start":"[^"]/.test(l.board) ? ` <button class="link-btn" type="button" data-rp="l${li}">Replay</button>` : ""}</p>` : ""}</div>`).join("") : '<p class="muted">No lessons yet.</p>'}
       <h3>Homework</h3>
       ${d.homework.length ? '<ul class="stu-list">' + d.homework.map((a) => `<li>${esc(a.title || "Homework")} <small>${day(a.created_at)}</small> <b>${a.score || 0} / ${a.total}</b>${a.done_at ? "" : " <small>(not finished)</small>"}</li>`).join("") + "</ul>" : '<p class="muted">No homework yet.</p>'}
       ${d.quizzes.length ? "<h3>Class quizzes</h3><ul class=\"stu-list\">" + d.quizzes.map((q) => `<li>${esc(q.title || "Quiz")} <small>${day(q.at)}</small> <b>${q.score} / ${q.total}</b></li>`).join("") + "</ul>" : ""}
