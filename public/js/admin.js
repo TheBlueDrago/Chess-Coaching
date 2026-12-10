@@ -116,7 +116,7 @@
     const b = D.bookings.find((x) => x.id === id), el = byId("classDetail");
     el.hidden = false;
     el.innerHTML = `<div class="cd-head"><div><p class="eyebrow">${stTxt(b)}</p><h3>${longDay(b.date)}, ${fmtT(b.time)} CT</h3></div><button class="link-btn" id="cdClose">Close</button></div>
-      <dl class="cd"><dt>Student</dt><dd>${esc(b.name)}<br><small>${esc(b.email)}</small></dd><dt>Lesson</dt><dd>${b.len === 60 ? "1 hour" : "30 minutes"}, ${b.mode === "offline" ? "in person" : "online"}</dd><dt>Type</dt><dd>${kindTxt(b)}</dd>${b.level ? `<dt>Level</dt><dd>${esc(b.level)}</dd>` : ""}
+      <dl class="cd"><dt>Student</dt><dd><button class="link-btn stu-open" data-student="${b.user_id}">${esc(b.student_name || b.name)}</button>${b.student_name && b.student_name !== b.name ? ` <small>(account: ${esc(b.name)})</small>` : ""}<br><small>${esc(b.email)}</small></dd><dt>Lesson</dt><dd>${b.len === 60 ? "1 hour" : "30 minutes"}, ${b.mode === "offline" ? "in person" : "online"}</dd><dt>Type</dt><dd>${kindTxt(b)}</dd>${b.level ? `<dt>Level</dt><dd>${esc(b.level)}</dd>` : ""}
       ${b.payBy && ["requested", "confirmed"].includes(b.status) ? `<dt>Pay by</dt><dd>${longDay(b.payBy.date)}, ${fmtT(b.payBy.time)} CT</dd>` : ""}${b.notes ? `<dt>Notes</dt><dd>${esc(b.notes)}</dd>` : ""}</dl>
       <div class="inline-form">${actions(b)}</div>`;
     wire(el); byId("cdClose").onclick = () => (el.hidden = true);
