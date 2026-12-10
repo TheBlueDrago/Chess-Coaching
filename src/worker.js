@@ -467,7 +467,8 @@ async function handle(req, env) {
         const games = (await env.DB.prepare("SELECT white_id, white_name, black_name, tc, result, reason, moves, ended_at FROM games WHERE (white_id = ? OR black_id = ?) AND moves != '' ORDER BY ended_at DESC LIMIT 5").bind(b.user_id, b.user_id).all()).results
           .map((g) => ({ white: g.white_name, black: g.black_name, tc: g.tc, result: g.result, reason: g.reason, moves: g.moves, at: g.ended_at, color: g.white_id === b.user_id ? "w" : "b" }));
         const botGames = (await env.DB.prepare("SELECT bot, color, result, moves, ended_at FROM bot_games WHERE user_id = ? ORDER BY id DESC LIMIT 5").bind(b.user_id).all()).results;
-        return json({ games, botGames, coachNotes: (u && u.coach_notes) || "", student: b.student_name || (u && u.name), age: b.student_age, level: b.level, notes: b.notes || "", plan: b.plan || "", lastPlan: last ? last.plan : "", lastDate: last ? last.date : null, lessonsDone: done.n, puzzleRating: u && u.puzzle_rating, gameRating: u && u.pvp_rating, status: b.status });
+        const homework = (await env.DB.prepare("SELECT title, total, score, done_at, created_at FROM assignments WHERE user_id = ? ORDER BY created_at DESC LIMIT 3").bind(b.user_id).all()).results;
+        return json({ games, botGames, homework, coachNotes: (u && u.coach_notes) || "", student: b.student_name || (u && u.name), age: b.student_age, level: b.level, notes: b.notes || "", plan: b.plan || "", lastPlan: last ? last.plan : "", lastDate: last ? last.date : null, lessonsDone: done.n, puzzleRating: u && u.puzzle_rating, gameRating: u && u.pvp_rating, status: b.status });
       }
       if (route === "GET /api/class/info") {
         const r = await classWho(req, env, url, user);

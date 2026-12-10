@@ -585,6 +585,10 @@
         (j.notes ? `<p class="cl-lesson-note"><small>Note from the family</small>${esc(j.notes)}</p>` : "") +
         (j.lastPlan ? `<p class="cl-lesson-note"><small>Last plan${j.lastDate ? " (" + fmtD(j.lastDate) + ")" : ""}</small>${esc(j.lastPlan)}</p>` : "") +
 "";
+      if (j.homework && j.homework.length) {
+        $("lessonInfo").insertAdjacentHTML("beforeend", '<p class="cl-lesson-note"><small>Recent homework</small></p><ul class="cl-games">' + j.homework.map((h) =>
+          `<li>${esc(h.title || "Homework")} <small>${h.score || 0} of ${h.total} solved${h.done_at ? "" : ", not finished"}</small></li>`).join("") + "</ul>");
+      }
       if (j.games && j.games.length) {
         $("lessonInfo").insertAdjacentHTML("beforeend", '<p class="cl-lesson-note"><small>Recent games against members</small></p><ul class="cl-games">' + j.games.map((g, i) => {
           const res = g.result === "1/2-1/2" ? "draw" : (g.result === "1-0") === (g.color === "w") ? "won" : "lost";
