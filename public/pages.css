@@ -725,3 +725,12 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .bot-bars i { width: 18px; height: 5px; border-radius: 2px; background: rgba(255,255,255,.14); }
 .bot-bars i.on { background: var(--gold, #c9973f); }
 .bot.locked .bot-bars i.on { background: rgba(201,151,63,.45); }
+/* today's goals: rows instead of underlined links */
+.goals { gap: 6px; margin-top: 4px; }
+.goals li { padding: 9px 10px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); }
+.goals a { text-decoration: none; flex: 1; font-weight: 500; }
+.goals li:not(.ok):hover { border-color: rgba(201,151,63,.45); background: rgba(201,151,63,.08); }
+.goals li:not(.ok)::after { content: ""; width: 7px; height: 7px; border-right: 2px solid var(--gold, #c9973f); border-top: 2px solid var(--gold, #c9973f); transform: rotate(45deg); flex: none; margin-right: 4px; opacity: .7; }
+.goals li.ok { background: rgba(201,151,63,.06); }
+.goals li:has(a) { cursor: pointer; }
+.goals li:not(.ok) .tick { border-color: rgba(255,255,255,.28); }

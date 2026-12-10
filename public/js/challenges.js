@@ -76,6 +76,7 @@
     ].filter(Boolean);
     const n = list.filter((g) => g[0]).length;
     byId("goalFill").style.width = Math.round((n / list.length) * 100) + "%";
+    byId("goalList").onclick = (e) => { const li = e.target.closest("li"), l = li && li.querySelector("a"); if (l && e.target !== l) l.click(); };
     byId("goalList").innerHTML = list.map(([ok, t, h]) => `<li class="${ok ? "ok" : ""}"><span class="tick" aria-hidden="true"></span>${ok ? t : `<a href="${h}">${t}</a>`}</li>`).join("") + (n === list.length ? `<li class="all-done">All done for today. Great work!</li>` : "");
   }
 
