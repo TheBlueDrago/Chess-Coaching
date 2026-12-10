@@ -96,7 +96,7 @@ export class ClassRoom {
       // ----- coach only -----
       case "board": {
         if (!coach) break;
-        st.board = { fen: String(m.fen || "").slice(0, 120), last: Array.isArray(m.last) ? m.last.slice(0, 2) : [], flip: !!m.flip, arrows: Array.isArray(m.arrows) ? m.arrows.slice(0, 12) : [], note: String(m.note || "").slice(0, 200), by: null, moves: (Array.isArray(m.moves) ? m.moves : []).slice(-300).map((x) => String(x).slice(0, 10)) };
+        st.board = { fen: String(m.fen || "").slice(0, 120), last: Array.isArray(m.last) ? m.last.slice(0, 2) : [], flip: !!m.flip, arrows: (Array.isArray(m.arrows) ? m.arrows : []).filter((a) => Array.isArray(a) && a.length === 2 && /^[a-h][1-8]$/.test(a[0]) && /^[a-h][1-8]$/.test(a[1])).slice(0, 16).map((a) => [a[0], a[1]]), note: String(m.note || "").slice(0, 200), by: null, moves: (Array.isArray(m.moves) ? m.moves : []).slice(-300).map((x) => String(x).slice(0, 10)) };
         if (!st.board.moves.length) st.boardStart = st.board.fen;
         await this.save();
         this.broadcast({ t: "board", board: st.board }, me.id);

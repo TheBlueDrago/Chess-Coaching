@@ -54,6 +54,8 @@ function sock(url, cookie) {
   ok(C.last("signal") && C.last("signal").data.sdp.type === "offer", "video call setup reaches the coach");
   C.send({ t: "board", fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", last: ["e2", "e4"], note: "The center" }); await sleep(300);
   ok(St.last("board") && St.last("board").board.note === "The center", "the student sees the coach's board");
+  C.send({ t: "board", fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", note: "The center", arrows: [["g1", "f3"], ["d5", "d5"], ["z9", "a1"], "bad"] }); await sleep(300);
+  ok(JSON.stringify(St.last("board").board.arrows) === JSON.stringify([["g1", "f3"], ["d5", "d5"]]), "the coach's arrows reach the student, and bad ones are dropped");
   St.send({ t: "board", fen: "8/8/8/8/8/8/8/8 w - - 0 1" }); await sleep(300);
   ok(!C.last("board"), "students can't move the shared board");
   // the coach can let students move: the server checks each move

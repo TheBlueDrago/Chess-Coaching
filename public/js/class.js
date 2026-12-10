@@ -109,7 +109,7 @@
       case "draw": strokes.push(m.stroke); paint(m.stroke); break;
       case "draw-clear": strokes = []; redraw(); break;
       case "draw-who": drawWho = m.who; drawPerm(); break;
-      case "move-who": moveWho = m.who; moveColor = m.color || ""; drawPerm(); if (bs) { board.set(bs, { flip: myFlip() }); board.lock(!canMove()); } break;
+      case "move-who": moveWho = m.who; moveColor = m.color || ""; drawPerm(); if (bs) { board.set(bs, { flip: myFlip() }); board.lock(!canMove()); drawArrows(); } break;
       case "ask": askPopup(m.what); break;
       case "muted": if (local.mic) { setMic(false); toast("The coach muted you. Unmute when you want to talk."); } break;
       case "camoff": if (local.cam) { setCam(false); toast("The coach turned off your video. Turn it back on when you want."); } break;
@@ -351,7 +351,7 @@
 
   /* ---------- the shared board (the coach moves, everyone sees) ---------- */
   const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-  let bs = Chess.fromFEN(START), bHist = [], bLast = [], bSans = [], ahead = [], bFlip = false, answerMode = null;
+  let bs = Chess.fromFEN(START), bHist = [], bLast = [], bSans = [], ahead = [], bArrows = [], arrowFen = "", bFlip = false, answerMode = null;
   const board = Board($("sharedBoard"), { side: () => (me && me.role !== "coach" && moveColor && !trying ? moveColor : bs.turn), onMove: (m) => (me && me.role === "coach" ? coachMove(m) : studentMove(m)) });
   let trying = false, classBoard = null, tryStart = null;
   function setTrying(on) {
@@ -374,7 +374,18 @@
     bSans.forEach((m, k) => { const c = k % 2 === 0 ? first : other(first); if (c === "w") out += `<b>${n}.</b> `; else if (k === 0) out += `<b>${n}...</b> `; out += esc(m) + " "; if (c === "b") n++; });
     $("bMoves").innerHTML = out.trim();
   }
-  function pushBoard() { if ($("bFwd")) $("bFwd").disabled = !ahead.length; if (me && me.role === "coach") $("boardNote").textContent = $("bNote").value; if (me && me.role === "coach") send({ t: "board", fen: Chess.toFEN(bs), last: bLast, flip: bFlip, note: $("bNote").value, moves: bSans }); drawMoves(); }
+  function drawArrows() {
+    const flipped = me && me.role === "coach" ? bFlip : myFlip();
+    const xy = (n) => { const f = "abcdefgh".indexOf(n[0]), r = +n[1] - 1; return flipped ? [7 - f + 0.5, r + 0.5] : [f + 0.5, 7 - r + 0.5]; };
+    $("arrowShapes").innerHTML = bArrows.map(([a, b]) => {
+      const [x1, y1] = xy(a), [x2, y2] = xy(b);
+      if (a === b) return `<circle cx="${x1}" cy="${y1}" r=".44" fill="none" stroke="rgba(94,194,122,.85)" stroke-width=".07"/>`;
+      const len = Math.hypot(x2 - x1, y2 - y1), ex = x2 - ((x2 - x1) / len) * 0.3, ey = y2 - ((y2 - y1) / len) * 0.3;
+      return `<line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="rgba(94,194,122,.85)" stroke-width=".16" stroke-linecap="round" marker-end="url(#arrowHead)"/>`;
+    }).join("");
+  }
+  function pushBoard() {
+    const fenNow = Chess.toFEN(bs); if (fenNow !== arrowFen) { if (arrowFen) bArrows = []; arrowFen = fenNow; } drawArrows(); if ($("bFwd")) $("bFwd").disabled = !ahead.length; if (me && me.role === "coach") $("boardNote").textContent = $("bNote").value; if (me && me.role === "coach") send({ t: "board", fen: Chess.toFEN(bs), last: bLast, flip: bFlip, note: $("bNote").value, moves: bSans, arrows: bArrows }); drawMoves(); }
   function coachMove(m) {
     if (answerMode) return finishQuizFromBoard(m);
     if (ahead.length && Chess.san(bs, m) === ahead[0]) ahead.shift(); else ahead = [];
@@ -384,6 +395,7 @@
   function showBoard(b) {
     classBoard = b;
     if (trying) return; // shown when the student goes back to the class board
+    bArrows = Array.isArray(b.arrows) ? b.arrows : []; arrowFen = b.fen || "";
     if (me && me.role === "coach" && b.by) { bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); ahead = []; }
     try { bs = Chess.fromFEN(b.fen); } catch (e) { return; }
     if (me && me.role === "coach") bLast = b.last || [];
@@ -391,10 +403,23 @@
     bFlip = !!b.flip;
     const sq = (n) => "abcdefgh".indexOf(n[0]) + (8 - +n[1]) * 8;
     board.set(bs, { last: (b.last || []).length === 2 ? b.last.map(sq) : [], flip: myFlip() });
-    board.lock(!canMove());
+    board.lock(!canMove()); drawArrows();
     $("boardNote").textContent = (b.by && !(me && b.by === me.name) ? b.by + " moved. " : "") + (b.note || "");
     if (me && me.role === "coach") $("bNote").value = b.note || "";
   }
+  // the coach draws arrows (right-drag) and circles (right-click) that everyone sees
+  let arrowFrom = null;
+  const sqName = (e) => { const t = document.elementFromPoint(e.clientX, e.clientY), b = t && t.closest && t.closest("#sharedBoard .sq"); return b ? Chess.name(b._i) : null; };
+  $("sharedBoard").addEventListener("contextmenu", (e) => { if (me && me.role === "coach") e.preventDefault(); });
+  $("sharedBoard").addEventListener("pointerdown", (e) => { if (e.button === 2 && me && me.role === "coach") arrowFrom = sqName(e); });
+  window.addEventListener("pointerup", (e) => {
+    if (e.button !== 2 || !arrowFrom) return;
+    const to = sqName(e), from = arrowFrom; arrowFrom = null; if (!to) return;
+    const k = bArrows.findIndex((x) => x[0] === from && x[1] === to);
+    if (k >= 0) bArrows.splice(k, 1); else bArrows.push([from, to]);
+    if (bArrows.length > 16) bArrows.shift();
+    arrowFen = Chess.toFEN(bs); pushBoard();
+  });
   $("bStart").onclick = () => { bHist.push({ s: bs, last: bLast, sans: bSans.slice() }); bs = Chess.fromFEN(START); bLast = []; bSans = []; ahead = []; board.set(bs, { last: [] }); board.lock(false); pushBoard(); };
   function stepBack() {
     const h = bHist.pop(); if (!h) return;
