@@ -6,7 +6,7 @@
   if (open) return reader(open);
   let data;
   try { data = await api("/api/courses"); } catch (e) { byId("courseList").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
-  byId("courseList").innerHTML = data.courses.map((c) => `<article class="panel course"><h2>${esc(c.title)}</h2><p>${esc(c.desc)}</p><div class="course-meta"><span>${c.lessons.length} lessons</span><span>A video and a quiz in every lesson</span>${c.puzzles ? `<span>${c.puzzles} puzzles, every one checked by the engine</span>` : ""}${c.lines ? `<span>${c.lines} openings step by step, with a quiz</span>` : ""}</div>
+  byId("courseList").innerHTML = data.courses.map((c) => `<article class="panel course"><h2>${esc(c.title)}</h2><p>${esc(c.desc)}</p><div class="course-meta"><span>${c.lessons.length} lessons</span><span>A video and a quiz in every lesson</span>${c.puzzles ? `<span>${c.puzzles} puzzles, every one checked by the engine</span>` : ""}${c.lines ? `<span>${c.lines} lines to step through, with a quiz</span>` : ""}</div>
     <ol>${c.lessons.map((l) => `<li>${esc(l)}</li>`).join("")}</ol>
     <div class="buy">${c.owned ? `<span class="muted">${c.included ? "Included with Master" : "You own this course"}</span><a class="btn btn-gold" href="courses.html?c=${c.id}">Open course</a>`
       : `<a class="btn btn-ghost" href="courses.html?c=${c.id}">Try lesson 1 free</a><b>${c.price < c.fullPrice ? `<s>${money(c.fullPrice)}</s>` : ""}${money(c.price)}</b>${data.loggedIn ? `<button class="btn btn-gold" data-buy="${c.id}">Buy course</button>` : `<a class="btn btn-gold" href="signup.html?next=courses.html">Sign up to buy</a>`}`}</div></article>`).join("");
