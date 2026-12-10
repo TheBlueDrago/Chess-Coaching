@@ -679,7 +679,10 @@
     el.textContent = now < start - 3600000 ? `Starts ${fmtD(info.date)}, ${fmtT(info.time)} CT` : now < start ? `Starts in ${mm(start - now)}` : now < end ? `${mm(end - now)} left` : `Over time by ${Math.ceil((now - end) / 60000)} min`;
     el.classList.toggle("soon", now >= start && end - now <= 5 * 60000); // the last 5 minutes stand out
     el.classList.toggle("over", now >= end);
+    // one reminder for the coach of a lesson, 5 minutes before the end
+    if (!soonSaid && me && me.role === "coach" && /^bd+$/.test(room) && now >= start && end - now <= 5 * 60000 && end - now > 0) { soonSaid = true; toast("5 minutes left. A good time to write the practice plan in This lesson.", 9000); }
   }, 1000);
+  let soonSaid = false;
 
   /* ---------- go ---------- */
   if (!room) { $("clTitle").textContent = "No class picked"; const j = $("joinBtn"); j.outerHTML = `<a class="btn btn-gold btn-lg" href="account.html">Go to my dashboard</a>`; $("clWhen").textContent = "Open your class from your dashboard when it starts."; document.querySelector(".cl-toggles").hidden = true; document.querySelector(".cl-lobby-side .cl-small").hidden = true; return; }
