@@ -59,12 +59,22 @@
     if (st) { end(st); return true; }
     return false;
   }
+  // your recent games, with Replay
+  async function myGames() {
+    let j; try { j = await api("/api/bots/games"); } catch (e) { return; }
+    const list = (j && j.games) || []; byId("myGames").hidden = !list.length; if (!list.length) return;
+    const when = (t) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const said = { won: "You won", lost: "You lost", draw: "Draw", resigned: "You resigned" };
+    byId("myGamesList").innerHTML = list.map((g, i) => `<li><span><b>${esc(g.bot)} bot</b> <small>${g.color === "w" ? "you had White" : "you had Black"}, ${when(g.ended_at)}, ${g.moves.split(" ").length} moves</small></span><span class="mg-res ${esc(g.result)}">${said[g.result] || ""}</span><button class="btn btn-ghost btn-sm" type="button" data-mg="${i}">Replay</button></li>`).join("");
+    byId("myGamesList").querySelectorAll("[data-mg]").forEach((b) => (b.onclick = () => { const g = list[+b.dataset.mg]; window.rfReplay({ moves: g.moves.split(" ") }, `You vs the ${g.bot} bot`, g.color === "b"); }));
+  }
+  myGames();
   function end(st, resigned) {
     G.over = true; board.lock(true);
     // keep the game with the account, so the coach can go over it in a lesson
     if (G.sans.length >= 4) {
       const result = resigned ? "resigned" : st && st.kind === "checkmate" ? (st.winner === G.you ? "won" : "lost") : "draw";
-      fetch("/api/bots/game", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ bot: BOTS[bot].name, color: G.you, result, moves: G.sans.join(" ") }) }).catch(() => {});
+      fetch("/api/bots/game", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ bot: BOTS[bot].name, color: G.you, result, moves: G.sans.join(" ") }) }).then(myGames, () => {});
     }
     // the dashboard ladder and goals: a game played today, and which bots you have beaten
     const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());

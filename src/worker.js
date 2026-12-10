@@ -878,6 +878,10 @@ async function handle(req, env) {
         ]);
         return json({ ok: true });
       }
+      if (route === "GET /api/bots/games") { // your own recent bot games, to replay
+        const u = need();
+        return json({ games: (await env.DB.prepare("SELECT id, bot, color, result, moves, ended_at FROM bot_games WHERE user_id = ? ORDER BY id DESC LIMIT 10").bind(u.id).all()).results });
+      }
       if (route === "GET /api/bots") {
         const u = need();
         return json({ ok: true, allowed: planActive(u) ? 5 : FREE_BOTS });

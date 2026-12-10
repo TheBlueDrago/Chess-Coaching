@@ -651,3 +651,9 @@ details.lv-notes p { color: var(--muted-light); padding-bottom: 4px; }
 .replay-move { text-align: center; margin: 10px 0 6px; color: var(--muted-light); min-height: 1.4em; }
 .replay-nav { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
 .replay-dlg h2 { font-size: 1.5rem; }
+.my-games { list-style: none; margin: 10px 0 0; padding: 0; }
+.my-games li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line-dark); }
+.my-games li > span:first-child { flex: 1; min-width: 0; }
+.my-games small { display: block; color: var(--muted-light); }
+.mg-res { font-weight: 600; font-size: .9rem; color: var(--muted-light); }
+.mg-res.won { color: var(--gold-2); }
