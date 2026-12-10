@@ -302,8 +302,8 @@
     const facts = [nextL ? "Next lesson " + day(nextL.date) + " " + esc(nextL.time) + " CT" : "", u.age ? "Age " + u.age : "", u.member ? `${esc(u.plan)} member through ${esc(u.plan_until)}` : "No membership", "Joined " + day(u.created_at)].filter(Boolean).join(" | ");
     const stat = (n, t) => `<div class="stu-stat"><b>${n}</b><span>${t}</span></div>`;
     const done = d.lessons.filter((l) => l.status === "done").length;
-    byId("stuBody").innerHTML = `<p class="muted">${esc(u.email)}<br>${facts}</p>
-      <p class="stu-actions"><button class="btn btn-gold btn-sm" type="button" id="stuHw">Give homework</button></p>
+    byId("stuBody").innerHTML = `<p class="print-only">Royal Fork Chess Coaching, progress report, ${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</p><p class="muted">${esc(u.email)}<br>${facts}</p>
+      <p class="stu-actions"><button class="btn btn-gold btn-sm" type="button" id="stuHw">Give homework</button> <button class="btn btn-ghost btn-sm" type="button" id="stuPrint" title="Print it or save it as a PDF for the family">Print report</button></p>
       <div class="stu-stats">${stat(done, "Lessons done")}${stat(u.puzzle_rating || 800, "Puzzle rating")}${stat(u.puzzles_solved || 0, "Puzzles solved")}${stat(u.pvp_rating || 800, "Game rating")}${stat(`${d.games.wins}/${d.games.played}`, "Member games won")}${stat(d.tests[0] ? esc(d.tests[0].level) : "-", "Last assessment")}</div>
       <h3>Coach notes <small class="muted">(only coaches see these)</small></h3>
       <textarea class="stu-notes" id="stuNotes" maxlength="4000" rows="4" placeholder="Strengths, habits to fix, openings they play, anything to remember for the next lesson">${esc(u.coach_notes || "")}</textarea>
@@ -330,6 +330,8 @@
     catch (err) { byId("stuNotesMsg").textContent = err.message; }
     b.disabled = false;
   });
+  document.addEventListener("click", (e) => { if (e.target.closest("#stuPrint")) { document.body.classList.add("printing-student"); window.print(); } });
+  window.addEventListener("afterprint", () => document.body.classList.remove("printing-student"));
   byId("stuClose").onclick = () => byId("stuDialog").close();
   byId("stuDialog").addEventListener("click", (e) => { if (e.target === byId("stuDialog")) byId("stuDialog").close(); });
 
